@@ -6,7 +6,7 @@ All the notable changes to Bodgeworks, newest first. We don't have version numbe
 
 ### Added
 - **Four big body parts** in the garage, built from the design kit's models: the **Submarine Hull** (2 × 2 × 5, floats, with a seat and an electric motor inside), the **Plane Body** (1 × 1 × 5, seat inside), the **Helicopter Cabin** (2 × 2 × 3, seat inside) and the **Tail Boom** (1 × 1 × 3). Mix them however you like.
-- **Tail rotors:** an Air Propeller turned sideways pushes left or right when you steer (A/D), so you can spin a vehicle round with it, at a steady speed (it stops the spin when you let go). W doesn't push it.
+- **Tail rotors:** an Air Propeller turned sideways pushes left or right when you steer (A/D), so you can spin a vehicle round with it, at a steady speed (it stops the spin when you let go). W doesn't push it. Wired to a button, it pushes while you hold the button instead. (How propellers decide what to do will change: #55.)
 - **New starters:** the **Submarine** (hull + two water propellers) and the **Helicopter** (cabin, tail boom, three lift rotors and a tail rotor). The **Plane** is now built on the Plane Body.
 - The **Air Propeller** has the design kit's look.
 

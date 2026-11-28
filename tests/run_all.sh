@@ -44,6 +44,7 @@ DRIVE_SCENARIOS=(
 	"submarine swim"
 	"helicopter lift"
 	"tail_rotor_buggy tail"
+	"tail_rotor_wired tailbutton"
 	"hopper hop"
 	"hopper kick"
 )

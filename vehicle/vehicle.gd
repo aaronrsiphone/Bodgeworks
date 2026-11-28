@@ -298,8 +298,8 @@ func _add_part(p: Dictionary, com: Vector3) -> void:
 		# The seat's flight computer runs those (see _flight_computer).
 		p["lift_rotor"] = absf((p.basis * Vector3.FORWARD).y) > 0.7
 		p["lift_push"] = 0.0
-		# A propeller turned sideways is a TAIL ROTOR: A/D push it left or right to
-		# turn the vehicle, and W does nothing to it. It needs to be in front of or
+		# A propeller turned sideways is a TAIL ROTOR (for now: see _apply_tail_rotor):
+		# A/D push it left or right to turn the vehicle, and W does nothing to it. It needs to be in front of or
 		# behind the middle to turn anything (see _apply_tail_rotor).
 		p["tail_rotor"] = absf((p.basis * Vector3.FORWARD).x) > 0.7
 		thrusters.append(p)
@@ -468,7 +468,7 @@ func _physics_process(delta: float) -> void:
 	# Propellers push along their facing direction, at their position.
 	for t in thrusters:
 		var at := to_global(t.pos)
-		if t.tail_rotor:
+		if t.tail_rotor and t.button == 0: # wired ones push like any propeller while held
 			delivered += _apply_tail_rotor(t, at, powered)
 			continue
 		# Its share of the power, but never more than the propeller itself can push
@@ -500,12 +500,12 @@ func _physics_process(delta: float) -> void:
 ## button is held, so you can fire up a group of propellers on their own.
 ## Lift rotors are "on" (1) or "off" (0); the flight computer decides how hard.
 func _command(p: Dictionary) -> float:
-	if p.get("tail_rotor", false):
-		return 0.0 # steering drives tail rotors, not W/S (see _apply_tail_rotor)
 	if p.get("lift_rotor", false):
 		return 1.0 if p.button > 0 or _lift_armed else 0.0
 	if p.button > 0:
-		return 1.0 if held[p.button] else 0.0
+		return 1.0 if held[p.button] else 0.0 # wired: the button is in charge, even of a tail rotor
+	if p.get("tail_rotor", false):
+		return 0.0 # steering drives an unwired tail rotor, not W/S (see _apply_tail_rotor)
 	return throttle
 
 
@@ -716,16 +716,17 @@ func _apply_wings(com_global: Vector3) -> void:
 		apply_force(force, at - global_position)
 
 
-## How much lift a wing makes at a given angle of attack (radians).
-## Rises in a straight line, until the stall angle: there the air stops
-## following the wing and most of the lift suddenly goes away.
-## camber is the lift it makes when perfectly level (a curved wing lifts even when flat).
 ## A sideways propeller: steering (A/D) pushes it one way or the other, whichever
 ## turns the vehicle the way you steer. Like the flight computer, it aims for a
 ## turning speed of TURN_RATE and pushes only as hard as it needs to (up to its full
 ## force); let go of A/D and it pushes the other way to stop the spin. Without that,
 ## a helicopter in the air (nothing rubbing on the ground) spins round and round.
 ## Returns the push (N).
+##
+## TEMPORARY: picking tail rotors by which way they face (and lift rotors by
+## |facing.y|) is a stop-gap. The plan is one control-allocation solver that
+## shares the wanted push and turn across every propeller by where it is and
+## which way it pushes (issue #55).
 func _apply_tail_rotor(t: Dictionary, at: Vector3, powered: bool) -> float:
 	var dir: Vector3 = t.basis * Vector3.FORWARD # which way it pushes, in the vehicle's directions
 	# How much pushing that way turns the vehicle left (+) or right (-). Zero for a
@@ -743,6 +744,10 @@ func _apply_tail_rotor(t: Dictionary, at: Vector3, powered: bool) -> float:
 	return absf(push)
 
 
+## How much lift a wing makes at a given angle of attack (radians).
+## Rises in a straight line, until the stall angle: there the air stops
+## following the wing and most of the lift suddenly goes away.
+## camber is the lift it makes when perfectly level (a curved wing lifts even when flat).
 func _lift_coefficient(alpha: float, stall: float, camber: float) -> float:
 	if absf(alpha) <= stall:
 		return camber + WING_SLOPE * alpha

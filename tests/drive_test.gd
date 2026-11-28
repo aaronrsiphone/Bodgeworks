@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift"]
+const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -12,7 +12,7 @@ const POWER_SWAP_FRAME := 300 # each one swims for 5 s
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired"]
 const BLUEPRINTS := {
 	"amphibian": "res://data/blueprints/amphibian.json",
 	"forklift": "res://tests/blueprints/forklift.json",
@@ -27,6 +27,7 @@ const BLUEPRINTS := {
 	"submarine": "res://data/blueprints/submarine.json", # one big hull part (seat inside) + 2 propellers
 	"helicopter": "res://data/blueprints/helicopter.json",
 	"tail_rotor_buggy": "res://tests/blueprints/tail_rotor_buggy.json", # buggy + tail boom + sideways propeller
+	"tail_rotor_wired": "res://tests/blueprints/tail_rotor_wired.json", # ...with that propeller on button 1
 }
 const FRAMES := 600
 const JUMP_FRAMES := 1500 # the jump scenario can do two jumps, then stops early
@@ -199,6 +200,12 @@ func _physics_process(_delta: float) -> bool:
 			_hold("steer_left", frame > TAIL_PHASES[0][0] and frame <= TAIL_PHASES[0][1])
 			_hold("steer_right", frame > TAIL_PHASES[1][0] and frame <= TAIL_PHASES[1][1])
 			_hold("accelerate", frame > TAIL_PHASES[2][0])
+		"tailbutton":
+			# Standing still, hold button 1 for 2.5 s: a wired sideways propeller pushes
+			# flat out while it's held (the button is in charge, not A/D).
+			_hold("accessory_1", frame > TAIL_PHASES[0][0] and frame <= TAIL_PHASES[0][1])
+			if frame > TAIL_PHASES[0][0] and frame <= TAIL_PHASES[0][1]:
+				tail_turn[0] = turned
 		"lift":
 			# Helicopter: hold W for 3 s to climb, let go to hover (the seat's flight
 			# computer holds it level and steady), then hold A to turn left.
@@ -441,6 +448,9 @@ func _check_expectations(v: Vehicle) -> void:
 			check(tail_turn[0] > 20.0, "the tail rotor turned it left with A, standing still (%.0f deg > 20)" % tail_turn[0])
 			check(tail_turn[1] < -20.0, "...and right with D (%.0f deg < -20)" % tail_turn[1])
 			check(absf(tail_turn[2]) < 10.0, "throttle alone didn't spin it (%.0f deg)" % tail_turn[2])
+		"tailbutton":
+			print("turned %.0f deg while button 1 was held" % tail_turn[0])
+			check(absf(tail_turn[0]) > 20.0, "holding button 1 made the wired sideways propeller spin it round (%.0f deg)" % tail_turn[0])
 		"lift":
 			var climb := max_height - start_pos.y
 			print("height: start %.1f m, highest %.1f m" % [start_pos.y, max_height])
