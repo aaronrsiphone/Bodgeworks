@@ -192,6 +192,23 @@ func _process(_delta: float) -> bool:
 	if frame == 190:
 		check(garage.parts.size() == 1 and not _has(Vector3i(0, 0, 0)), "right clicking the beam's far end removed the whole beam")
 		PartCatalog.parts().erase("zz_test_beam")
+		# --- Real body parts (#46): the Submarine Hull, 2 x 2 x 5 with a seat and engine inside. ---
+		garage.clear()
+		garage._select("sub_hull")
+		check(garage.build_at(Vector3i(0, 0, 0)), "placed a Submarine Hull on an empty floor")
+		var hull_cells: Array = PartCatalog.cells(PartCatalog.get_part("sub_hull"), Vector3i(0, 0, 0), 0)
+		check(hull_cells.size() == 20, "the hull fills 2 x 2 x 5 = 20 cells (%d)" % hull_cells.size())
+		garage._select("propeller")
+		check(garage.why_not(Vector3i(1, 1, 4)) != "", "can't put a propeller inside the hull")
+		check(garage.why_not(Vector3i(0, 0, 5)) == "" and garage.why_not(Vector3i(1, 0, 5)) == "", "propellers can go right behind the hull's tail")
+		check(garage.why_not(Vector3i(0, 0, 6)) != "", "...but not floating a cell further back")
+		garage._update_info()
+		var info: String = garage._info.text
+		check(not info.contains("No seat") and not info.contains("No engine"), "the hull counts as a seat and an engine")
+		check(info.contains("Floats in water"), "the hull floats")
+		_click_cell_top(Vector3(1, 1, 4), MOUSE_BUTTON_RIGHT) # right click the top of the hull's back end
+	if frame == 195:
+		check(garage.parts.is_empty(), "right clicking the hull's back end removed the whole hull (%d left)" % garage.parts.size())
 		# Every starter and test vehicle must be in one piece under the new
 		# "real contact" rule, or the garage would drop parts from them.
 		for dir in ["res://data/blueprints", "res://tests/blueprints"]:

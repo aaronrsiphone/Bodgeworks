@@ -18,6 +18,25 @@ static func create(id: String, def: Dictionary) -> Node3D:
 		root.add_child(cylinder(r * 0.45, 0.42, Color("#9a9a9a"), Vector3(0, 0, PI / 2)))
 		return root
 
+	# Big body parts (submarine hull, plane body...) use the design kit's models
+	# (kit/platforms.gd). The model is centred on the part's footprint, but this
+	# node sits on the part's own (front-left-bottom) cell, so shift it over.
+	if Platforms.BODY_SIZES.has(id):
+		var model := Platforms.body(id)
+		var f := Vector3(PartCatalog.footprint(def))
+		model.position = Vector3((f.x - 1.0) / 2.0, -0.5, (f.z - 1.0) / 2.0)
+		root.add_child(model)
+		return root
+
+	# The air propeller gets the design kit's propeller on a little motor pod.
+	# Its blades are in a "Spinner" node inside, which the vehicle spins.
+	if id == "air_propeller":
+		var radius := float(def.thrust.get("blade", 1.6)) / 2.0
+		Kit.rbox(root, Vector3(0.34, 0.34, 0.5), Kit.GREY, Vector3(0, 0, 0.12), 0.08)
+		Kit.hardpoint(root, Vector3(0, 0, 0.37), Vector3.BACK, 0.3)
+		Platforms.place(root, Kit.propeller(radius, 3, Kit.BLUE), Vector3(0, 0, -0.2))
+		return root
+
 	# Thin parts (plates, walls, trays) look exactly like their collision boxes.
 	# The first box is the main piece; the rest (like a tray's rim) are a bit darker.
 	if def.has("shape"):
@@ -112,8 +131,14 @@ static func cylinder(radius: float, height: float, color: Color, rot: Vector3, o
 	return mi
 
 
-## A small square icon in the part's colour, for buttons.
+## A small icon in the part's colour, for buttons. It's the part's shape seen
+## from above, so long parts (a plane body, a tail boom) look long.
 static func icon(def: Dictionary, size := 20) -> ImageTexture:
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	img.fill(Color(def.get("color", "#cccccc")))
+	var f := PartCatalog.footprint(def)
+	var longest := float(maxi(f.x, f.z))
+	var w := maxi(int(round(size * f.x / longest)), 4)
+	var h := maxi(int(round(size * f.z / longest)), 4)
+	img.fill(Color(0, 0, 0, 0))
+	img.fill_rect(Rect2i((size - w) / 2, (size - h) / 2, w, h), Color(def.get("color", "#cccccc")))
 	return ImageTexture.create_from_image(img)

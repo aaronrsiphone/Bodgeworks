@@ -34,12 +34,49 @@
       "seconds": 0.5
     },
     {
+      "name": "garage_submarine",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://data/blueprints/submarine.json",
+      "camera": {"position": [-5, 4.5, -6], "look_at": [0.5, 0.8, 0.5]},
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_helicopter",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://data/blueprints/helicopter.json",
+      "camera": {"position": [-5.5, 5, -4.5], "look_at": [0.5, 1.2, 1]},
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_tail_rotor",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://tests/blueprints/tail_rotor_buggy.json",
+      "camera": {"position": [-5, 4.5, 8], "look_at": [0.5, 0.3, 2.5]},
+      "seconds": 0.5
+    },
+    {
       "name": "plane_flying",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/plane.json",
       "vehicle": {"position": [100, 1, 110], "yaw": 0},
       "hold": ["accelerate"],
       "seconds": 6.0
+    },
+    {
+      "name": "submarine_pond",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://data/blueprints/submarine.json",
+      "vehicle": {"position": [38, 0, -10], "yaw": -90},
+      "hold": ["accelerate"],
+      "camera": {"position": [38, 6, 2], "look_at": [44, -0.5, -10]},
+      "seconds": 2.0
+    },
+    {
+      "name": "helicopter_lift",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://data/blueprints/helicopter.json",
+      "hold": ["accelerate"],
+      "seconds": 1.5
     },
     {
       "name": "test_map_overview",

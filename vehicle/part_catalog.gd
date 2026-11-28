@@ -60,7 +60,9 @@ static func get_part(id: String) -> Dictionary:
 ## The boxes a part is made of, in the part's own directions (before it's turned).
 ## Each is {"size": Vector3, "offset": Vector3} in metres, offset from the middle
 ## of the cell. A part without "shape" in parts.json is one whole cell. "shape"
-## can be one box ({"size": ..., "offset": ...}) or a list of them.
+## can be one box ({"size": ..., "offset": ...}) or a list of them. A box can also
+## have "density" (default 1): 10 makes it 10 times as heavy for its size as the
+## part's other boxes, like a submarine's keel. Mass only; water lifts by size.
 static func shape_boxes(def: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var shape = def.get("shape", null)
@@ -72,11 +74,11 @@ static func shape_boxes(def: Dictionary) -> Array[Dictionary]:
 	for b in list:
 		var s: Array = b.get("size", [1, 1, 1])
 		var o: Array = b.get("offset", [0, 0, 0])
-		out.append({"size": Vector3(s[0], s[1], s[2]), "offset": Vector3(o[0], o[1], o[2])})
+		out.append({"size": Vector3(s[0], s[1], s[2]), "offset": Vector3(o[0], o[1], o[2]), "density": float(b.get("density", 1.0))})
 	if out.is_empty():
 		# No shape: one box that fills the part's footprint (one cell for most parts).
 		var f := Vector3(footprint(def))
-		out.append({"size": f, "offset": (f - Vector3.ONE) / 2.0})
+		out.append({"size": f, "offset": (f - Vector3.ONE) / 2.0, "density": 1.0})
 	return out
 
 

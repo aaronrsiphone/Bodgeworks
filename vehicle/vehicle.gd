@@ -31,6 +31,8 @@ const AIR_DRAG := 0.4
 const WATER_DRAG_UP := 300.0 # strong: stops bobbing and bouncing out
 const WATER_DRAG_FORWARD := 40.0 # weak: so propellers can push you along
 const WATER_DRAG_SIDE := 200.0 # like a keel: you carve turns instead of sliding sideways
+## Big parts float in little blocks this big (metres), so they can right themselves.
+const FLOAT_STEP := 0.5
 # Wings (per-wing numbers like area and stall angle live in data/parts.json).
 const AIR_DENSITY := 10.0 # kg per m3. Real air is 1.2; ours is much thicker so heavy wooden planes can fly.
 const WING_SLOPE := 5.0 # how fast lift grows as the nose tips up (per radian, about 0.09 per degree)
@@ -103,6 +105,7 @@ func build(blueprint: Dictionary) -> void:
 			"def": def,
 			"pos": Vector3(cell[0], cell[1], cell[2]) * CELL,
 			"basis": PartCatalog.rot_basis(int(entry.get("rot", 0))),
+			"rot": int(entry.get("rot", 0)),
 			"button": int(entry.get("button", 0)), # 0 = not wired to a button
 			"mass": float(def.get("mass", 10)),
 			"buoyancy": float(def.get("buoyancy", 0)),
@@ -174,19 +177,46 @@ func _add_boxes(p: Dictionary) -> void:
 	var volume := 0.0
 	for b in PartCatalog.shape_boxes(p.def):
 		var size: Vector3 = (p.basis * b.size).abs() * CELL # turned 90 degrees, x and z swap
-		boxes.append({"size": size, "offset": p.basis * b.offset * CELL, "volume": size.x * size.y * size.z})
-		volume += size.x * size.y * size.z
+		var vol := size.x * size.y * size.z
+		# "density" (default 1) makes a box heavier for its size, like a keel.
+		boxes.append({"size": size, "offset": p.basis * b.offset * CELL, "volume": vol, "heft": vol * float(b.density)})
+		volume += vol
 	var middle := Vector3.ZERO
 	var low := INF
 	var high := -INF
+	var heft := 0.0
 	for b in boxes:
-		b.share = b.volume / volume # bigger boxes get more of the weight
+		heft += b.heft
+	for b in boxes:
+		b.share = b.heft / heft # bigger (and denser) boxes get more of the weight
+		b.float_share = b.volume / volume # ...but the water lifts by size only
 		middle += b.offset * b.share
 		low = minf(low, b.offset.y - b.size.y / 2.0)
 		high = maxf(high, b.offset.y + b.size.y / 2.0)
 	p.boxes = boxes
 	p.middle = middle
 	p.height = high - low
+	# Where the water pushes on it. Most parts: one point at their middle. A big
+	# part (a submarine hull) is cut into little blocks FLOAT_STEP metres big, each
+	# with its share of the buoyancy and drag. That way a hull that tips over gets
+	# pushed up harder on its low side and rights itself, like a real boat.
+	var cells := PartCatalog.cells(p.def, Vector3i.ZERO, int(p.rot))
+	var floats: Array[Dictionary] = []
+	if cells.size() == 1:
+		floats.append({"at": middle, "height": p.height, "share": 1.0})
+	else:
+		for b in boxes:
+			var size: Vector3 = b.size
+			var n := (size / FLOAT_STEP).ceil().max(Vector3.ONE)
+			var piece: Vector3 = b.size / n
+			var share: float = b.float_share / (n.x * n.y * n.z)
+			for i in int(n.x):
+				for j in int(n.y):
+					for k in int(n.z):
+						var at: Vector3 = b.offset - b.size / 2.0 + piece * (Vector3(i, j, k) + Vector3.ONE * 0.5)
+						floats.append({"at": at, "height": piece.y, "share": share})
+	p.floats = floats
+	p.cells = cells.size()
 
 
 func _add_part(p: Dictionary, com: Vector3) -> void:
@@ -227,7 +257,7 @@ func _add_part(p: Dictionary, com: Vector3) -> void:
 		root.scale = Vector3.ONE * PartVisuals.TUCKED_SCALE
 	add_child(root)
 	p["root"] = root
-	var spinner := root.get_node_or_null("Spinner")
+	var spinner := root.find_child("Spinner", true, false) # the kit propeller keeps it one level down
 	if spinner:
 		p["spinner"] = spinner
 
@@ -242,6 +272,10 @@ func _add_part(p: Dictionary, com: Vector3) -> void:
 		p["air"] = float(def.thrust.get("air", 1.0))
 		p["water"] = float(def.thrust.get("water", 1.0))
 		p["grip"] = 0.0 # how well it can push right now, set every tick
+		# A propeller turned sideways (R in the garage) is a TAIL ROTOR: A/D push it
+		# left or right to turn the vehicle, and W does nothing to it. It needs to be
+		# in front of or behind the middle to turn anything (see _physics_process).
+		p["tail_rotor"] = absf((p.basis * Vector3.FORWARD).x) > 0.7
 		thrusters.append(p)
 	if def.has("wing"):
 		p["area"] = float(def.wing.get("area", 1.0))
@@ -383,7 +417,8 @@ func _physics_process(delta: float) -> void:
 			weight_total += 1.0
 	for t in thrusters:
 		t.grip = lerpf(t.air, t.water, submerged_at(to_global(t.pos)))
-		weight_total += t.grip
+		if not t.tail_rotor: # tail rotors don't share the throttle's push (see below)
+			weight_total += t.grip
 	var push_per_weight := drive_total / weight_total if weight_total > 0.0 else 0.0
 
 	var delivered := 0.0 # push (N) that actually goes somewhere, added up below
@@ -398,6 +433,9 @@ func _physics_process(delta: float) -> void:
 	# swivels the opposite way to one in front, so steering always turns the right way.
 	for t in thrusters:
 		var at := to_global(t.pos)
+		if t.tail_rotor:
+			delivered += _apply_tail_rotor(t, at, powered)
+			continue
 		# Its share of the power, but never more than the propeller itself can push
 		# ("force" in parts.json), times how well it works where it is (air or water).
 		var cap: float = t.thrust * t.grip
@@ -527,6 +565,23 @@ func _apply_wings(com_global: Vector3) -> void:
 ## Rises in a straight line, until the stall angle: there the air stops
 ## following the wing and most of the lift suddenly goes away.
 ## camber is the lift it makes when perfectly level (a curved wing lifts even when flat).
+## A sideways propeller: steering (A/D) pushes it one way or the other, whichever
+## turns the vehicle the way you steer, at up to its full force. Returns the push (N).
+func _apply_tail_rotor(t: Dictionary, at: Vector3, powered: bool) -> float:
+	var dir: Vector3 = t.basis * Vector3.FORWARD # which way it pushes, in the vehicle's directions
+	# How much pushing that way turns the vehicle left (+) or right (-). Zero for a
+	# propeller level with the middle: it can only push sideways, not turn.
+	var turn: float = (t.pos - center_of_mass).cross(dir).y
+	var push := 0.0
+	if powered and absf(turn) > 0.3:
+		push = steer * signf(turn) * t.thrust * t.grip # steer: + = left
+	t.root.basis = t.basis # tail rotors don't swivel
+	apply_force(global_basis * dir * push, at - global_position)
+	if t.has("spinner"):
+		t.spinner.rotate_z(push / maxf(t.thrust, 1.0) * get_physics_process_delta_time() * 25.0)
+	return absf(push)
+
+
 func _lift_coefficient(alpha: float, stall: float, camber: float) -> float:
 	if absf(alpha) <= stall:
 		return camber + WING_SLOPE * alpha
@@ -534,25 +589,35 @@ func _lift_coefficient(alpha: float, stall: float, camber: float) -> float:
 
 
 ## How much of a part this tall, centred at this point, is under water: 0 (dry) to 1 (fully under).
-func submerged_at(point: Vector3, height := CELL) -> float:
+## `waters` is the list of water nodes, if you already have it (it saves looking them up).
+func submerged_at(point: Vector3, height := CELL, waters: Array = []) -> float:
 	var most := 0.0
-	for water in get_tree().get_nodes_in_group("water"):
+	if waters.is_empty():
+		waters = get_tree().get_nodes_in_group("water")
+	for water in waters:
 		var depth: float = water.depth_at(point) # how far below the surface the point is
 		most = maxf(most, clampf(depth / height + 0.5, 0.0, 1.0))
 	return most
 
 
 func _apply_water(com_global: Vector3) -> void:
+	var waters := get_tree().get_nodes_in_group("water")
+	if waters.is_empty():
+		return
 	for p in parts:
-		var at := to_global(p.pos + p.middle)
-		var submerged := submerged_at(at, p.height)
-		if submerged <= 0.0:
-			continue
-		var lift: float = p.buoyancy * GRAVITY * submerged
-		var point_vel := linear_velocity + angular_velocity.cross(at - com_global)
-		var v := global_basis.inverse() * point_vel # velocity in the vehicle's own directions
-		var drag := global_basis * Vector3(v.x * WATER_DRAG_SIDE, v.y * WATER_DRAG_UP, v.z * WATER_DRAG_FORWARD)
-		apply_force(Vector3.UP * lift - drag * submerged, at - global_position)
+		# One point for most parts, lots of little blocks for big ones (see _add_boxes).
+		for f in p.floats:
+			var at := to_global(p.pos + f.at)
+			var submerged := submerged_at(at, f.height, waters)
+			if submerged <= 0.0:
+				continue
+			var lift: float = p.buoyancy * f.share * GRAVITY * submerged
+			var point_vel := linear_velocity + angular_velocity.cross(at - com_global)
+			var v := global_basis.inverse() * point_vel # velocity in the vehicle's own directions
+			# Each cell of a big part drags like a whole small part, so a big hull
+			# is as hard to shove through the water as that many blocks.
+			var drag := global_basis * Vector3(v.x * WATER_DRAG_SIDE, v.y * WATER_DRAG_UP, v.z * WATER_DRAG_FORWARD)
+			apply_force(Vector3.UP * lift - drag * submerged * f.share * p.cells, at - global_position)
 
 
 ## Flip the vehicle upright where it is (press R).

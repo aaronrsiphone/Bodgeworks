@@ -109,5 +109,47 @@
     "color": "#e0e0e0",
     "can_face_up_down": true,
     "spring": { "impulse": 4000, "kick_speed": 12, "reach": 1.0, "cooldown": 1.0 }
+    },
+  "_body_comment": "Body parts: big pieces that take up several cells (footprint). Each has a seat built in, so it can be driven without a Seat part. The Submarine Hull has an engine inside too (the same as an Engine part, right in its middle, so the sub doesn't lean): add propellers and it goes. The others need an Engine. The hull's last shape box is its keel: \"density\": 30 makes it 30 times heavier for its size, so the sub's weight sits low and it doesn't roll over in turns. The shape boxes follow the model roughly, so things you stick on touch it where you'd expect. A big part's pos is its front-left-bottom cell; the rest of it goes right, up and back from there.",
+  "sub_hull": {
+    "name": "Submarine Hull",
+    "mass": 380,
+    "buoyancy": 900,
+    "color": "#f2b233",
+    "footprint": [2, 2, 5],
+    "shape": [
+      { "size": [2, 1.4, 5], "offset": [0.5, 0.2, 2] },
+      { "size": [1.2, 0.6, 4.2], "offset": [0.5, 1.2, 2] },
+      { "size": [0.4, 0.2, 4], "offset": [0.5, -0.4, 2], "density": 30 }
+    ],
+    "seat": { "reserve_fuel": 120 },
+    "engine": { "force": 6000, "power": 38000, "fuel_use": 1 }
+  },
+  "fuselage": {
+    "name": "Plane Body",
+    "mass": 60,
+    "buoyancy": 100,
+    "color": "#f2b233",
+    "footprint": [1, 1, 5],
+    "seat": { "reserve_fuel": 120 }
+  },
+  "heli_cabin": {
+    "name": "Helicopter Cabin",
+    "mass": 120,
+    "buoyancy": 200,
+    "color": "#e8762b",
+    "footprint": [2, 2, 3],
+    "shape": [
+      { "size": [2, 1.6, 3], "offset": [0.5, 0.7, 1] },
+      { "size": [1.8, 0.4, 2.6], "offset": [0.5, -0.3, 1] }
+    ],
+    "seat": { "reserve_fuel": 120 }
+  },
+  "tail_boom": {
+    "name": "Tail Boom",
+    "mass": 20,
+    "buoyancy": 30,
+    "color": "#e8762b",
+    "footprint": [1, 1, 3]
   }
 }

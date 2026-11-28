@@ -2,6 +2,20 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-28 — Big body parts: submarine, plane body, helicopter cabin, tail boom (#46)
+
+### Added
+- **Four big body parts** in the garage, built from the design kit's models: the **Submarine Hull** (2 × 2 × 5, floats, with a seat and an engine inside), the **Plane Body** (1 × 1 × 5, seat inside), the **Helicopter Cabin** (2 × 2 × 3, seat inside) and the **Tail Boom** (1 × 1 × 3). Mix them however you like.
+- **Tail rotors:** an Air Propeller turned sideways pushes left or right when you steer (A/D), so you can spin a vehicle round with it. W doesn't push it.
+- **New starters:** the **Submarine** (hull + two water propellers) and the **Helicopter** (cabin, tail boom, three lift rotors and a tail rotor). The **Plane** is now built on the Plane Body.
+- The **Air Propeller** has the design kit's look, and part buttons show the part's shape from above.
+
+### Changed
+- Big parts float like lots of little blocks, so a wide hull rights itself when it tips.
+
+### Under the hood
+- `Platforms.body()` builds the grid-fitted bodies, and the showcase platforms use them. Shape boxes can have a `density`. `vehicle.gd` has `_apply_tail_rotor()` and `FLOAT_STEP`. New drive scenarios: `submarine swim`, `helicopter lift`, `tail_rotor_buggy tail`. New screenshot presets: `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `submarine_pond`, `helicopter_lift`.
+
 ## 2026-11-28 — Parts sit on plates, and loose parts fall off (#47)
 
 ### Fixed
