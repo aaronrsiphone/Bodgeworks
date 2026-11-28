@@ -110,8 +110,17 @@ static func shape_boxes(def: Dictionary) -> Array[Dictionary]:
 	return out
 
 
+## Parts that were renamed. Old saved vehicles still load: their old names are
+## swapped for the new ones. (The Fuel Tank became the Battery.)
+const RENAMED_PARTS := {"fuel_tank": "battery"}
+
+
 static func load_blueprint(path: String) -> Dictionary:
-	return load_json(path)
+	var bp := load_json(path)
+	for entry in bp.get("parts", []):
+		if entry is Dictionary and RENAMED_PARTS.has(entry.get("part", "")):
+			entry.part = RENAMED_PARTS[entry.part]
+	return bp
 
 
 static func load_json(path: String) -> Dictionary:
