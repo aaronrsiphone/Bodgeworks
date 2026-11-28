@@ -146,6 +146,14 @@ func _process(_delta: float) -> bool:
 		garage.build_at(Vector3i(-1, 0, 1))
 		check(_has(Vector3i(-1, 0, 1)) and not _has(Vector3i(2, 0, 1)), "with mirror off only one part is placed")
 		_check_rotations()
+		# An old save with a Fuel Tank loads it as a Battery (the part was renamed).
+		var old_path := "user://zz_garage_test_old_save.json"
+		var f := FileAccess.open(old_path, FileAccess.WRITE)
+		f.store_string('{"name": "old", "parts": [{"part": "fuel_tank", "pos": [0, 0, 0]}]}')
+		f.close()
+		var old := PartCatalog.load_blueprint(old_path)
+		DirAccess.remove_absolute(old_path)
+		check(old.parts[0].part == "battery", "an old save's fuel_tank loads as a battery")
 		# --- Thin parts sit on a cell face: a block on a plate shares its cell. ---
 		# (Below, parts are picked with _select(): key presses only arrive next frame.)
 		garage.clear()

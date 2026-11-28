@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "fuel", "jump", "fly", "hop", "kick"]
+const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -12,15 +12,15 @@ const POWER_SWAP_FRAME := 300 # each one swims for 5 s
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_tank", "winged_buggy", "plane", "hopper", "plate_deck"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "plate_deck"]
 const BLUEPRINTS := {
 	"amphibian": "res://data/blueprints/amphibian.json",
 	"forklift": "res://tests/blueprints/forklift.json",
 	"winged_buggy": "res://tests/blueprints/winged_buggy.json",
 	"plane": "res://data/blueprints/plane.json",
-	"buggy_tank": "res://tests/blueprints/buggy_tank.json",
+	"buggy_battery": "res://tests/blueprints/buggy_battery.json",
 	"hopper": "res://data/blueprints/hopper.json",
-	"plate_deck": "res://tests/blueprints/plate_deck.json", # seat, engine and a block sitting on plates
+	"plate_deck": "res://tests/blueprints/plate_deck.json", # seat, motor and a block sitting on plates
 }
 const FRAMES := 600
 const JUMP_FRAMES := 1500 # the jump scenario can do two jumps, then stops early
@@ -42,9 +42,9 @@ var failures := 0
 var speed_samples: Array[Vector2] = [] # (time s, forward distance m), for straight's cruise speed
 var power_top_kmh := [0.0, 0.0] # top swim speed of each "power" blueprint
 var sled_moved := [0.0, 0.0] # how far each "airprop" sled got (m)
-const FUEL_RESERVE := 2.0 # "fuel" scenario: a tiny seat reserve, so a tankless buggy runs dry fast
-var fuel_start := 0.0
-var fuel_out_at := -1.0 # seconds when the fuel hit zero (-1 = never)
+const BATTERY_RESERVE := 2.0 # "battery" scenario: a tiny seat battery, so a buggy without Battery parts goes flat fast
+var charge_start := 0.0
+var flat_at := -1.0 # seconds when the battery went flat (-1 = never)
 var top_speed_seen := 0.0
 var max_height := -INF
 # Jump scenario: a vehicle with wings first watches a plain buggy jump, to compare.
@@ -122,11 +122,11 @@ func _physics_process(_delta: float) -> bool:
 		if scenario == "ramp":
 			# Line up on the boat ramp facing into the pond (+x).
 			v.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(15, 1, -10))
-		if scenario == "fuel" and not v.has_tanks:
-			# Shrink the seat's reserve can, so it runs out after FUEL_RESERVE s of full throttle.
-			v.fuel_capacity = FUEL_RESERVE
-			v.fuel = FUEL_RESERVE
-		fuel_start = v.fuel
+		if scenario == "battery" and not v.has_batteries:
+			# Shrink the seat's reserve can, so it runs out after BATTERY_RESERVE s of full throttle.
+			v.charge_capacity = BATTERY_RESERVE
+			v.charge = BATTERY_RESERVE
+		charge_start = v.charge
 		if scenario == "fly":
 			# The long open runway along the east side of the map, heading north.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(100, 1, 110))
@@ -164,10 +164,10 @@ func _physics_process(_delta: float) -> bool:
 			power_top_kmh[which] = maxf(power_top_kmh[which], v.speed_kmh())
 		"airprop":
 			if frame > 30: Input.action_press("accelerate")
-		"fuel":
+		"battery":
 			if frame > 60: Input.action_press("accelerate")
-			if fuel_out_at < 0.0 and v.fuel <= 0.0:
-				fuel_out_at = frame / 60.0
+			if flat_at < 0.0 and v.charge <= 0.0:
+				flat_at = frame / 60.0
 			top_speed_seen = maxf(top_speed_seen, v.speed_kmh())
 			if frame > 60 and v.wheels.any(func(w): return w.grounded):
 				driving_frames += 1
@@ -219,8 +219,8 @@ func _physics_process(_delta: float) -> bool:
 		print("t=%4.1fs pos=(%6.1f %5.2f %6.1f) speed=%5.1f km/h upright=%.2f pitch=%3.0f roll=%3.0f wheels_down=%d heading=%4.0f" % [
 			frame / 60.0, v.global_position.x, v.global_position.y, v.global_position.z,
 			v.speed_kmh(), up.y, pitch, roll, grounded, heading])
-		if scenario == "fuel":
-			print("        fuel=%.2f / %.0f  engine load %.2f" % [v.fuel, v.fuel_capacity, v.engine_load])
+		if scenario == "battery":
+			print("        charge=%.2f / %.0f  engine load %.2f" % [v.charge, v.charge_capacity, v.engine_load])
 		if crate:
 			print("        crate=(%6.1f %5.2f %6.1f) %.1f m ahead" % [crate.position.x, crate.position.y, crate.position.z, (crate.position - v.global_position).dot(-v.global_basis.z)])
 	if scenario == "jump" and frame >= JUMP_FRAMES:
@@ -324,30 +324,30 @@ func _check_expectations(v: Vehicle) -> void:
 			print("on land: air propeller sled moved %.1f m, water propeller sled %.1f m" % [sled_moved[0], sled_moved[1]])
 			check(sled_moved[0] >= 5.0, "air propeller pushes on land (%.1f m >= 5 m)" % sled_moved[0])
 			check(sled_moved[1] < 1.0, "water propeller does nothing on land (%.1f m < 1 m)" % sled_moved[1])
-			# Fuel follows power used: a propeller that can't push uses no power, so burns no fuel.
-			check(v.fuel == v.fuel_capacity, "water propeller on land burns no fuel (%.2f of %.0f left)" % [v.fuel, v.fuel_capacity])
+			# Charge follows power used: a propeller that can't push uses no power, so drains nothing.
+			check(v.charge == v.charge_capacity, "water propeller on land uses no battery (%.2f of %.0f left)" % [v.charge, v.charge_capacity])
 		"turn":
 			check(turned > 90.0, "turned left more than 90 deg (%.0f deg)" % turned)
 		"ramp":
 			check(moved >= 60.0, "drove up the boat ramp and on at least 60 m (%.1f m)" % moved)
 		"swim":
 			check(absf(turned) > 60.0, "heading changed by more than 60 deg in the water (%.0f deg)" % turned)
-		"fuel":
+		"battery":
 			var speed := v.speed_kmh()
-			if v.has_tanks:
-				check(v.fuel > 0.0, "still has fuel after 9 s of full throttle (%.1f left)" % v.fuel)
-				var burned := fuel_start - v.fuel
-				# Fuel follows power used: full throttle on the ground = full burn, but
+			if v.has_batteries:
+				check(v.charge > 0.0, "battery not flat after 9 s of full throttle (%.1f left)" % v.charge)
+				var burned := charge_start - v.charge
+				# Charge follows power used: full throttle on the ground = full drain, but
 				# flying off the jump ramp (no wheels down) burns nothing.
-				var expected_burn := driving_frames / 60.0 * v.fuel_use
-				check(absf(burned - expected_burn) < 0.3, "burned about %.1f fuel, only while wheels were down (%.1f)" % [expected_burn, burned])
-				check(burned < 9.0 * v.fuel_use - 0.5, "burned less than 9 s worth, thanks to the air time (%.1f)" % burned)
+				var expected_burn := driving_frames / 60.0 * v.battery_use
+				check(absf(burned - expected_burn) < 0.3, "used about %.1f charge, only while wheels were down (%.1f)" % [expected_burn, burned])
+				check(burned < 9.0 * v.battery_use - 0.5, "burned less than 9 s worth, thanks to the air time (%.1f)" % burned)
 				check(speed > 30.0, "kept driving to the end (%.0f km/h > 30)" % speed)
 			else:
 				# Throttle goes down at t = 1 s, so the reserve should run dry at 1 + reserve / use.
-				var expected := 1.0 + FUEL_RESERVE / v.fuel_use
-				check(absf(fuel_out_at - expected) < 0.2, "ran out of fuel at about %.1f s (%.2f s)" % [expected, fuel_out_at])
-				check(speed < 0.6 * top_speed_seen, "slowed down once the fuel ran out (%.0f km/h, best %.0f)" % [speed, top_speed_seen])
+				var expected := 1.0 + BATTERY_RESERVE / v.battery_use
+				check(absf(flat_at - expected) < 0.2, "battery went flat at about %.1f s (%.2f s)" % [expected, flat_at])
+				check(speed < 0.6 * top_speed_seen, "slowed down once the battery went flat (%.0f km/h, best %.0f)" % [speed, top_speed_seen])
 		"pond":
 			if vehicle_arg == "amphibian":
 				check(moved >= 10.0, "swam at least 10 m across the pond (%.1f m)" % moved)

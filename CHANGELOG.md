@@ -33,6 +33,17 @@ All the notable changes to Bodgeworks, newest first. We don't have version numbe
 - New `tests/grid_test.gd`: a headless unit test (under a second) for the grid rules, and a check that every starter and test vehicle is in one piece.
 - The garage test now covers more: edge clicks, walls, removing in mirror mode, old saves, the falling animation cleaning up, the red ghost for big parts, and mirror twins of wide parts.
 
+## 2026-11-28 — Electric motors and batteries
+
+### Changed
+- **The Engine is now an Electric Motor.** It's teal, with a round body, cooling rings, a copper shaft at the front and a wire box on top. It works exactly as before.
+- **Fuel is now battery charge.** The Fuel Tank is now the **Battery** (a box with red and black knobs on top). Driving screen: "BATTERY FLAT!" and a battery gauge. Old saved vehicles with a Fuel Tank load with a Battery instead.
+- **Garage pictures:** power for weight is now a speedometer (it was a lightning bolt, which looked like electricity), charge is a battery, and the wire-buttons tool is a red push button.
+
+### Under the hood
+- Data keys: `fuel` → `battery`, `fuel_use` → `battery_use`, `reserve_fuel` → `reserve_battery`, part id `fuel_tank` → `battery` (`PartCatalog.RENAMED_PARTS`). Vehicle: `fuel` → `charge`, `battery_for()`, `battery_seconds()`. The test scenario `fuel` is now `battery`, and `buggy_tank` is now `buggy_battery`. The motor keeps the id and key `engine`, so blueprints don't change.
+- Fixed: the garage showed only its floor when Godot's class name cache was older than the new garage scripts. It now preloads them.
+
 ## 2026-11-28 — Turn parts any way up
 
 ### Added
