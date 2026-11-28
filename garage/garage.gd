@@ -60,7 +60,7 @@ var _mode_buttons := {} # "build", "remove", "wire" -> Button
 var _name_edit: LineEdit
 var _gallery: Control # the "load a vehicle" picture grid, while it's open
 var _part_buttons := {}
-var _cursor_icon: Icon # a little bin or bolt next to the mouse in remove and wire mode
+var _cursor_icon: Icon # a little bin or push button next to the mouse in remove and wire mode
 var _highlighted: Array = [] # cells shown red because remove mode is pointing at them
 var _remove_material: StandardMaterial3D
 var _toast: Label
@@ -620,25 +620,25 @@ func _update_info() -> void:
 		_chip("float", -1, Color.WHITE, "Floats in water")
 	else:
 		_chip("sink", -1, Color.WHITE, "Sinks in water")
-	# Power-to-weight: how much engine power each kg of vehicle gets. Higher = faster.
-	# Extra engines add power AND weight. A full bar is 150 per kg.
+	# Power-to-weight (the speedometer): how much motor power each kg of vehicle gets.
+	# Higher = faster. Extra motors add power AND weight. A full bar is 150 per kg.
 	var per_kg := power / mass
 	_chip("power", per_kg / 150.0, Color("#ff9a3c"), "Power: %d per kg (more = faster)" % roundi(per_kg))
-	var f := Vehicle.fuel_for(defs)
+	var f := Vehicle.battery_for(defs)
 	if f.use > 0.0:
 		# A full bar is 5 minutes of full throttle.
-		var secs := Vehicle.fuel_seconds(f.capacity, f.use)
-		_chip("fuel", secs / 300.0, Color("#3fa34d"), "Fuel: %d s at full throttle%s" % [roundi(secs), "" if f.tanks > 0 else " (seat reserve; a Fuel Tank adds more)"])
+		var secs := Vehicle.battery_seconds(f.capacity, f.use)
+		_chip("battery", secs / 300.0, Color("#5fd35f"), "Battery: %d s at full throttle%s" % [roundi(secs), "" if f.batteries > 0 else " (the seat's small battery; a Battery part adds more)"])
 
 	# Missing pieces: the part's photo with a big red cross on it.
 	if not count.has("seat"):
 		_missing("seat", "No seat: nobody can drive it!")
 	if not count.has("engine"):
-		_missing("engine", "No engine: it won't go!")
+		_missing("engine", "No electric motor: it won't go!")
 	if not count.has("wheel") and not count.has("thrust"):
 		_missing("wheel", "No wheels or propellers: it can't move!")
 	if count.has("unwired"):
-		var tip := "%d part(s) not wired to a button: use the lightning tool (B)" % count.unwired
+		var tip := "%d part(s) not wired to a button: use the push-button tool (B)" % count.unwired
 		var chip := _chip("wire", -1, Color.WHITE, tip)
 		chip.add_child(_badge("?", Color("#ff5a4f")))
 
@@ -874,7 +874,7 @@ func _build_ui() -> void:
 	_toast.modulate.a = 0.0
 	ui.add_child(_toast)
 
-	# A little bin (remove mode) or bolt (wire mode) that follows the mouse.
+	# A little bin (remove mode) or push button (wire mode) that follows the mouse.
 	_cursor_icon = Icon.make("remove", 34)
 	_cursor_icon.visible = false
 	ui.add_child(_cursor_icon)

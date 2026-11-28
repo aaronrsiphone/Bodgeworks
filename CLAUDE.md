@@ -54,7 +54,7 @@ kit/platforms.gd         Platforms: rover, submarine, plane, helicopter, boat, s
                          (looks only: no blueprint or physics yet)
 showcase/showcase.tscn   shows every kit part and platform (F6; Space jumps between them); presets showcase_*
 tests/                   headless/xvfb test scripts (see Testing)
-tests/blueprints/        test-only vehicles (forklift.json = pusher with forks, carrier.json = 2×2 tray bed, six_propellers.json = power-budget test, air_sled/water_sled.json = airprop test, buggy_tank.json = buggy + fuel tank, winged_buggy.json = jump test)
+tests/blueprints/        test-only vehicles (forklift.json = pusher with forks, carrier.json = 2×2 tray bed, six_propellers.json = power-budget test, air_sled/water_sled.json = airprop test, buggy_battery.json = buggy + Battery, winged_buggy.json = jump test)
 tests/screenshot_presets.json  named camera presets for tests/screenshot.gd (see Visual review)
 docs/spec/               game-mechanics.md (design reference + figures), architecture.md (target architecture)
 docs/concept-art/        mood boards and part ideas (art direction, colour coding); inspiration, not specs
@@ -80,9 +80,9 @@ docs/.gdignore           keeps Godot from importing docs/
 - JSON numbers load as floats, so wrap them in `int()` for grid cells.
 
 **Part** (`data/parts.json`): `name`, `mass`, `buoyancy` (kg it can hold up under water; more than its mass means it floats) and `color`. Behaviour keys:
-- `seat: {reserve_fuel}` — a vehicle needs one to drive. `reserve_fuel` is fuel every vehicle gets (largest seat's value; 120 = 2 minutes for one engine). Fuel tanks' capacities add to it.
-- `engine: {force, power, fuel_use}` — engines are summed into one budget. Total push = `min(force, power / speed)`, so power (W) sets the top speed and force (N) the standstill push. `fuel_use` is fuel units per second at full power.
-- `fuel: {capacity}` — a fuel tank. Tanks' capacities add up.
+- `seat: {reserve_battery}` — a vehicle needs one to drive. `reserve_battery` is charge every vehicle gets (largest seat's value; 120 = 2 minutes for one motor). Battery parts' capacities add to it.
+- `engine: {force, power, battery_use}` — the **Electric Motor** (the id and key stay `engine`). Motors are summed into one budget. Total push = `min(force, power / speed)`, so power (W) sets the top speed and force (N) the standstill push. `battery_use` is charge per second at full power.
+- `battery: {capacity}` — the Battery part (it used to be the Fuel Tank, id `fuel_tank`; `PartCatalog.RENAMED_PARTS` loads old saves). Capacities add up.
 - `wheel: {radius, travel, grip}` — raycast suspension, no collider.
 - `thrust: {force, steer, air, water, blade}` — a propeller: pushes along its facing, swivels `steer`° with steering, and keeps `air` (0–1) of its force out of water and `water` (0–1, default 1) under water. `blade` is the visual blade length. Parts: `propeller` (Water Propeller: air 0, water 1) and `air_propeller` (air 1, water 0.3).
 - `wing: {area, lift, stall, camber}` — lift and drag from airflow (see Physics model). Two parts use it: `wing` (camber 0.6, lifts when level: for planes) and `flat_wing` (camber 0: tails, and gliding cars that must keep tyre grip).
@@ -110,7 +110,7 @@ A part with no special look renders as a cube, so new parts need no code unless 
   - Planes use `air_propeller` (air 1, water 0.3) for push in the air. Godot's default linear damping (0.1/s) is a hidden drag of about 600 N at flying speed.
 - **Water:** per part, `submerged_at(point, height)` gives buoyancy at the part's centre of mass, scaled by its shape's height, plus directional drag: strong vertically, strong sideways (keel effect), weak forwards.
 - Vehicle bodies have friction 0.2, so pushed objects slide off them. That includes cargo on a flat plate (it slides off on the first turn); trays hold it with their rims. Air drag is quadratic.
-- **Fuel:** drains by `fuel_use × engine_load × delta` (`_burn_fuel`). `engine_load` (0–1) = delivered push × max(speed, knee) / `engine_power`, where delivered push is what grounded wheels and propellers actually got from the budget and knee = `power / force`. So full throttle on the road burns `fuel_use`/s, but airborne wheels or a water propeller on land burn nothing. At 0 fuel there's no push. `Vehicle.fuel_for(defs)` sums the numbers and the garage uses it too. A new Vehicle starts full, so respawn, restart and garage all refill.
+- **Battery:** `charge` drains by `battery_use × engine_load × delta` (`_drain_battery`). `engine_load` (0–1) = delivered push × max(speed, knee) / `engine_power`, where delivered push is what grounded wheels and propellers actually got from the budget and knee = `power / force`. So full throttle on the road uses `battery_use`/s, but airborne wheels or a water propeller on land use nothing. At 0 charge there's no push. `Vehicle.battery_for(defs)` sums the numbers and the garage uses it too. A new Vehicle starts fully charged, so respawn, restart and garage all recharge.
 - **Accessory buttons:** `main.gd` edge-detects `accessory_1..3` (keys 1/2/3, pad A/X/B) and calls `vehicle.press_button(n)`. The next physics tick calls `_activate_<behaviour>(part)` for each wired part. A new button part = add its behaviour to `PartCatalog.BUTTON_BEHAVIOURS` and write that function.
 - **Spring:** a ray along its facing (reach past the cell face, excluding itself). On a hit, the vehicle gets `−facing × impulse` at the part. A RigidBody hit gets `+facing × impulse`, capped at `mass × kick_speed` so light crates don't fly off at 100 m/s. Then a cooldown; the `Foot`/`Coil` visual stretches out and back.
 - **R** flips upright (in `_integrate_forces`). Falling below y = −30 respawns the vehicle.
@@ -136,7 +136,7 @@ Individual tests (run `godot --headless --path . --import` once first; it genera
 
 | Test | Command (from repo root) | Needs a display? |
 |---|---|---|
-| Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|forklift\|buggy_tank\|winged_buggy\|plane\|hopper\|res://path.json> <straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|fuel\|jump\|fly\|hop\|kick>` | no |
+| Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|forklift\|buggy_battery\|winged_buggy\|plane\|hopper\|res://path.json> <straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|battery\|jump\|fly\|hop\|kick>` | no |
 | Garage clicks (thin parts, wiring a spring, save/load, test drive, mirror mode) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
 | Mission autopilot | `godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json [out_dir]` (expect gold, about 11.7 s; screenshots need Xvfb) | no |
 | Mission, carrying | same, with `-- res://tests/blueprints/carrier.json carry`: puts the crate in the trays at the start, fails if it isn't still in them at the finish (expect gold, about 9.9 s) | no |
