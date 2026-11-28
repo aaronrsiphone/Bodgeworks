@@ -131,14 +131,8 @@ static func cylinder(radius: float, height: float, color: Color, rot: Vector3, o
 	return mi
 
 
-## A small icon in the part's colour, for buttons. It's the part's shape seen
-## from above, so long parts (a plane body, a tail boom) look long.
+## A small square icon in the part's colour, for buttons.
 static func icon(def: Dictionary, size := 20) -> ImageTexture:
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var f := PartCatalog.footprint(def)
-	var longest := float(maxi(f.x, f.z))
-	var w := maxi(int(round(size * f.x / longest)), 4)
-	var h := maxi(int(round(size * f.z / longest)), 4)
-	img.fill(Color(0, 0, 0, 0))
-	img.fill_rect(Rect2i((size - w) / 2, (size - h) / 2, w, h), Color(def.get("color", "#cccccc")))
+	img.fill(Color(def.get("color", "#cccccc")))
 	return ImageTexture.create_from_image(img)

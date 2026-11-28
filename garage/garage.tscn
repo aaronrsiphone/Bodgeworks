@@ -57,15 +57,6 @@ position = Vector3(0, -0.47, -10.5)
 rotation = Vector3(-1.5708, 0, 0)
 mesh = SubResource("arrow_mesh")
 
-[node name="FrontLabel" type="Label3D" parent="."]
-position = Vector3(0, -0.47, -8.8)
-rotation = Vector3(-1.5708, 0, 0)
-pixel_size = 0.01
-text = "FRONT"
-font_size = 128
-outline_size = 0
-modulate = Color(1, 0.82, 0.3, 1)
-
 [node name="Build" type="Node3D" parent="."]
 
 [node name="Camera" type="Camera3D" parent="."]

@@ -8,7 +8,7 @@ All the notable changes to Bodgeworks, newest first. We don't have version numbe
 - **Four big body parts** in the garage, built from the design kit's models: the **Submarine Hull** (2 × 2 × 5, floats, with a seat and an engine inside), the **Plane Body** (1 × 1 × 5, seat inside), the **Helicopter Cabin** (2 × 2 × 3, seat inside) and the **Tail Boom** (1 × 1 × 3). Mix them however you like.
 - **Tail rotors:** an Air Propeller turned sideways pushes left or right when you steer (A/D), so you can spin a vehicle round with it. W doesn't push it.
 - **New starters:** the **Submarine** (hull + two water propellers) and the **Helicopter** (cabin, tail boom, three lift rotors and a tail rotor). The **Plane** is now built on the Plane Body.
-- The **Air Propeller** has the design kit's look, and part buttons show the part's shape from above.
+- The **Air Propeller** has the design kit's look.
 
 ### Changed
 - Big parts float like lots of little blocks, so a wide hull rights itself when it tips.
@@ -30,6 +30,28 @@ All the notable changes to Bodgeworks, newest first. We don't have version numbe
 - New test vehicle `plate_deck`, drive scenario `plate_deck straight` and screenshot preset `garage_plate_deck`.
 - New `tests/grid_test.gd`: a headless unit test (under a second) for the grid rules, and a check that every starter and test vehicle is in one piece.
 - The garage test now covers more: edge clicks, walls, removing in mirror mode, old saves, the falling animation cleaning up, the red ghost for big parts, and mirror twins of wide parts.
+
+## 2026-11-28 — Turn parts any way up
+
+### Added
+- **Turn, tip and roll.** Three rotate buttons in the garage (R, T, Y). Every part except wheels can now sit 24 ways, like a dice: springs on the bottom (like the Hopper's), propellers pointing up or down, and Flat Wings stood on their edge as rudders. Tip and roll go the way you're looking.
+- **The Plane has a rudder** (a Flat Wing rolled onto its edge on top of the tail).
+
+### Under the hood
+- `rot` is now 0-23 (facing + 6 × roll); 0-5 mean what they did before. `PartCatalog.rot_index()` and `turned()`; `can_face_up_down` is gone. Mirror mode reflects any orientation.
+
+## 2026-11-28 — A garage you don't need to read
+
+### Added
+- **Remove mode.** Click the red bin (or press X), then left-click parts to take them away. No right click needed. The part under the mouse turns red first, so you can see what will go. Right-click still removes too.
+- **Load pictures.** Load now shows a photo of every vehicle (starters have a star) instead of a list of names.
+
+### Changed
+- **Pictures instead of words in the garage.** Parts are photos, tools are pictures down the left side, and the big green arrow drives. The top-left panel is now pictures with bars (parts used, floats or sinks, power, fuel). Anything missing, like a seat or an engine, shows as that part with a red cross. Hover over anything to see the words and the key.
+- The FRONT sign on the floor is gone; the yellow arrow shows the front on its own.
+
+### Under the hood
+- `garage/ui_icon.gd` draws the button pictures with shapes in code. `garage/thumbnails.gd` takes photos of parts and vehicles in small SubViewports. The garage now has a `mode` ("build", "remove", "wire"). There are new `garage_remove` and `garage_load` screenshot presets.
 
 ## 2026-11-28 — Design kit
 
