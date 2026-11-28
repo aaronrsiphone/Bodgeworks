@@ -754,14 +754,14 @@ func _build_ui() -> void:
 	_mode_buttons["wire"] = _tool(tools, "wire", "Wire buttons: click a spring to give it button 1, 2, 3 or none  (B)", func(): set_wiring(not wiring), true, TOOL)
 	_mode_buttons["build"].set_pressed_no_signal(true)
 	tools.add_child(_gap(6))
-	# Turn and tip side by side.
+	# Turn, tip and roll side by side.
 	var spin_row := HBoxContainer.new()
 	spin_row.add_theme_constant_override("separation", 5)
 	spin_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tools.add_child(spin_row)
 	_tool(spin_row, "turn", "Turn the part round  (R)", rotate_part.bind("turn"), false, TOOL)
 	_tool(spin_row, "tip", "Tip the part over, away from you  (T)", rotate_part.bind("tip"), false, TOOL)
-	_tool(tools, "roll", "Roll the part sideways  (Y)", rotate_part.bind("roll"), false, TOOL)
+	_tool(spin_row, "roll", "Roll the part sideways  (Y)", rotate_part.bind("roll"), false, TOOL)
 	_mirror_button = _tool(tools, "mirror", "Mirror: build both sides at once  (M)", func(): set_mirror(not mirror_on), true, TOOL)
 	tools.add_child(_gap(6))
 	_tool(tools, "undo", "Undo  (Ctrl+Z)", undo, false, TOOL)
