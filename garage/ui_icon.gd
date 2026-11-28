@@ -8,7 +8,7 @@ extends Control
 ## then stretched to the control's size, so they look the same at any size.
 
 ## Which picture: build, remove, wire, turn, tip, roll, mirror, undo, clear, save, load,
-## drive, mission, float, sink, power, fuel, parts, close, cross.
+## drive, mission, float, sink, power, battery, parts, close, cross.
 @export var kind := "build":
 	set(v):
 		kind = v
@@ -24,8 +24,10 @@ const WHITE := Color("#f4f1e8")
 const GREY := Color("#8a93a3")
 
 
-static func make(kind_name: String, size := 40.0) -> UiIcon:
-	var icon := UiIcon.new()
+## A new icon. (It says new() rather than UiIcon.new(), so it works even when
+## Godot's list of class names is out of date.)
+static func make(kind_name: String, size := 40.0) -> Control:
+	var icon = new() # untyped: the type name is what might be missing
 	icon.kind = kind_name
 	icon.custom_minimum_size = Vector2(size, size)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -45,7 +47,18 @@ func _draw() -> void:
 			for x in [0.4, 0.5, 0.6]:
 				_line(Vector2(x, 0.42), Vector2(x, 0.82), INK.lightened(0.3), 0.05)
 		"wire":
-			_bolt(YELLOW)
+			# A big round push button on a box, with a wire curling out of it:
+			# "connect a part to a button".
+			_line(Vector2(0.5, 0.78), Vector2(0.5, 0.92), INK, 0.05)
+			var cable := PackedVector2Array()
+			for i in 9:
+				var t := i / 8.0
+				cable.append(Vector2(0.5 + t * 0.42, 0.92 - sin(t * PI) * 0.1) * size)
+			draw_polyline(cable, YELLOW, _s(0.07), true)
+			_rect(Vector2(0.14, 0.52), Vector2(0.72, 0.26), GREY)
+			draw_circle(_p(0.5, 0.4), _s(0.25), INK)
+			draw_circle(_p(0.5, 0.4), _s(0.21), RED)
+			draw_circle(_p(0.44, 0.34), _s(0.07), RED.lightened(0.4))
 		"turn":
 			# A block with a flat ring round it, like a spinning top. The back of the
 			# ring goes behind the block and the front, with the arrow head, in front.
@@ -112,12 +125,20 @@ func _draw() -> void:
 			_rect(Vector2(0.68, 0.42), Vector2(0.1, 0.28), RED)
 			_poly([Vector2(0.58, 0.68), Vector2(0.88, 0.68), Vector2(0.73, 0.9)], RED)
 		"power":
-			_bolt(Color("#ff9a3c"))
-		"fuel":
-			# A fuel can.
-			_poly([Vector2(0.22, 0.24), Vector2(0.5, 0.14), Vector2(0.82, 0.14), Vector2(0.82, 0.92), Vector2(0.22, 0.92)], Color("#3fa34d"))
-			_rect(Vector2(0.2, 0.06), Vector2(0.12, 0.18), GREY)
-			_rect(Vector2(0.3, 0.46), Vector2(0.44, 0.24), YELLOW) # a label stripe
+			# A speedometer: how fast it can go for its weight.
+			var c := _p(0.5, 0.66)
+			draw_circle(c, _s(0.44), INK)
+			draw_arc(c, _s(0.36), PI, TAU, 20, WHITE, _s(0.1), true)
+			draw_arc(c, _s(0.36), deg_to_rad(300), TAU, 8, RED, _s(0.1), true) # the fast end
+			var needle := Vector2.from_angle(deg_to_rad(-40)) * _s(0.34)
+			draw_line(c, c + needle, Color("#ff9a3c"), _s(0.08), true)
+			draw_circle(c, _s(0.07), WHITE)
+		"battery":
+			# A battery standing up: a knob on top, and green bars of charge inside.
+			_rect(Vector2(0.38, 0.04), Vector2(0.24, 0.1), GREY)
+			_rect(Vector2(0.2, 0.12), Vector2(0.6, 0.84), INK.lightened(0.15))
+			for i in 3:
+				_rect(Vector2(0.28, 0.72 - i * 0.24), Vector2(0.44, 0.18), Color("#5fd35f"))
 		"parts":
 			_block(Vector2(0.06, 0.5), 0.42, WOOD)
 			_block(Vector2(0.5, 0.5), 0.42, WOOD)
@@ -180,11 +201,6 @@ func _plus(centre: Vector2, r: float, color: Color) -> void:
 		centre + Vector2(r, t), centre + Vector2(t, t), centre + Vector2(t, r), centre + Vector2(-t, r),
 		centre + Vector2(-t, t), centre + Vector2(-r, t), centre + Vector2(-r, -t), centre + Vector2(-t, -t),
 	], color)
-
-
-func _bolt(color: Color) -> void:
-	_poly([Vector2(0.58, 0.04), Vector2(0.2, 0.56), Vector2(0.46, 0.56), Vector2(0.36, 0.96),
-		Vector2(0.8, 0.4), Vector2(0.54, 0.4), Vector2(0.66, 0.04)], color)
 
 
 ## Part of an oval round `centre`, from angle a0 to a1 in degrees, with no arrow head.

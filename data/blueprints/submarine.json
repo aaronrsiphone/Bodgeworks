@@ -1,5 +1,5 @@
 {
-  "_comment": "A submarine: one Submarine Hull (it has a seat and an engine inside) and two water propellers side by side, so it goes straight. It floats with its tower above the water. It can't dive yet.",
+  "_comment": "A submarine: one Submarine Hull (it has a seat and an electric motor inside) and two water propellers side by side, so it goes straight. It floats with its tower above the water. It can't dive yet.",
   "name": "Submarine",
   "parts": [
     { "part": "sub_hull", "pos": [0, 0, -2] },

@@ -15,11 +15,12 @@ extends RigidBody3D
 ## Pushing at the part's position (not the middle) is what makes off-centre
 ## thrust turn you and heavy parts tip you.
 ##
-## Fuel: engines burn fuel for the power they actually deliver to wheels on the
-## ground and propellers that can push. Full throttle on the road = full burn;
-## wheels spinning in the air or a water propeller on dry land burn nothing.
-## When the fuel runs out, wheels and propellers stop pushing. A new vehicle
-## (respawn, mission restart, back to the garage) always starts with a full tank.
+## Battery: the electric motors ("engine" parts) use charge for the power they
+## actually deliver to wheels on the ground and propellers that can push. Full
+## throttle on the road = full drain; wheels spinning in the air or a water propeller
+## on dry land use nothing. When the battery is flat, wheels and propellers stop
+## pushing. A new vehicle (respawn, mission restart, back to the garage) always
+## starts fully charged.
 
 const CELL := 1.0 # metres per grid cell
 # Physics layers (named in Project Settings > Layer Names > 3D Physics).
@@ -53,11 +54,11 @@ var wings: Array[Dictionary] = []
 var engine_force := 0.0 # the most push all engines together give at a standstill (N)
 var engine_power := 0.0 # how much push they can keep up as you go faster (W = N x m/s)
 var has_seat := false
-var fuel := 0.0 # fuel left
-var fuel_capacity := 0.0 # fuel when full
-var fuel_use := 0.0 # fuel burned per second at full power (all engines together)
+var charge := 0.0 # battery charge left
+var charge_capacity := 0.0 # charge when full
+var battery_use := 0.0 # charge used per second at full power (all motors together)
 var engine_load := 0.0 # how much of the engine power is being used right now (0..1)
-var has_tanks := false # false = only the reserve can under the seat
+var has_batteries := false # false = only the reserve can under the seat
 ## Accessory buttons: button number (1-3) -> the parts wired to it.
 var buttons := {}
 
@@ -148,11 +149,11 @@ func build(blueprint: Dictionary) -> void:
 	for p in parts:
 		_add_part(p, com)
 
-	var f := fuel_for(parts.map(func(p): return p.def))
-	fuel_capacity = f.capacity
-	fuel_use = f.use
-	has_tanks = f.tanks > 0
-	fuel = fuel_capacity
+	var f := battery_for(parts.map(func(p): return p.def))
+	charge_capacity = f.capacity
+	battery_use = f.use
+	has_batteries = f.batteries > 0
+	charge = charge_capacity
 
 	# Self-tuning suspension: soft enough to soak up bumps, stiff enough to carry the weight.
 	if not wheels.is_empty():
@@ -389,7 +390,7 @@ func _physics_process(delta: float) -> void:
 	var forward := -global_basis.z
 	var com_global := to_global(center_of_mass)
 	var speed := linear_velocity.dot(forward)
-	var powered := engine_power > 0.0 and has_seat and fuel > 0.0 # no fuel = no push
+	var powered := engine_power > 0.0 and has_seat and charge > 0.0 # flat battery = no push
 
 	# Steering: less lock at high speed so you don't flip instantly.
 	var max_steer := deg_to_rad(32.0) / (1.0 + absf(speed) * 0.06)
@@ -451,23 +452,23 @@ func _physics_process(delta: float) -> void:
 			t.spinner.rotate_z(throttle * delta * 25.0 if powered else 0.0)
 
 	_apply_wings(com_global)
-	_burn_fuel(delta, delivered, speed, throttle)
+	_drain_battery(delta, delivered, speed, throttle)
 
 	_apply_water(com_global)
 	apply_central_force(-linear_velocity * linear_velocity.length() * AIR_DRAG)
 
 
-## Fuel burns in proportion to the power used: power = push x speed.
+## The battery drains in proportion to the power used: power = push x speed.
 ## Below the "knee" speed (engine_power / engine_force) the engines are capped by
 ## force, not power, but they're still working flat out, so we count them as full power.
-func _burn_fuel(delta: float, delivered: float, speed: float, throttle_now: float) -> void:
+func _drain_battery(delta: float, delivered: float, speed: float, throttle_now: float) -> void:
 	engine_load = 0.0
-	if engine_power <= 0.0 or fuel <= 0.0 or delivered <= 0.0:
+	if engine_power <= 0.0 or charge <= 0.0 or delivered <= 0.0:
 		return
 	var knee := engine_power / maxf(engine_force, 1.0)
 	var going_with := absf(speed) if signf(throttle_now) == signf(speed) else 0.0
 	engine_load = clampf(delivered * maxf(going_with, knee) / engine_power, 0.0, 1.0)
-	fuel = maxf(fuel - fuel_use * engine_load * delta, 0.0)
+	charge = maxf(charge - battery_use * engine_load * delta, 0.0)
 
 
 ## Casts the wheel's suspension ray. Returns the hit (empty if the wheel is in the air).
@@ -639,29 +640,29 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	state.angular_velocity = Vector3.ZERO
 
 
-## Adds up the fuel numbers for a list of part definitions (from parts.json).
-## Shared with the garage, so its "Fuel: N s" stat matches what really happens.
-## Returns {capacity, use, tanks}.
-static func fuel_for(defs: Array) -> Dictionary:
+## Adds up the battery numbers for a list of part definitions (from parts.json).
+## Shared with the garage, so its battery bar matches what really happens.
+## Returns {capacity, use, batteries}.
+static func battery_for(defs: Array) -> Dictionary:
 	var capacity := 0.0
 	var reserve := 0.0
 	var use := 0.0
-	var tanks := 0
+	var batteries := 0
 	for def in defs:
-		if def.has("fuel"):
-			capacity += float(def.fuel.get("capacity", 0))
-			tanks += 1
+		if def.has("battery"):
+			capacity += float(def.battery.get("capacity", 0))
+			batteries += 1
 		if def.has("seat"):
-			reserve = maxf(reserve, float(def.seat.get("reserve_fuel", 0)))
+			reserve = maxf(reserve, float(def.seat.get("reserve_battery", 0)))
 		if def.has("engine"):
-			use += float(def.engine.get("fuel_use", 0))
-	# The can under the seat always counts; every tank adds more on top.
+			use += float(def.engine.get("battery_use", 0))
+	# The small battery under the seat always counts; every Battery part adds more on top.
 	capacity += reserve
-	return {"capacity": capacity, "use": use, "tanks": tanks}
+	return {"capacity": capacity, "use": use, "batteries": batteries}
 
 
-## How many seconds of full power the fuel lasts (INF if the engines burn nothing).
-static func fuel_seconds(capacity: float, use: float) -> float:
+## How many seconds of full power the battery lasts (INF if the motors use nothing).
+static func battery_seconds(capacity: float, use: float) -> float:
 	return INF if use <= 0.0 else capacity / use
 
 

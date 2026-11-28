@@ -5,7 +5,7 @@ All the notable changes to Bodgeworks, newest first. We don't have version numbe
 ## 2026-11-28 — Big body parts: submarine, plane body, helicopter cabin, tail boom (#46)
 
 ### Added
-- **Four big body parts** in the garage, built from the design kit's models: the **Submarine Hull** (2 × 2 × 5, floats, with a seat and an engine inside), the **Plane Body** (1 × 1 × 5, seat inside), the **Helicopter Cabin** (2 × 2 × 3, seat inside) and the **Tail Boom** (1 × 1 × 3). Mix them however you like.
+- **Four big body parts** in the garage, built from the design kit's models: the **Submarine Hull** (2 × 2 × 5, floats, with a seat and an electric motor inside), the **Plane Body** (1 × 1 × 5, seat inside), the **Helicopter Cabin** (2 × 2 × 3, seat inside) and the **Tail Boom** (1 × 1 × 3). Mix them however you like.
 - **Tail rotors:** an Air Propeller turned sideways pushes left or right when you steer (A/D), so you can spin a vehicle round with it. W doesn't push it.
 - **New starters:** the **Submarine** (hull + two water propellers) and the **Helicopter** (cabin, tail boom, three lift rotors and a tail rotor). The **Plane** is now built on the Plane Body.
 - The **Air Propeller** has the design kit's look.
@@ -30,6 +30,17 @@ All the notable changes to Bodgeworks, newest first. We don't have version numbe
 - New test vehicle `plate_deck`, drive scenario `plate_deck straight` and screenshot preset `garage_plate_deck`.
 - New `tests/grid_test.gd`: a headless unit test (under a second) for the grid rules, and a check that every starter and test vehicle is in one piece.
 - The garage test now covers more: edge clicks, walls, removing in mirror mode, old saves, the falling animation cleaning up, the red ghost for big parts, and mirror twins of wide parts.
+
+## 2026-11-28 — Electric motors and batteries
+
+### Changed
+- **The Engine is now an Electric Motor.** It's teal, with a round body, cooling rings, a copper shaft at the front and a wire box on top. It works exactly as before.
+- **Fuel is now battery charge.** The Fuel Tank is now the **Battery** (a box with red and black knobs on top). Driving screen: "BATTERY FLAT!" and a battery gauge. Old saved vehicles with a Fuel Tank load with a Battery instead.
+- **Garage pictures:** power for weight is now a speedometer (it was a lightning bolt, which looked like electricity), charge is a battery, and the wire-buttons tool is a red push button.
+
+### Under the hood
+- Data keys: `fuel` → `battery`, `fuel_use` → `battery_use`, `reserve_fuel` → `reserve_battery`, part id `fuel_tank` → `battery` (`PartCatalog.RENAMED_PARTS`). Vehicle: `fuel` → `charge`, `battery_for()`, `battery_seconds()`. The test scenario `fuel` is now `battery`, and `buggy_tank` is now `buggy_battery`. The motor keeps the id and key `engine`, so blueprints don't change.
+- Fixed: the garage showed only its floor when Godot's class name cache was older than the new garage scripts. It now preloads them.
 
 ## 2026-11-28 — Turn parts any way up
 

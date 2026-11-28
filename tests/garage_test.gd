@@ -143,6 +143,14 @@ func _process(_delta: float) -> bool:
 		garage.build_at(Vector3i(-1, 0, 1))
 		check(_has(Vector3i(-1, 0, 1)) and not _has(Vector3i(2, 0, 1)), "with mirror off only one part is placed")
 		_check_rotations()
+		# An old save with a Fuel Tank loads it as a Battery (the part was renamed).
+		var old_path := "user://zz_garage_test_old_save.json"
+		var f := FileAccess.open(old_path, FileAccess.WRITE)
+		f.store_string('{"name": "old", "parts": [{"part": "fuel_tank", "pos": [0, 0, 0]}]}')
+		f.close()
+		var old := PartCatalog.load_blueprint(old_path)
+		DirAccess.remove_absolute(old_path)
+		check(old.parts[0].part == "battery", "an old save's fuel_tank loads as a battery")
 		# --- Thin parts sit on a cell face: a block on a plate shares its cell. ---
 		# (Below, parts are picked with _select(): key presses only arrive next frame.)
 		garage.clear()
@@ -336,7 +344,7 @@ func _step(n: int) -> void:
 			check(garage._highlighted.is_empty() or garage._highlighted.all(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion()), "nothing removed is still highlighted")
 			garage.set_mode("build")
 		10:
-			# --- Real body parts (#46): the Submarine Hull, 2 x 2 x 5 with a seat and engine inside. ---
+			# --- Real body parts (#46): the Submarine Hull, 2 x 2 x 5 with a seat and motor inside. ---
 			garage.clear()
 			garage._select("sub_hull")
 			garage.rot = 0
@@ -348,7 +356,7 @@ func _step(n: int) -> void:
 			check(garage.why_not(Vector3i(0, 0, 5)) == "" and garage.why_not(Vector3i(1, 0, 5)) == "", "propellers can go right behind the hull's tail")
 			check(garage.why_not(Vector3i(0, 0, 6)) != "", "...but not floating a cell further back")
 			garage._update_info()
-			check(not _status_says("No seat") and not _status_says("No engine"), "the hull counts as a seat and an engine")
+			check(not _status_says("No seat") and not _status_says("No electric motor"), "the hull counts as a seat and a motor")
 			check(_status_says("Floats in water"), "the hull floats")
 			_click_cell_top(Vector3(1, 1, 4), MOUSE_BUTTON_RIGHT) # right click the top of the hull's back end
 		11:
