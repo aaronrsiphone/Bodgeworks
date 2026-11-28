@@ -107,9 +107,9 @@ Four big parts take up several cells each. They're bodies to build on:
 
 | Part | Size (cells, wide × high × long) | What's special |
 |---|---|---|
-| **Submarine Hull** | 2 × 2 × 5 | Floats, with a seat **and an electric motor** inside. Stick propellers on its tail and it's a submarine. |
-| **Plane Body** | 1 × 1 × 5 | Light, with a seat inside. Add an Electric Motor, wings and propellers. |
-| **Helicopter Cabin** | 2 × 2 × 3 | A seat inside. Add an Electric Motor and air propellers pointing up. |
+| **Submarine Hull** | 2 × 2 × 5 | Floats, with a seat, an electric motor and a battery inside. Stick propellers on its tail and it's a submarine. |
+| **Plane Body** | 1 × 1 × 5 | Light, with a seat, an electric motor and a battery inside. Add wings, wheels and propellers. |
+| **Helicopter Cabin** | 2 × 2 × 3 | A seat, an electric motor and a battery inside. Add air propellers pointing up. |
 | **Tail Boom** | 1 × 1 × 3 | A light girder to reach out the back, for a tail rotor or a tail. |
 
 A big part starts at the cell you click and goes right, up and back from there (R turns it). Right-click any bit of it to remove the whole thing.
