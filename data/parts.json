@@ -109,6 +109,21 @@
     "color": "#e0e0e0",
     "spring": { "impulse": 4000, "kick_speed": 12, "reach": 1.0, "cooldown": 1.0 }
     },
+  "_winch_comment": "Winch and Grappling Hook: a rope with a hook on the end, wired to a button. Tap the button to let the hook out (the winch lowers it, the grappling hook shoots it forwards at shoot_speed m/s). The hook holds on to what it touches: loose things, and for the grappling hook also the ground and walls (grab_world). Hold the button to reel in at reel_speed m/s: that lifts what's on the hook, or pulls you towards it. Tap again to let go, and tap once more to bring the hook home. rope is how long the rope is (m), pay_speed how fast the winch lowers the hook (m/s), and force is the hardest the rope can pull (N): 6000 lifts about 600 kg. Anything heavier and the winch slips.",
+  "winch": {
+    "name": "Winch",
+    "mass": 40,
+    "buoyancy": 20,
+    "color": "#7a828e",
+    "winch": { "force": 6000, "rope": 8, "reel_speed": 2, "pay_speed": 3, "shoot_speed": 0, "grab_world": false }
+  },
+  "grappling_hook": {
+    "name": "Grappling Hook",
+    "mass": 35,
+    "buoyancy": 20,
+    "color": "#d9432f",
+    "winch": { "force": 8000, "rope": 15, "reel_speed": 4, "pay_speed": 0, "shoot_speed": 30, "grab_world": true }
+  },
   "_body_comment": "Body parts: big pieces that take up several cells (footprint). The Submarine Hull, Plane Body and Helicopter Cabin each come complete: a seat, an electric motor and a battery are built in (the same numbers as a Seat, an Electric Motor and a Battery part). Built in, they're lighter than the separate parts: together they add 80 kg, what one Electric Motor weighs on its own, and that weight is spread over the whole body so it doesn't lean. Add wheels, propellers or wings and it goes, with no motor stuck on the outside. You can still add more Electric Motors or Batteries for more power or charge. The Tail Boom is just a beam. The hull's last shape box is its keel: \"density\": 30 makes it 30 times heavier for its size, so the sub's weight sits low and it doesn't roll over in turns. The shape boxes follow the model roughly, so things you stick on touch it where you'd expect. A big part's pos is its front-left-bottom cell; the rest of it goes right, up and back from there.",
   "sub_hull": {
     "name": "Submarine Hull",

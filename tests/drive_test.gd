@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton"]
+const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "winch", "grapple"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -12,7 +12,7 @@ const POWER_SWAP_FRAME := 300 # each one swims for 5 s
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "crane", "grapple_buggy"]
 const BLUEPRINTS := {
 	"amphibian": "res://data/blueprints/amphibian.json",
 	"forklift": "res://tests/blueprints/forklift.json",
@@ -28,6 +28,8 @@ const BLUEPRINTS := {
 	"helicopter": "res://data/blueprints/helicopter.json",
 	"tail_rotor_buggy": "res://tests/blueprints/tail_rotor_buggy.json", # buggy + tail boom + sideways propeller
 	"tail_rotor_wired": "res://tests/blueprints/tail_rotor_wired.json", # ...with that propeller on button 1
+	"crane": "res://data/blueprints/crane.json", # buggy with a winch on an arm, button 1
+	"grapple_buggy": "res://data/blueprints/grapple_buggy.json", # buggy with a grappling hook, button 1
 }
 const FRAMES := 600
 const JUMP_FRAMES := 1500 # the jump scenario can do two jumps, then stops early
@@ -145,6 +147,17 @@ func _physics_process(_delta: float) -> bool:
 			v.charge_capacity = BATTERY_RESERVE
 			v.charge = BATTERY_RESERVE
 		charge_start = v.charge
+		if scenario == "winch":
+			# Open flat grass, heading north, with a crate right under the winch's hook.
+			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
+			var anchor := v.to_global(v.winches[0].anchor)
+			crate = load("res://world/crate.tscn").instantiate()
+			crate.mass = 40.0
+			crate.position = Vector3(anchor.x, 0.5, anchor.z)
+			main.add_child(crate)
+		if scenario == "grapple":
+			# Open flat grass, heading north: the hook lands on the grass ahead.
+			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
 		if scenario in ["hover", "drone", "hold"]:
 			# Open flat grass, heading north.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
@@ -266,6 +279,40 @@ func _physics_process(_delta: float) -> bool:
 			if frame == 400:
 				Input.action_release("accessory_1")
 				marks.with_1 = _flat_distance(v) - marks.with_w
+		"winch":
+			# Tap 1: the hook goes down and catches the crate. Hold 1: lift it.
+			# Tap 1: drop it. Tap 1 again: the hook comes home.
+			var w: Dictionary = v.winches[0]
+			_hold("accessory_1", (frame >= 60 and frame < 64) or (frame >= 170 and frame < 350) \
+				or (frame >= 380 and frame < 384) or (frame >= 500 and frame < 504))
+			if frame == 160:
+				marks.latched = w.state == "latched" and w.target == crate
+				marks.crate_low = crate.global_position.y
+			if frame == 350:
+				marks.lifted = crate.global_position.y - marks.crate_low
+				marks.held = w.state == "latched"
+			if frame == 490:
+				marks.dropped = crate.global_position.y
+				marks.let_go = w.state == "out"
+			if frame == FRAMES - 1:
+				marks.home = w.state == "home"
+		"grapple":
+			# Tap 1: shoot the hook; it sticks to the grass. Hold 1: reel in and pull the
+			# buggy along with no throttle. Tap: let go. Tap again: hook home.
+			var w: Dictionary = v.winches[0]
+			_hold("accessory_1", (frame >= 60 and frame < 64) or (frame >= 140 and frame < 330) \
+				or (frame >= 360 and frame < 364) or (frame >= 420 and frame < 424))
+			if frame == 130:
+				marks.latched = w.state == "latched" and w.target == null
+				marks.hook_at = w.world_point
+				marks.from = v.global_position
+				marks.gap = Vector2(v.global_position.x - w.world_point.x, v.global_position.z - w.world_point.z).length()
+			if frame == 340:
+				marks.pulled = marks.gap - Vector2(v.global_position.x - marks.hook_at.x, v.global_position.z - marks.hook_at.z).length()
+			if frame == 400:
+				marks.let_go = w.state == "out"
+			if frame == FRAMES - 1:
+				marks.home = w.state == "home"
 		"kick":
 			# Settle, then tap button 2 (the forward spring) to kick the crate.
 			if frame == 90:
@@ -403,6 +450,19 @@ func _check_expectations(v: Vehicle) -> void:
 			check(marks.forward >= 5.0, "W flew it at least 5 m forwards (%.1f m)" % marks.forward)
 			check(min_upright > 0.9, "the flight computer kept it level (upright %.2f)" % min_upright)
 			check(v.global_position.y - start_pos.y < 1.0, "let go of 1 and it came back down (%.1f m up)" % (v.global_position.y - start_pos.y))
+		"winch":
+			print("crate lifted %.2f m, dropped to %.2f m" % [marks.lifted, marks.dropped])
+			check(marks.latched, "a tap let the hook down and it caught the crate")
+			check(marks.held and marks.lifted >= 1.0, "holding the button lifted the crate at least 1 m (%.2f m)" % marks.lifted)
+			check(marks.let_go and marks.dropped < 0.8, "a tap let go and the crate fell back down (y %.2f)" % marks.dropped)
+			check(marks.home, "another tap brought the hook home")
+		"grapple":
+			print("hook stuck %.1f m away; reeling pulled the buggy %.1f m" % [marks.gap, marks.pulled])
+			check(marks.latched, "a tap shot the hook and it stuck to the ground")
+			check(marks.gap > 5.0, "the hook flew more than 5 m (%.1f m)" % marks.gap)
+			check(marks.pulled >= 3.0, "holding the button pulled the buggy at least 3 m towards the hook (%.1f m)" % marks.pulled)
+			check(marks.let_go, "a tap let go")
+			check(marks.home, "another tap brought the hook home")
 		"hold":
 			print("moved %.2f m with W, %.1f m holding 1" % [marks.with_w, marks.with_1])
 			check(marks.with_w < 0.5, "W didn't run the propeller wired to button 1 (%.2f m)" % marks.with_w)

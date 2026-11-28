@@ -72,6 +72,99 @@
       "seconds": 2.0
     },
     {
+      "name": "garage_crane",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://data/blueprints/crane.json",
+      "camera": {
+        "position": [
+          -5,
+          5.5,
+          -5
+        ],
+        "look_at": [
+          0.5,
+          1.6,
+          0
+        ]
+      },
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_grapple",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://data/blueprints/grapple_buggy.json",
+      "camera": {
+        "position": [
+          -3.5,
+          3,
+          -4
+        ],
+        "look_at": [
+          0.8,
+          1,
+          0.3
+        ]
+      },
+      "seconds": 0.5
+    },
+    {
+      "name": "crane_lifting",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://data/blueprints/crane.json",
+      "vehicle": {
+        "position": [
+          90,
+          1,
+          90
+        ],
+        "yaw": 0
+      },
+      "action": "winch_lift",
+      "hold_after": 1.2,
+      "camera": {
+        "position": [
+          83,
+          3,
+          84
+        ],
+        "look_at": [
+          90.5,
+          1.8,
+          88
+        ]
+      },
+      "seconds": 3.2
+    },
+    {
+      "name": "grapple_shot",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://data/blueprints/grapple_buggy.json",
+      "vehicle": {
+        "position": [
+          90,
+          1,
+          90
+        ],
+        "yaw": 0
+      },
+      "action": "press_button",
+      "button": 1,
+      "after": 0.6,
+      "camera": {
+        "position": [
+          80,
+          4,
+          86
+        ],
+        "look_at": [
+          90,
+          1,
+          82
+        ]
+      },
+      "seconds": 0.85
+    },
+    {
       "name": "helicopter_lift",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/helicopter.json",

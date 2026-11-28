@@ -65,7 +65,7 @@ Rules: parts must touch the vehicle (really touch: a block floating above a thin
 - A speedometer with an orange bar: motor power for its weight. Longer bar = faster.
 - A battery with a green bar: how long the battery lasts.
 - A part with a **red cross** over it: you need one! (No seat, no electric motor, or nothing to make it move.)
-- The push button with a red **?**: a spring isn't wired to a button yet.
+- The push button with a red **?**: a spring, winch or grappling hook isn't wired to a button yet.
 - Blocks with a red number: that many parts aren't touching the vehicle (from an older save), so they'll fall off when you drive.
 
 ### Thin parts
@@ -116,6 +116,13 @@ A big part starts at the cell you click and goes right, up and back from there (
 
 **Tail rotors:** turn an **Air Propeller** sideways (R) and it becomes a tail rotor. It doesn't push when you press W. Instead, **A** and **D** push it left or right to spin the vehicle round. (Wire it to a button and it's an ordinary propeller again: it pushes while you hold the button.) Put it on the end of a Tail Boom, far from the middle, so it has plenty of leverage. Try it on the Buggy!
 
+**Winch and Grappling Hook:** a rope with a hook on the end. Wire one to a button (like a spring), then in the test map:
+- **Tap** the button to let the hook out. The **Winch** lowers it straight down, like a crane. The **Grappling Hook** shoots it forwards.
+- The hook holds on to whatever it touches: crates and other loose things. The Grappling Hook also sticks to the ground and walls.
+- **Hold** the button to reel in. That lifts what's on the hook, or pulls your vehicle towards it.
+- **Tap** again to let go, and tap once more to bring the hook home.
+- A winch can only pull so hard. If something is too heavy, it just won't come up. Try a bigger vehicle, or two winches!
+
 **Save** (the box with a green arrow going in) keeps your vehicle under the name in the box next to it. **Load** (the box with a yellow arrow coming out) shows photos of all your vehicles; starters have a star. Click one to build it, or click outside the box to close it. Saved vehicles also show up when you press Tab in the test map.
 
 ## Missions
@@ -156,6 +163,8 @@ To make your own delivery mission, duplicate `missions/special_delivery.tscn`, t
 - Put **Flat Wings** on the sides of the Buggy, and a couple at the back as a tail, then hit the jump ramp. You glide much further.
 - Press **Tab** again for the **Hopper**. Press 1 to jump, and 2 to kick a crate.
 - Press **Tab** for the **Submarine**: one Submarine Hull and two water propellers. Drive it into the pond. It can't dive yet.
+- Press **Tab** for the **Crane**. Drive up so the hook hangs over a crate, tap **1** to let the hook down onto it, hold **1** to lift, then drive off with it. Tap **1** to drop it.
+- Press **Tab** for the **Grapple Buggy**. Tap **1** to shoot the hook, then hold **1** to pull yourself along. Try hooking a crate and dragging it, or hooking the wall.
 - Press **Tab** for the **Helicopter**. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it level. **A/D** spin it round with the tail rotor. Hold **S** to come back down.
 
 ## Make a vehicle by hand (the JSON way)
