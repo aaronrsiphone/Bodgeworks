@@ -24,8 +24,10 @@ const WHITE := Color("#f4f1e8")
 const GREY := Color("#8a93a3")
 
 
-static func make(kind_name: String, size := 40.0) -> UiIcon:
-	var icon := UiIcon.new()
+## A new icon. (It says new() rather than UiIcon.new(), so it works even when
+## Godot's list of class names is out of date.)
+static func make(kind_name: String, size := 40.0) -> Control:
+	var icon = new() # untyped: the type name is what might be missing
 	icon.kind = kind_name
 	icon.custom_minimum_size = Vector2(size, size)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE

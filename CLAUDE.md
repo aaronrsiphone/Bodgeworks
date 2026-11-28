@@ -148,6 +148,7 @@ Gotchas:
 - In `--script` mode, the `Game` autoload **doesn't exist at compile or `_initialize` time**. Never write `Game.` or reference types that use it (such as `DeliveryMission`) in test scripts. Use `root.get_node("Game")` on the first frame.
 - GDScript can't infer types from Dictionary access. Write `var x: Vector3 = d.foo`, not `:=`.
 - Container screenshots use the software Compatibility renderer, so they look washed out compared with real hardware. That's expected.
+- **New `class_name` scripts break other people's checkouts** until Godot rescans: names live in `.godot/global_script_class_cache.cfg` (not in git), and running the game without the editor (`godot --path .`) never rebuilds it, so a script using the new name fails to compile (the garage showed only its floor). `run_all.sh` imports first, so tests won't catch this. In anything the main game loads, reach new scripts with `const X := preload("res://...")`, and inside the script itself use `new()`, not `MyClass.new()`. (The fix for an existing checkout is opening the editor once, or `godot --headless --path . --import`.)
 - `docs/.gdignore` keeps Godot from importing docs images. Commit the generated `*.uid` and `*.import` files.
 
 ## Visual review

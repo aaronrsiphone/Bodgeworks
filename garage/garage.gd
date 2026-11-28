@@ -12,6 +12,11 @@ extends Node3D
 ##   M            mirror mode: every part you add or remove gets a twin on the other side
 ##   B            wire mode: click a part (like a spring) to give it button 1, 2, 3 or none
 
+# Loaded by path, not by class_name, so the garage still works when Godot's class
+# list (.godot/global_script_class_cache.cfg) is older than these files.
+const Icon := preload("res://garage/ui_icon.gd")
+const Photos := preload("res://garage/thumbnails.gd")
+
 const BUDGET := 60 # most parts a vehicle can have
 const LIMIT := 12 # how far from the middle you can build (in cells)
 const FLOOR_Y := -0.5 # the floor is the bottom of the y = 0 cells
@@ -55,7 +60,7 @@ var _mode_buttons := {} # "build", "remove", "wire" -> Button
 var _name_edit: LineEdit
 var _gallery: Control # the "load a vehicle" picture grid, while it's open
 var _part_buttons := {}
-var _cursor_icon: UiIcon # a little bin or bolt next to the mouse in remove and wire mode
+var _cursor_icon: Icon # a little bin or bolt next to the mouse in remove and wire mode
 var _highlighted: Array = [] # cells shown red because remove mode is pointing at them
 var _remove_material: StandardMaterial3D
 var _toast: Label
@@ -644,7 +649,7 @@ func _chip(kind: String, fill: float, bar_color: Color, tip: String) -> Control:
 	box.tooltip_text = tip
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	box.add_theme_constant_override("separation", 2)
-	box.add_child(UiIcon.make(kind, 48))
+	box.add_child(Icon.make(kind, 48))
 	if fill >= 0.0:
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
@@ -668,13 +673,13 @@ func _chip(kind: String, fill: float, bar_color: Color, tip: String) -> Control:
 ## A warning: this part's photo, crossed out.
 func _missing(id: String, tip: String) -> void:
 	if not _missing_photos.has(id):
-		_missing_photos[id] = Thumbnails.part(self, id, 96)
+		_missing_photos[id] = Photos.part(self, id, 96)
 	var pic := TextureRect.new()
 	pic.texture = _missing_photos[id]
 	pic.custom_minimum_size = Vector2(60, 60)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.tooltip_text = tip
-	var cross := UiIcon.make("cross")
+	var cross := Icon.make("cross")
 	cross.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cross.modulate.a = 0.85
 	pic.add_child(cross)
@@ -696,7 +701,7 @@ func _badge(text: String, color: Color) -> Label:
 
 ## Empty garage: a block with a plus, pointing at the floor ("click to build").
 func _flash_hint() -> void:
-	var hint := UiIcon.make("build", 48)
+	var hint := Icon.make("build", 48)
 	hint.tooltip_text = "Click the floor to start building!"
 	_status.add_child(hint)
 	var tw := hint.create_tween().set_loops()
@@ -809,7 +814,7 @@ func _build_ui() -> void:
 		b.custom_minimum_size = Vector2(TILE * 2.2, TILE)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_END
 		# The crate-and-flag picture sits on the left, leaving room for the medal and time.
-		var icon: UiIcon = b.get_child(0)
+		var icon: Icon = b.get_child(0)
 		icon.anchor_right = 0.0
 		icon.offset_right = TILE - 6
 		icon.offset_top = 6
@@ -843,7 +848,7 @@ func _build_ui() -> void:
 		var def := PartCatalog.get_part(id)
 		var b := _button(bar, "", _select.bind(id))
 		b.toggle_mode = true
-		b.icon = Thumbnails.part(self, id, 128)
+		b.icon = Photos.part(self, id, 128)
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.custom_minimum_size = Vector2(TILE + 8, TILE + 8)
@@ -870,7 +875,7 @@ func _build_ui() -> void:
 	ui.add_child(_toast)
 
 	# A little bin (remove mode) or bolt (wire mode) that follows the mouse.
-	_cursor_icon = UiIcon.make("remove", 34)
+	_cursor_icon = Icon.make("remove", 34)
 	_cursor_icon.visible = false
 	ui.add_child(_cursor_icon)
 
@@ -882,7 +887,7 @@ func _tool(parent: Control, kind: String, tip: String, action: Callable, toggle 
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN # stay square in a column
 	b.tooltip_text = tip
 	b.toggle_mode = toggle
-	var icon := UiIcon.make(kind)
+	var icon := Icon.make(kind)
 	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in [SIDE_LEFT, SIDE_TOP]:
 		icon.set_offset(side, 10)
@@ -993,7 +998,7 @@ func _open_gallery() -> void:
 		var bp := PartCatalog.load_blueprint(path)
 		var b := _button(grid, "", _load_from.bind(path))
 		b.custom_minimum_size = Vector2(150, 150)
-		b.icon = Thumbnails.blueprint(_gallery, bp, 192)
+		b.icon = Photos.blueprint(_gallery, bp, 192)
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.tooltip_text = str(bp.get("name", path.get_file()))
