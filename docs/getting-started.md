@@ -34,7 +34,7 @@ The garage is made to work for someone who can't read yet: every button is a pic
 | Add a part | The **block with a green plus** tool (or Esc). Left-click: the see-through ghost shows where it goes and snaps onto the face of the part you point at. Red means it can't go there. |
 | Remove a part | The **red bin** tool (or X): now a left click removes. The part under the mouse turns red first, so you can see what will go, along with anything that was only held on by it: that falls off too (you'll see it drop through the floor). Right-click also removes, in any mode. Ctrl+Z puts it all back. |
 | Rotate the part | Three buttons, so a part can sit any way up, like a dice: **turn** (blue ring, or R) spins it round; **tip** (orange arch, or T) tips it over away from you, so a spring or propeller points down or up; **roll** (green circle, or Y) rolls it sideways, so a Flat Wing stands on its edge as a **rudder**. Wheels always roll forwards. |
-| Wire a part to a button | The **lightning bolt** tool (or B). Left-click a spring to give it button 1, then 2, then 3, then off. Right-click unwires it. |
+| Wire a part to a button | The **red push button** tool (or B). Left-click a spring to give it button 1, then 2, then 3, then off. Right-click unwires it. |
 | Turn the camera | Right-drag, or Q/E and the arrow keys |
 | Zoom / slide | Scroll wheel / middle-drag |
 | Mirror mode | The **two triangles** button, or M. A blue line appears down the middle of your vehicle, and every part you add or remove gets a twin on the other side (a second ghost shows where). Ctrl+Z undoes both at once. |
@@ -47,10 +47,10 @@ Rules: parts must touch the vehicle (really touch: a block floating above a thin
 **The pictures at the top left** tell you how your vehicle is doing (hover for numbers):
 - Blocks with a bar: how many of your 60 parts you've used.
 - A boat on the waves: it floats. A grey block sinking: it sinks.
-- Lightning with an orange bar: power for its weight. Longer bar = faster.
-- A fuel can with a green bar: how long the fuel lasts.
-- A part with a **red cross** over it: you need one! (No seat, no engine, or nothing to make it move.)
-- Lightning with a red **?**: a spring isn't wired to a button yet.
+- A speedometer with an orange bar: motor power for its weight. Longer bar = faster.
+- A battery with a green bar: how long the battery lasts.
+- A part with a **red cross** over it: you need one! (No seat, no electric motor, or nothing to make it move.)
+- The push button with a red **?**: a spring isn't wired to a button yet.
 - Blocks with a red number: that many parts aren't touching the vehicle (from an older save), so they'll fall off when you drive.
 
 ### Thin parts
@@ -132,15 +132,15 @@ To make one:
 
 Rules the physics enforces:
 
-- You need a **seat** and an **engine**, or nothing pushes the vehicle.
+- You need a **seat** and an **electric motor**, or nothing pushes the vehicle.
 - Wheels in front of the middle of the vehicle steer.
 - Heavy parts high up make the vehicle tippy.
-- Engines make **power**, and every wheel on the ground and every propeller shares it. More propellers on one engine won't make you much faster: add another engine instead (but engines are heavy). The garage shows **power per kg** as the orange bar under the lightning; longer means faster.
+- Electric motors make **power**, and every wheel on the ground and every propeller shares it. More propellers on one motor won't make you much faster: add another motor instead (but motors are heavy). The garage shows **power per kg** as the orange bar under the speedometer; longer means faster.
 - There are two propellers. The blue **Water Propeller** only pushes in water. The white **Air Propeller**, with long blades, pushes in the air but only weakly under water.
 - Propellers push from where they are, so one off to the side will turn you.
 - Propellers swivel when you steer, like an outboard motor. That's how you steer in water.
 - Wheels only grip the ground. They can't climb on crates, so push things with your body or forks.
-- Engines burn **fuel** for the power they actually use: flat out on the road burns the most, while wheels spinning in the air or a water propeller on dry land burn nothing. Every vehicle has a reserve can under the seat: 2 minutes of full throttle with one engine. Each **Fuel Tank** adds 1 more minute but weighs 40 kg, and every extra engine burns fuel too. When you run dry, the wheels and propellers stop pushing. Fuel fills up again when you respawn (Tab), restart a mission (T), or go back to the garage (G). The green bar under the fuel can in the garage shows how long your fuel lasts (hover for seconds), and the driving screen shows a fuel gauge if you have tanks.
+- Motors run on **battery** charge, and use it for the power they actually deliver: flat out on the road uses the most, while wheels spinning in the air or a water propeller on dry land use nothing. Every vehicle has a small battery under the seat: 2 minutes of full throttle with one motor. Each **Battery** part adds 1 more minute but weighs 40 kg, and every extra motor uses charge too. When the battery goes flat, the wheels and propellers stop pushing. It's fully charged again when you respawn (Tab), restart a mission (T), or go back to the garage (G). The green bar under the battery in the garage shows how long it lasts (hover for seconds), and the driving screen shows a battery gauge if you have Battery parts.
 - Wings lift when air flows over them, and the faster you go, the more they lift. They push from where they are, just like propellers.
 - **Wing** (cream) is curved: it lifts even when it's level, so it's the one that gets a plane off the ground. But on a car it makes the tyres light and slippy.
 - **Flat Wing** (pale blue) only lifts when it's tilted into the wind. Use it as a **tail**: a few flat wings well behind the middle keep the nose pointing where you're going, like the feathers on a dart. Without a tail, a plane or a glider tips its nose up and flops.
@@ -154,9 +154,9 @@ Open `data/parts.json` and copy an entry. The numbers you can change:
 - `mass`: weight in kg.
 - `buoyancy`: kg of weight the part can hold up under water. A part floats if this is more than its mass.
 - `engine.power` and `engine.force`: power is how fast it can keep pushing (more power = higher top speed). Force is the most push it gives when you're standing still.
-- `engine.fuel_use`: how much fuel the engine burns per second at full power (it burns less when it isn't working flat out). `fuel.capacity` is how much a fuel tank holds. `seat.reserve_fuel` is the can every vehicle gets; tanks add to it.
+- `engine.battery_use`: how much charge the electric motor uses per second at full power (less when it isn't working flat out). `battery.capacity` is how much a Battery part holds. `seat.reserve_battery` is the small battery every vehicle gets; Battery parts add to it.
 - `wheel.radius`, `wheel.travel` (suspension) and `wheel.grip`.
-- `thrust.force`, `thrust.steer`, `thrust.air`, `thrust.water` and `thrust.blade`: the most a propeller can push (it also needs engine power), how many degrees it swivels when you steer, how much of its push it keeps out of the water and under water (1 = all, 0 = none), and how long its blades look.
+- `thrust.force`, `thrust.steer`, `thrust.air`, `thrust.water` and `thrust.blade`: the most a propeller can push (it also needs motor power), how many degrees it swivels when you steer, how much of its push it keeps out of the water and under water (1 = all, 0 = none), and how long its blades look.
 - `shape`: makes a part thinner than a whole cell. It's a list of boxes, each with a `size` `[x, y, z]` in metres and an `offset` from the middle of the cell. For example, `{"size": [1, 0.2, 1], "offset": [0, -0.4, 0]}` is a plate lying on the bottom of the cell. The boxes are what you see, what things bump into, and where the part's weight is. Look at the Plate, Wall and Tray to see how it works.
 - `thin: true`: the part sticks onto one side of its cell (the side its shape leans towards) instead of filling it, so a normal part can share the cell. Plate, Wall and Tray have it.
 - `footprint`: makes a part bigger than one cell, e.g. `[1, 1, 3]` is three cells long. It starts at the cell you click and goes right, up and back (R turns it). Without a `shape`, the part is one box that fills its footprint.
@@ -216,7 +216,7 @@ godot --headless --path . --script res://tests/drive_test.gd -- buggy straight
 godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 ```
 
-The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one engine mustn't be much faster than 2), `airprop` (air vs water propeller on land), `fuel` (run dry, or keep going with a tank), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m) and `kick` (press 2 and the spring must kick a crate over 3 m). Use `forklift`, `buggy_tank`, `winged_buggy`, `plane`, `hopper` or `plate_deck` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
+The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m) and `kick` (press 2 and the spring must kick a crate over 3 m). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper` or `plate_deck` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
 
 An autopilot can play the delivery mission and report the time. It fails if it doesn't finish, or is slower than silver:
 

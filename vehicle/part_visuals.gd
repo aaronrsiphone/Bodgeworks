@@ -67,8 +67,24 @@ static func create(id: String, def: Dictionary) -> Node3D:
 			foot.name = "Foot"
 			root.add_child(foot)
 		"engine":
-			root.add_child(box(Vector3(0.9, 0.7, 0.9), Vector3(0, -0.15, 0), color))
-			root.add_child(cylinder(0.08, 0.5, Color("#333333"), Vector3.ZERO, Vector3(0.25, 0.35, 0.3)))
+			# An electric motor: a round body lying front-to-back on a mounting plate,
+			# with cooling rings, a copper shaft sticking out the front and a wire box on top.
+			var copper := Color("#d08a4a")
+			root.add_child(box(Vector3(0.9, 0.12, 0.9), Vector3(0, -0.44, 0), Color("#4a4f58")))
+			root.add_child(cylinder(0.34, 0.8, color, Vector3(PI / 2, 0, 0), Vector3(0, -0.04, 0.02)))
+			for z in [-0.22, 0.02, 0.26]:
+				root.add_child(cylinder(0.37, 0.06, color.darkened(0.3), Vector3(PI / 2, 0, 0), Vector3(0, -0.04, z)))
+			root.add_child(cylinder(0.08, 0.2, copper, Vector3(PI / 2, 0, 0), Vector3(0, -0.04, -0.46)))
+			root.add_child(box(Vector3(0.26, 0.16, 0.3), Vector3(0, 0.36, 0.1), Color("#4a4f58")))
+			root.add_child(box(Vector3(0.06, 0.06, 0.06), Vector3(-0.07, 0.47, 0.1), Color("#d94f3d")))
+			root.add_child(box(Vector3(0.06, 0.06, 0.06), Vector3(0.07, 0.47, 0.1), Color("#222222")))
+		"battery":
+			# A battery: a box with a red (+) and a black (-) knob on top, and a stripe
+			# that shows how much charge, like on a phone.
+			root.add_child(box(Vector3(0.9, 0.8, 0.9), Vector3(0, -0.1, 0), Color("#34383f")))
+			root.add_child(box(Vector3(0.92, 0.3, 0.92), Vector3(0, -0.05, 0), color))
+			root.add_child(cylinder(0.09, 0.16, Color("#d94f3d"), Vector3.ZERO, Vector3(-0.22, 0.36, 0)))
+			root.add_child(cylinder(0.09, 0.16, Color("#222222"), Vector3.ZERO, Vector3(0.22, 0.36, 0)))
 		_:
 			# A plain box (bigger than one cell for parts with a "footprint").
 			var b: Dictionary = PartCatalog.shape_boxes(def)[0]

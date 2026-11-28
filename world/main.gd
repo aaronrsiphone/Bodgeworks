@@ -93,13 +93,13 @@ func _process(_delta: float) -> void:
 		return
 	var keys := "R  flip upright     G  back to garage" if mission else "R  flip upright     Tab  next vehicle     G  back to garage"
 	hud.text = "%s   %d km/h   %d kg" % [vehicle.blueprint_name, roundi(vehicle.speed_kmh()), roundi(vehicle.mass)]
-	# Fuel gauge: only for vehicles with fuel tanks, but everyone hears when they run dry.
-	if vehicle.fuel_use > 0.0 and vehicle.fuel <= 0.0:
-		hud.text += "   OUT OF FUEL! (T restart / G garage)" if mission else "   OUT OF FUEL! (Tab / G to refill)"
-	elif vehicle.has_tanks and vehicle.fuel_capacity > 0.0:
-		var full := vehicle.fuel / vehicle.fuel_capacity
+	# Battery gauge: only for vehicles with Battery parts, but everyone hears when it's flat.
+	if vehicle.battery_use > 0.0 and vehicle.charge <= 0.0:
+		hud.text += "   BATTERY FLAT! (T restart / G garage)" if mission else "   BATTERY FLAT! (Tab / G to recharge)"
+	elif vehicle.has_batteries and vehicle.charge_capacity > 0.0:
+		var full := vehicle.charge / vehicle.charge_capacity
 		var bars := ceili(full * 10.0)
-		hud.text += "   Fuel [%s%s] %d%%" % ["|".repeat(bars), ".".repeat(10 - bars), roundi(full * 100.0)]
+		hud.text += "   Battery [%s%s] %d%%" % ["|".repeat(bars), ".".repeat(10 - bars), roundi(full * 100.0)]
 	var t := ""
 	var accessories := vehicle.button_summary() # e.g. ["1  Spring x2"]
 	if not accessories.is_empty():
