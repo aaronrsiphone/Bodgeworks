@@ -20,7 +20,7 @@ project.godot            settings: Jolt, autoload Game, layer names, main scene 
 game.gd                  autoload Game: current blueprint, mission list (MISSIONS), save file
                          (user://save.json, best times), tier_for(), format_time(), scene switching
 data/parts.json          PART CATALOG: every part's numbers; behaviours are keys (see below)
-data/blueprints/*.json   starter vehicles (Buggy, Amphibian, Plane, Hopper); appear in garage Load and test-map Tab
+data/blueprints/*.json   starter vehicles (Buggy, Amphibian, Plane, Hopper, Drone); appear in garage Load and test-map Tab
 vehicle/vehicle.gd       Vehicle (RigidBody3D): compiles a blueprint into ONE body, then applies
                          per-part forces each tick: wheels, propellers, wings, buoyancy, drag, plus accessory
                          buttons (press_button -> _activate_<behaviour>). Core physics lives here.
@@ -56,7 +56,7 @@ kit/platforms.gd         Platforms: rover, submarine, plane, helicopter, boat, s
                          (looks only: no blueprint or physics yet)
 showcase/showcase.tscn   shows every kit part and platform (F6; Space jumps between them); presets showcase_*
 tests/                   headless/xvfb test scripts (see Testing)
-tests/blueprints/        test-only vehicles (forklift.json = pusher with forks, carrier.json = 2×2 tray bed, plate_deck.json = seat/motor/block sitting on plates, six_propellers.json = power-budget test, air_sled/water_sled.json = airprop test, buggy_battery.json = buggy + Battery, winged_buggy.json = jump test)
+tests/blueprints/        test-only vehicles (forklift.json = pusher with forks, carrier.json = 2×2 tray bed, plate_deck.json = seat/motor/block sitting on plates, six_propellers.json = power-budget test, air_sled/water_sled.json = airprop test, buggy_battery.json = buggy + Battery, winged_buggy.json = jump test, drone_wd.json = drone with unwired lift rotors, button_sled.json = air sled with its propeller on button 1)
 tests/screenshot_presets.json  named camera presets for tests/screenshot.gd (see Visual review)
 docs/spec/               game-mechanics.md (design reference + figures), architecture.md (target architecture)
 docs/concept-art/        mood boards and part ideas (art direction, colour coding); inspiration, not specs
@@ -77,7 +77,7 @@ docs/.gdignore           keeps Godot from importing docs/
 
 **Blueprint:** `{"name": "...", "parts": [{"part": "block", "pos": [x, y, z], "rot": 0-5, "button": 1-3}]}`.
 - `rot` 0-23 = facing + 6 × roll. Facing 0-3 is a yaw in 90° steps, 4 points the part's forward (−Z) down, 5 up; roll 0-3 then turns it round its own Z (rot 6 = a wing on its edge, a rudder). `PartCatalog.rot_basis()` turns it into a Basis, `rot_index()` goes back, `turned(rot, axis)` adds a quarter turn. Every part can use all 24 except wheels (always 0). Old 0-5 values mean the same as before.
-- `button` (optional, saved only when set) wires the part to accessory button 1-3. Only parts with a behaviour in `PartCatalog.BUTTON_BEHAVIOURS` can be wired.
+- `button` (optional, saved only when set) wires the part to accessory button 1-3. Press parts (`PartCatalog.BUTTON_BEHAVIOURS`, e.g. spring) fire once per press and do nothing unwired (`needs_button`). Hold parts (`HOLD_BEHAVIOURS`: thrust, wheel) ignore W/S once wired and run flat out while the button is held (`uses_button` = either).
 - The garage builds only at y ≥ 0, within ±12 cells, with at most 60 parts, and every part must touch another.
 - **Grid model** (helpers in `PartCatalog`): a cell holds one full part plus thin parts (`"thin": true`) on its faces. `thin_face(def, rot)` = the face the shape leans to (plate: down); `slots()` = `Vector4i(x, y, z, side)`, and no two parts share a slot. A block on a plate is in the plate's own cell (overlapping its slab); the plate's look is shrunk by `PartVisuals.TUCKED_SCALE` so it doesn't z-fight. `footprint: [x, y, z]` makes a part fill several cells from its `pos`, turned by `rot` (`cells()`); the twin's anchor in mirror mode comes from `garage.mirror_of()`.
 - **Touching** = real shapes meet face to face or overlap (`grid_boxes()`, `boxes_touch()`; edges and corners don't count). `main_group(placed, loose)` flood-fills from the seat (no seat: biggest group). The garage drops parts that lose their link when you remove one (`remove_part`); `vehicle.gd` leaves behind parts outside `main_group(..., loose = true)`, where `loose` uses whole cells so blueprints from before this rule (a block one cell above a plate) stay in one piece.
@@ -106,7 +106,13 @@ A part with no special look renders as a cube, so new parts need no code unless 
   - Self-tuning spring and damper.
   - Tyre force (drive + rolling resistance + side grip) is clamped to `load * grip`, and **applied at axle height** to avoid wheelies and flips.
   - Wheels in front of the centre of mass steer. Steering lock shrinks with speed.
-- **Propellers:** their power share, capped at `thrust.force × lerp(air, water, submerged)`, at the propeller's position. Off-centre thrust therefore turns the vehicle. They swivel when steering (direction flips for propellers in front of the centre of mass).
+- **Commands:** each wheel and propeller gets a `command` (-1..1) per tick from `_command()`: `throttle`, or 1/0 from `held[button]` if wired. Only consumers with a non-zero command share the budget.
+- **Propellers:** their power share × command, capped at `thrust.force × lerp(air, water, submerged)`, at the propeller's position. Off-centre thrust therefore turns the vehicle. Ones facing along the ground swivel round the vehicle's up when steering (direction flips for propellers in front of the centre of mass); see `_aim_propeller`.
+- **Lift rotors and the flight computer:** a propeller whose facing has |y| > 0.7 in the vehicle frame is a `lift_rotor`. `_flight_computer()` sets each one's `lift_push`:
+  - Height: unwired, W/S set a target climb speed of ±`CLIMB_SPEED` and 0 = hover (rotors arm on the first W: `_lift_armed`). Wired, the button held = climb, released = sink at half speed.
+  - Level and balance: a PD torque towards upright (`LEVEL_GAIN`, `LEVEL_DAMPING`, scaled by inertia), plus cancelling the off-centre-weight torque. It's shared between the rotors by solving the lever matrix (`spread`), and clamped to each rotor's cap and the power budget.
+  - Turning: A/D tilt each rotor tangentially round the COM, with a yaw-rate controller (`TURN_RATE`, `TURN_GAIN`). Wired rotors also tilt forward/back with W/S.
+  - Tests: `drone_wd hover`, `drone drone`, `button_sled hold`.
 - **Wings:** per wing, from the point velocity (linear + ω × r). α = angle between the airflow and the wing plane (the wing's up is its normal; yaw `rot` doesn't matter). `Cl = camber + WING_SLOPE·α` up to `stall`, then `WING_STALLED·sin 2α`; `Cd = WING_DRAG + WING_INDUCED·Cl² + sin²α`. Force `½·AIR_DENSITY·v²·area` × (Cl perpendicular to the flow, Cd against it) × (1 − submerged), at the wing's position.
   - `AIR_DENSITY` is 10, not 1.2: game air is thick so 400 kg wooden planes take off at about 15 m/s.
   - Pitch stability comes from geometry: flat wings well behind the centre of mass act as a tail. A cambered wing ahead of the COM with no tail pitches up and stalls.
@@ -115,7 +121,7 @@ A part with no special look renders as a cube, so new parts need no code unless 
 - **Water:** per part, `submerged_at(point, height)` gives buoyancy at the part's centre of mass, scaled by its shape's height, plus directional drag: strong vertically, strong sideways (keel effect), weak forwards.
 - Vehicle bodies have friction 0.2, so pushed objects slide off them. That includes cargo on a flat plate (it slides off on the first turn); trays hold it with their rims. Air drag is quadratic.
 - **Battery:** `charge` drains by `battery_use × engine_load × delta` (`_drain_battery`). `engine_load` (0–1) = delivered push × max(speed, knee) / `engine_power`, where delivered push is what grounded wheels and propellers actually got from the budget and knee = `power / force`. So full throttle on the road uses `battery_use`/s, but airborne wheels or a water propeller on land use nothing. At 0 charge there's no push. `Vehicle.battery_for(defs)` sums the numbers and the garage uses it too. A new Vehicle starts fully charged, so respawn, restart and garage all recharge.
-- **Accessory buttons:** `main.gd` edge-detects `accessory_1..3` (keys 1/2/3, pad A/X/B) and calls `vehicle.press_button(n)`. The next physics tick calls `_activate_<behaviour>(part)` for each wired part. A new button part = add its behaviour to `PartCatalog.BUTTON_BEHAVIOURS` and write that function.
+- **Accessory buttons:** `main.gd` sets `vehicle.held[n]` every tick (for hold parts) and edge-detects `accessory_1..3` (keys 1/2/3, pad A/X/B) to call `vehicle.press_button(n)`. The next physics tick calls `_activate_<behaviour>(part)` for each wired part. A new button part = add its behaviour to `PartCatalog.BUTTON_BEHAVIOURS` and write that function.
 - **Spring:** a ray along its facing (reach past the cell face, excluding itself). On a hit, the vehicle gets `−facing × impulse` at the part. A RigidBody hit gets `+facing × impulse`, capped at `mass × kick_speed` so light crates don't fly off at 100 m/s. Then a cooldown; the `Foot`/`Coil` visual stretches out and back.
 - **R** flips upright (in `_integrate_forces`). Falling below y = −30 respawns the vehicle.
 
@@ -140,7 +146,7 @@ Individual tests (run `godot --headless --path . --import` once first; it genera
 
 | Test | Command (from repo root) | Needs a display? |
 |---|---|---|
-| Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|forklift\|buggy_battery\|winged_buggy\|plane\|hopper\|plate_deck\|res://path.json> <straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|battery\|jump\|fly\|hop\|kick>` | no |
+| Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|forklift\|buggy_battery\|winged_buggy\|plane\|hopper\|plate_deck\|drone\|drone_wd\|button_sled\|res://path.json> <straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|battery\|jump\|fly\|hop\|kick\|hover\|drone\|hold>` | no |
 | Garage clicks (thin parts, wiring a spring, save/load, test drive, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, every blueprint attached, gamepad: cursor, A/B/X/Y, LB/RB, A on a button, camera, badges, Start) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
 | Grid rules (unit test: thin faces, footprints, touching, slots, what stays attached, every blueprint in one piece, vehicle left-behind parts) | `godot --headless --path . --script res://tests/grid_test.gd` (under 1 s) | no |
 | Mission autopilot | `godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json [out_dir]` (expect gold, about 11.7 s; screenshots need Xvfb) | no |
@@ -183,7 +189,7 @@ Presets live in `tests/screenshot_presets.json`. Each one loads its scene fresh.
 | `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `remove_mode` (garage: red highlight on the part at `cell`), `load_gallery` (garage: opens the load pictures), `gamepad` (garage: pad cursor and badges; `"wire": true` adds wire mode), `press_button` (test map: presses accessory `button` after `after` seconds). |
 | `seconds` | How long to simulate before the shot. |
 
-The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_wiring`, `garage_remove`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
+The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_wiring`, `garage_remove`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
 
 **Colours look flatter than on real hardware.** Under xvfb, Godot runs the Compatibility (OpenGL) renderer on llvmpipe (software rendering): no Forward+ lighting, weaker shading, and distant ground washes out in the fog. Judge layout, framing, UI and presence of objects, not exact colour or lighting quality.
 
@@ -233,3 +239,4 @@ Don't open a separate PR per issue when the issues build on each other or touch 
 - Merge the latest `main` into your branch. Don't rebase or force-push a branch someone may have pulled.
 - Re-run `tests/run_all.sh`. If you changed anything visible, re-run `tests/screenshot.gd` too.
 - Small, independent fixes (a typo, a doc line, one test) can still be their own PR straight off `main`.
+- **Always request Aaron (GitHub `aaronrsiphone`) as the reviewer on every PR.** Do it when you open the PR, not later.
