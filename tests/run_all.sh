@@ -45,6 +45,7 @@ DRIVE_SCENARIOS=(
 	"helicopter lift"
 	"tail_rotor_buggy tail"
 	"tail_rotor_wired tailbutton"
+	"middle_prop_buggy middle"
 	"hopper hop"
 	"hopper kick"
 	"crane winch"
@@ -76,6 +77,7 @@ for s in "${DRIVE_SCENARIOS[@]}"; do
 	run "drive_${s// /_}" "$GODOT" --headless --path . --script res://tests/drive_test.gd -- $s
 done
 run grid "$GODOT" --headless --path . --script res://tests/grid_test.gd
+run allocator "$GODOT" --headless --path . --script res://tests/allocator_test.gd
 run mission_forklift "$GODOT" --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json
 run mission_carrier "$GODOT" --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/carrier.json carry
 

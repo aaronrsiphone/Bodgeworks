@@ -92,12 +92,14 @@ Load the **Hopper** starter to try one: 1 jumps, 2 kicks.
 
 **Propellers and wheels can be wired too.** Normally they run when you press W. Wired to a button, they ignore W and run flat out **while you hold** that button. So you can have propellers that only push when you want them to, like a booster.
 
-**Lift rotors (drones).** A propeller pointing up or down is a lift rotor. The seat has a little **flight computer** that runs lift rotors for you, like a real drone's:
+**Flying (drones and helicopters).** The seat has a little **flight computer**, like a real drone's. When your propellers are strong enough to lift the whole vehicle, it flies it for you (it starts the first time you press W, or a propeller's button):
 - It keeps the vehicle **level**, giving more push to the low side.
 - It **balances** the weight, so the vehicle doesn't tip even when it's heavier at one end.
-- **A/D spin it round.** The rotors tilt sideways to turn it, and tilt back to stop the turn when you let go.
-- **Height**, if the rotors **aren't wired:** W climbs, S goes down, and letting go **hovers**. (They start the first time you press W.)
-- **Height**, if the rotors **are wired** to a button: hold it to climb, and let go to float gently down. W/S then tilt the rotors to fly **forwards and backwards**.
+- **A/D spin it round**, and it stops the spin when you let go.
+- **Height**, if the propellers **aren't wired:** W climbs, S goes down, and letting go **hovers**.
+- **Height**, if they **are wired** to a button: hold it to climb, and let go to float gently down. W/S then tilt the propellers to fly **forwards and backwards**.
+
+If your propellers can't lift the vehicle (a car with one propeller on top), the flight computer leaves them alone: wire them to a button and they're boosters.
 
 Load the **Drone** starter to try it: hold 1 to go up, W to fly forwards, A/D to turn. Let go of 1 to come down.
 
@@ -114,7 +116,7 @@ Four big parts take up several cells each. They're bodies to build on:
 
 A big part starts at the cell you click and goes right, up and back from there (R turns it). Right-click any bit of it to remove the whole thing.
 
-**Tail rotors:** turn an **Air Propeller** sideways (R) and it becomes a tail rotor. It doesn't push when you press W. Instead, **A** and **D** push it left or right to spin the vehicle round. (Wire it to a button and it's an ordinary propeller again: it pushes while you hold the button.) Put it on the end of a Tail Boom, far from the middle, so it has plenty of leverage. Try it on the Buggy!
+**Tail rotors:** turn an **Air Propeller** sideways (R) and put it on the end of a Tail Boom, far from the middle. When you steer with **A** and **D**, the flight computer pushes it left or right to spin the vehicle round, at a steady speed, and W doesn't push it. You don't have to tell it that it's a tail rotor: it works out which propellers can turn you from **where they are and which way they point**. One far out on a boom turns you easily, so it does the work. One right in the middle of the vehicle can't turn it at all (it would only shove it sideways), so it's left alone. (Wire one to a button and it's yours instead: it pushes while you hold the button.) Try it on the Buggy!
 
 **Winch and Grappling Hook:** a rope with a hook on the end. Wire one to a button (like a spring), then in the test map:
 - **Tap** the button to let the hook out. The **Winch** lowers it straight down, like a crane. The **Grappling Hook** shoots it forwards.
@@ -192,7 +194,7 @@ Rules the physics enforces:
 - Electric motors make **power**, and every wheel on the ground and every propeller shares it. More propellers on one motor won't make you much faster: add another motor instead (but motors are heavy). The garage shows **power per kg** as the orange bar under the speedometer; longer means faster.
 - There are two propellers. The blue **Water Propeller** only pushes in water. The white **Air Propeller**, with long blades, pushes in the air but only weakly under water.
 - Propellers push from where they are, so one off to the side will turn you.
-- Propellers swivel when you steer, like an outboard motor. That's how you steer in water. A propeller turned sideways is different: it's a tail rotor, and steering pushes it instead of W (see **Body parts**).
+- Propellers swivel when you steer, like an outboard motor. That's how you steer in water. A propeller pointing sideways doesn't push you along, so W leaves it alone; steering uses it if it's far enough from the middle to turn you (see **Tail rotors**).
 - Wheels only grip the ground. They can't climb on crates, so push things with your body or forks.
 - Motors run on **battery** charge, and use it for the power they actually deliver: flat out on the road uses the most, while wheels spinning in the air or a water propeller on dry land use nothing. Every vehicle has a small battery under the seat: 2 minutes of full throttle with one motor. Each **Battery** part adds 1 more minute but weighs 40 kg, and every extra motor uses charge too. When the battery goes flat, the wheels and propellers stop pushing. It's fully charged again when you respawn (Tab), restart a mission (T), or go back to the garage (G). The green bar under the battery in the garage shows how long it lasts (hover for seconds), and the driving screen shows a battery gauge if you have Battery parts.
 - Wings lift when air flows over them, and the faster you go, the more they lift. They push from where they are, just like propellers.
@@ -271,7 +273,7 @@ godot --headless --path . --script res://tests/drive_test.gd -- buggy straight
 godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 ```
 
-The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held) and `lift` (the helicopter's lift rotors take it up). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
+The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held), `middle` (a sideways propeller over the middle stays idle when you steer) and `lift` (the helicopter's lift rotors take it up). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired`, `middle_prop_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
 
 An autopilot can play the delivery mission and report the time. It fails if it doesn't finish, or is slower than silver:
 
