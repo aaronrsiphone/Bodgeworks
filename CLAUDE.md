@@ -131,7 +131,7 @@ unzip -q g.zip && ln -sf $PWD/Godot_v4.7.2-stable_linux.x86_64 godot
 ```
 
 **Run everything:** `GODOT=$SCRATCH/godot/godot tests/run_all.sh` (from the repo root).
-- It imports the project, runs every drive scenario, the mission autopilot and the garage test (under `xvfb-run`) in parallel, takes about 25 s, prints `PASS`/`FAIL` per test plus a summary, and **exits non-zero if anything failed**.
+- It imports the project, runs every drive scenario, the grid unit test, the mission autopilot and the garage test (under `xvfb-run`) in parallel, takes about 25 s, prints `PASS`/`FAIL` per test plus a summary, and **exits non-zero if anything failed**.
 - A test also fails if it times out (`TEST_TIMEOUT`, default 180 s), prints a `SCRIPT ERROR`, or never prints a `RESULT ... PASS` line.
 - Logs (one per test) and garage screenshots go to `$LOG_DIR`, else `$TEST_OUTPUT_DIR`, else a temp folder; the script prints where.
 - Each script also exits 1 on its own failure, so single runs are trustworthy too. A drive scenario's checks live in `_check_expectations()` in `tests/drive_test.gd`; add one there when you add a scenario, and add the scenario to `DRIVE_SCENARIOS` in `run_all.sh`.
@@ -142,6 +142,7 @@ Individual tests (run `godot --headless --path . --import` once first; it genera
 |---|---|---|
 | Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|forklift\|buggy_tank\|winged_buggy\|plane\|hopper\|plate_deck\|submarine\|helicopter\|tail_rotor_buggy\|res://path.json> <straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|fuel\|jump\|fly\|hop\|kick\|tail\|lift>` | no |
 | Garage clicks (thin parts, wiring a spring, save/load, test drive, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, the Submarine Hull (cells, seat/engine, remove), every blueprint attached) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
+| Grid rules (unit test: thin faces, footprints, touching, slots, what stays attached, every blueprint in one piece, vehicle left-behind parts) | `godot --headless --path . --script res://tests/grid_test.gd` (under 1 s) | no |
 | Mission autopilot | `godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json [out_dir]` (expect gold, about 11.7 s; screenshots need Xvfb) | no |
 | Mission, carrying | same, with `-- res://tests/blueprints/carrier.json carry`: puts the crate in the trays at the start, fails if it isn't still in them at the finish (expect gold, about 9.9 s) | no |
 | Screenshots | `xvfb-run ... --script res://tests/screenshot.gd -- <scene\|all> <out_dir> [preset...]` (see Visual review) | yes |

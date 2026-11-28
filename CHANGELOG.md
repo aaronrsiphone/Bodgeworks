@@ -27,7 +27,9 @@ All the notable changes to Bodgeworks, newest first. We don't have version numbe
 
 ### Under the hood
 - `PartCatalog` has the grid model: `thin`, `footprint` (parts bigger than one cell, ready for #46), `cells()`, `slots()`, `grid_boxes()`, `main_group()`. The garage keeps its parts in a list (`part_at()`, `parts_in()`).
-- New test vehicle `plate_deck`, drive scenario `plate_deck straight`, screenshot preset `garage_plate_deck`, and new garage test checks.
+- New test vehicle `plate_deck`, drive scenario `plate_deck straight` and screenshot preset `garage_plate_deck`.
+- New `tests/grid_test.gd`: a headless unit test (under a second) for the grid rules, and a check that every starter and test vehicle is in one piece.
+- The garage test now covers more: edge clicks, walls, removing in mirror mode, old saves, the falling animation cleaning up, the red ghost for big parts, and mirror twins of wide parts.
 
 ## 2026-11-28 — Design kit
 

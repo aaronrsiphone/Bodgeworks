@@ -222,7 +222,7 @@ godot --headless --path . --script res://tests/drive_test.gd -- buggy straight
 godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 ```
 
-The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one engine mustn't be much faster than 2), `airprop` (air vs water propeller on land), `fuel` (run dry, or keep going with a tank), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it) and `lift` (the helicopter's lift rotors take it up). Use `forklift`, `buggy_tank`, `winged_buggy`, `plane`, `hopper`, `submarine`, `helicopter` or `tail_rotor_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
+The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one engine mustn't be much faster than 2), `airprop` (air vs water propeller on land), `fuel` (run dry, or keep going with a tank), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it) and `lift` (the helicopter's lift rotors take it up). Use `forklift`, `buggy_tank`, `winged_buggy`, `plane`, `hopper`, `plate_deck`, `submarine`, `helicopter` or `tail_rotor_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
 
 An autopilot can play the delivery mission and report the time. It fails if it doesn't finish, or is slower than silver:
 
@@ -234,6 +234,12 @@ Add `carry` to start with the crate already sitting in the vehicle's trays. Then
 
 ```
 godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/carrier.json carry
+```
+
+The grid test checks the building rules directly (which parts touch, what can share a cell, what falls off) and that every starter vehicle is in one piece. It takes under a second and needs no window:
+
+```
+godot --headless --path . --script res://tests/grid_test.gd
 ```
 
 The garage test clicks around like a player would, so it needs a window:
