@@ -51,6 +51,18 @@ func _test_thin_faces() -> void:
 	for r in 4:
 		var face := PartCatalog.thin_face(def("wall"), r)
 		check(face == wall_faces[r], "wall turned %d is on face %s (got %s)" % [r, wall_faces[r], face])
+	# Any of the 24 ways a part can sit (turned, tipped, rolled): the face follows
+	# the part. A plate tipped onto its side sits on a side face, and so on.
+	var all_ok := true
+	for r in PartCatalog.ROT_COUNT:
+		var b := PartCatalog.rot_basis(r)
+		for pair in [["plate", Vector3.DOWN], ["tray", Vector3.DOWN], ["wall", Vector3.BACK]]:
+			var want := Vector3i((b * pair[1]).round())
+			if PartCatalog.thin_face(def(pair[0]), r) != want:
+				all_ok = false
+				print("    %s rot %d: face %s, expected %s" % [pair[0], r, PartCatalog.thin_face(def(pair[0]), r), want])
+	check(all_ok, "plate, tray and wall faces follow all 24 ways round")
+	check(PartCatalog.thin_face(def("plate"), 6) != Vector3i.DOWN, "a plate rolled onto its edge (rot 6) is on a side face, not the bottom")
 	for id in ["block", "seat", "engine", "wheel", "wing", "spring"]:
 		check(PartCatalog.thin_face(def(id), 0) == Vector3i.ZERO, "%s fills its cell (not thin)" % id)
 	check(PartCatalog.is_thin(def("plate")) and PartCatalog.is_thin(def("wall")) and PartCatalog.is_thin(def("tray")), "plate, wall and tray are marked thin")

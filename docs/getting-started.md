@@ -26,20 +26,32 @@ From nothing to driving in about 15 minutes.
 
 The game starts in the **garage**, with the Buggy ready to change.
 
+The garage is made to work for someone who can't read yet: every button is a picture. The bottom bar has a photo of each part, and the tools down the left side are pictures. Hover over any button to see its name and key.
+
 | Do this | How |
 |---|---|
-| Pick a part | Click it in the bottom bar, or press 1–9 for the first nine |
-| Add a part | Left-click. The see-through ghost shows where it goes and snaps onto the face of the part you point at. Red means it can't go there. |
-| Remove a part | Right-click it. Anything that was only held on by that part falls off too (you'll see it drop through the floor). Ctrl+Z puts it all back. |
-| Rotate the part | R (useful for propellers, which push away from their blades, and for walls and trays). Springs can also point down and up: keep pressing R. |
-| Wire a part to a button | Press **B** (or the **Wire** button) for wire mode. Left-click a spring to give it button 1, then 2, then 3, then off. Right-click unwires it. Press B again when you're done. |
+| Pick a part | Click its photo in the bottom bar, or press 1–9 for the first nine (the number is in the corner) |
+| Add a part | The **block with a green plus** tool (or Esc). Left-click: the see-through ghost shows where it goes and snaps onto the face of the part you point at. Red means it can't go there. |
+| Remove a part | The **red bin** tool (or X): now a left click removes. The part under the mouse turns red first, so you can see what will go, along with anything that was only held on by it: that falls off too (you'll see it drop through the floor). Right-click also removes, in any mode. Ctrl+Z puts it all back. |
+| Rotate the part | Three buttons, so a part can sit any way up, like a dice: **turn** (blue ring, or R) spins it round; **tip** (orange arch, or T) tips it over away from you, so a spring or propeller points down or up; **roll** (green circle, or Y) rolls it sideways, so a Flat Wing stands on its edge as a **rudder**. Wheels always roll forwards. |
+| Wire a part to a button | The **lightning bolt** tool (or B). Left-click a spring to give it button 1, then 2, then 3, then off. Right-click unwires it. |
 | Turn the camera | Right-drag, or Q/E and the arrow keys |
 | Zoom / slide | Scroll wheel / middle-drag |
-| Mirror mode | M, or the **Mirror** button. A blue line appears down the middle of your vehicle, and every part you add or remove gets a twin on the other side (a second ghost shows where). Ctrl+Z undoes both at once. |
-| Undo | Ctrl+Z, or the Undo button |
-| Drive it! | G, or the **Test Drive!** button. Press G again to come back. |
+| Mirror mode | The **two triangles** button, or M. A blue line appears down the middle of your vehicle, and every part you add or remove gets a twin on the other side (a second ghost shows where). Ctrl+Z undoes both at once. |
+| Undo | The **yellow back arrow**, or Ctrl+Z |
+| Start again | The **broom**. (Undo brings it back.) |
+| Drive it! | The big **green arrow** (top right), or G. Press G again to come back. |
 
-Rules: parts must touch the vehicle (really touch: a block floating above a thin plate doesn't count), a vehicle can have at most 60 parts, and the yellow arrow on the floor points to the front. The panel at the top left warns you if something's missing, like no seat or no engine.
+Rules: parts must touch the vehicle (really touch: a block floating above a thin plate doesn't count), a vehicle can have at most 60 parts, and the yellow arrow on the floor points to the front.
+
+**The pictures at the top left** tell you how your vehicle is doing (hover for numbers):
+- Blocks with a bar: how many of your 60 parts you've used.
+- A boat on the waves: it floats. A grey block sinking: it sinks.
+- Lightning with an orange bar: power for its weight. Longer bar = faster.
+- A fuel can with a green bar: how long the fuel lasts.
+- A part with a **red cross** over it: you need one! (No seat, no engine, or nothing to make it move.)
+- Lightning with a red **?**: a spring isn't wired to a button yet.
+- Blocks with a red number: that many parts aren't touching the vehicle (from an older save), so they'll fall off when you drive.
 
 ### Thin parts
 
@@ -61,11 +73,11 @@ Things slide easily on your vehicle, so a crate on a flat plate slides off the f
 
 Load the **Hopper** starter to try one: 1 jumps, 2 kicks.
 
-**Save** keeps your vehicle (type a name first). **Load...** brings back a saved vehicle or a starter. Saved vehicles also show up when you press Tab in the test map.
+**Save** (the box with a green arrow going in) keeps your vehicle under the name in the box next to it. **Load** (the box with a yellow arrow coming out) shows photos of all your vehicles; starters have a star. Click one to build it, or click outside the box to close it. Saved vehicles also show up when you press Tab in the test map.
 
 ## Missions
 
-The **Missions** list in the garage starts a challenge with the vehicle you've built. Your best time and medal show on the button.
+The **crate and flag** buttons on the right of the garage start a challenge with the vehicle you've built (hover to see its name). Your best time and medal show on the button.
 
 **Special Delivery:** get the orange crate into the green zone on the far side of the pond.
 - The clock starts when you first press the throttle.
@@ -114,21 +126,21 @@ To make one:
 
 1. Copy `buggy.json` to `my_car.json` and change the `"name"`.
 2. Add, move or remove parts. The part types are listed in `data/parts.json`.
-   - `"rot"` turns a part: 0 to 3 turn it round in quarter turns, 4 points it down, and 5 points it up (only parts with `can_face_up_down`, like the spring).
+   - `"rot"` turns a part: 0 to 3 turn it round in quarter turns, 4 points it down, and 5 points it up. Add 6, 12 or 18 to also roll it a quarter, half or three-quarter turn (a Flat Wing with rot 6 is a rudder). The garage's turn, tip and roll buttons set this for you.
    - `"button": 1` wires a part to accessory button 1 (or 2 or 3).
-3. Everything in `data/blueprints/` appears in the garage's **Load...** menu and in the test map's Tab list.
+3. Everything in `data/blueprints/` appears in the garage's **Load** pictures and in the test map's Tab list.
 
 Rules the physics enforces:
 
 - You need a **seat** and an **engine**, or nothing pushes the vehicle.
 - Wheels in front of the middle of the vehicle steer.
 - Heavy parts high up make the vehicle tippy.
-- Engines make **power**, and every wheel on the ground and every propeller shares it. More propellers on one engine won't make you much faster: add another engine instead (but engines are heavy). The garage shows **Power per kg**; higher means faster.
+- Engines make **power**, and every wheel on the ground and every propeller shares it. More propellers on one engine won't make you much faster: add another engine instead (but engines are heavy). The garage shows **power per kg** as the orange bar under the lightning; longer means faster.
 - There are two propellers. The blue **Water Propeller** only pushes in water. The white **Air Propeller**, with long blades, pushes in the air but only weakly under water.
 - Propellers push from where they are, so one off to the side will turn you.
 - Propellers swivel when you steer, like an outboard motor. That's how you steer in water.
 - Wheels only grip the ground. They can't climb on crates, so push things with your body or forks.
-- Engines burn **fuel** for the power they actually use: flat out on the road burns the most, while wheels spinning in the air or a water propeller on dry land burn nothing. Every vehicle has a reserve can under the seat: 2 minutes of full throttle with one engine. Each **Fuel Tank** adds 1 more minute but weighs 40 kg, and every extra engine burns fuel too. When you run dry, the wheels and propellers stop pushing. Fuel fills up again when you respawn (Tab), restart a mission (T), or go back to the garage (G). The garage panel shows how many seconds your fuel lasts, and the driving screen shows a fuel gauge if you have tanks.
+- Engines burn **fuel** for the power they actually use: flat out on the road burns the most, while wheels spinning in the air or a water propeller on dry land burn nothing. Every vehicle has a reserve can under the seat: 2 minutes of full throttle with one engine. Each **Fuel Tank** adds 1 more minute but weighs 40 kg, and every extra engine burns fuel too. When you run dry, the wheels and propellers stop pushing. Fuel fills up again when you respawn (Tab), restart a mission (T), or go back to the garage (G). The green bar under the fuel can in the garage shows how long your fuel lasts (hover for seconds), and the driving screen shows a fuel gauge if you have tanks.
 - Wings lift when air flows over them, and the faster you go, the more they lift. They push from where they are, just like propellers.
 - **Wing** (cream) is curved: it lifts even when it's level, so it's the one that gets a plane off the ground. But on a car it makes the tyres light and slippy.
 - **Flat Wing** (pale blue) only lifts when it's tilted into the wind. Use it as a **tail**: a few flat wings well behind the middle keep the nose pointing where you're going, like the feathers on a dart. Without a tail, a plane or a glider tips its nose up and flops.
@@ -150,13 +162,18 @@ Open `data/parts.json` and copy an entry. The numbers you can change:
 - `footprint`: makes a part bigger than one cell, e.g. `[1, 1, 3]` is three cells long. It starts at the cell you click and goes right, up and back (R turns it). Without a `shape`, the part is one box that fills its footprint.
 - `wing.area`, `wing.lift`, `wing.stall` and `wing.camber`: how big the wing is in square metres, how strongly it lifts, the angle in degrees where it stalls, and how much it lifts when perfectly level.
 - `spring.impulse`, `spring.kick_speed`, `spring.reach` and `spring.cooldown`: how hard a spring kicks, the fastest it can fling a crate, how far its foot stretches, and how long it takes to reload.
-- `can_face_up_down: true` lets R point the part down and up in the garage.
 
 Try a monster-grip wheel, or a float that makes things fly out of the water.
 
 ## Change the map
 
 Open `world/test_map.tscn`. The ground, ramps and pond are **CSG** boxes and spheres. Select one, then drag it, resize it, or duplicate it (Ctrl+D). Anything under the `Ground` node is merged into one solid floor, and setting a box's *Operation* to **Subtraction** digs a hole. To move the pond, move the `PondPit` box and the `Pond` water node together.
+
+## The design kit
+
+Open `showcase/showcase.tscn` and press **F6** to see the Bodgeworks look: every kit part (blocks, beams, wheels, wings, propellers and more) and five starter platforms (a rover, a submarine, a plane, a helicopter and a boat). Right-drag or use the arrow keys to look round, scroll to zoom, and press **Space** to jump to the next one. The propellers spin.
+
+They're just for looking at so far: you can't drive them yet.
 
 ## Where things live
 
@@ -167,7 +184,8 @@ data/blueprints/       vehicles, as lists of parts on a grid
 vehicle/vehicle.gd     turns a blueprint into a physics body and applies wheel, float, propeller and wing forces
 vehicle/part_catalog.gd  loads and saves the JSON files
 vehicle/part_visuals.gd  what each part looks like (shared by the garage and the test map)
-garage/                the garage editor (garage.gd) and its orbit camera
+garage/                the garage editor (garage.gd), its orbit camera, the picture icons
+                       (ui_icon.gd) and part/vehicle photos for buttons (thumbnails.gd)
 game.gd                global state: your build, the mission list, and the save file (best times)
 missions/              delivery missions, the crate and its floating
 world/test_map.tscn    the test level
@@ -175,6 +193,8 @@ world/main.gd          spawns the vehicle and reads your controls
 world/input_setup.gd   the key and gamepad bindings
 world/water.gd         the pond (anything inside it gets buoyancy)
 camera/chase_camera.gd the follow camera
+kit/                   the design kit: the concept-art look, built in code (parts and vehicle platforms)
+showcase/              a scene that shows off the design kit
 tests/                 automated checks that run without a screen
 docs/spec/             the design spec and architecture (a starting point, not gospel)
 ```

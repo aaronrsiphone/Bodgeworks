@@ -17,6 +17,36 @@ All the notable changes to Bodgeworks, newest first. We don't have version numbe
 - New `tests/grid_test.gd`: a headless unit test (under a second) for the grid rules, and a check that every starter and test vehicle is in one piece.
 - The garage test now covers more: edge clicks, walls, removing in mirror mode, old saves, the falling animation cleaning up, the red ghost for big parts, and mirror twins of wide parts.
 
+## 2026-11-28 — Turn parts any way up
+
+### Added
+- **Turn, tip and roll.** Three rotate buttons in the garage (R, T, Y). Every part except wheels can now sit 24 ways, like a dice: springs on the bottom (like the Hopper's), propellers pointing up or down, and Flat Wings stood on their edge as rudders. Tip and roll go the way you're looking.
+- **The Plane has a rudder** (a Flat Wing rolled onto its edge on top of the tail).
+
+### Under the hood
+- `rot` is now 0-23 (facing + 6 × roll); 0-5 mean what they did before. `PartCatalog.rot_index()` and `turned()`; `can_face_up_down` is gone. Mirror mode reflects any orientation.
+
+## 2026-11-28 — A garage you don't need to read
+
+### Added
+- **Remove mode.** Click the red bin (or press X), then left-click parts to take them away. No right click needed. The part under the mouse turns red first, so you can see what will go. Right-click still removes too.
+- **Load pictures.** Load now shows a photo of every vehicle (starters have a star) instead of a list of names.
+
+### Changed
+- **Pictures instead of words in the garage.** Parts are photos, tools are pictures down the left side, and the big green arrow drives. The top-left panel is now pictures with bars (parts used, floats or sinks, power, fuel). Anything missing, like a seat or an engine, shows as that part with a red cross. Hover over anything to see the words and the key.
+- The FRONT sign on the floor is gone; the yellow arrow shows the front on its own.
+
+### Under the hood
+- `garage/ui_icon.gd` draws the button pictures with shapes in code. `garage/thumbnails.gd` takes photos of parts and vehicles in small SubViewports. The garage now has a `mode` ("build", "remove", "wire"). There are new `garage_remove` and `garage_load` screenshot presets.
+
+## 2026-11-28 — Design kit
+
+### Added
+- **The design kit showcase** (`showcase/showcase.tscn`, press F6). It shows the look from the concept art: chunky parts with rounded edges, grey bolted hardpoints where things join, and colours that say what a part does. It has 16 parts and five starter platforms: a rover, a submarine, a plane, a helicopter and a boat. They're for looking at only; you can't drive them yet.
+
+### Under the hood
+- `kit/kit_mesh.gd` builds rounded boxes, lathed shapes and lofted wings in code. `kit/kit.gd` holds the parts and colours, and `kit/platforms.gd` puts the vehicles together. There are new `showcase_*` screenshot presets.
+
 ## 2026-11-28 — Planes, springs and fuel (#43)
 
 This one combined seven smaller pieces of work into one go (they replaced PRs #36 to #40 and #42, because they all changed the same files).

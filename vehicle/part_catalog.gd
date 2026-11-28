@@ -14,21 +14,53 @@ const BUTTON_COUNT := 3 # accessory buttons 1, 2 and 3
 static var _parts: Dictionary = {}
 
 
-## Which way a part faces for a blueprint "rot" value.
-##   0-3: turned round in 90 degree steps (0 = forward, 1 = left, 2 = back, 3 = right)
-##   4:   pointing down      5: pointing up   (only parts with "can_face_up_down")
+## Which way a part faces for a blueprint "rot" value (0-23). Like a dice, a part
+## can sit 24 ways: 6 directions its front can point, times 4 ways to roll it round
+## that direction. rot = facing + 6 * roll:
+##   facing 0-3: turned round in 90 degree steps (0 = forward, 1 = left, 2 = back, 3 = right)
+##   facing 4:   pointing down      facing 5: pointing up
+##   roll 0-3:   then rolled round its own front-to-back line, a quarter turn each
+##               (a Wing rolled once stands on its edge, like a plane's rudder)
+## Older blueprints only used 0-5 (no roll), and those still mean the same thing.
+const ROT_COUNT := 24
+
+
 static func rot_basis(rot: int) -> Basis:
-	match rot:
-		4: return Basis(Vector3.RIGHT, -PI / 2.0) # forward (-z) tipped to point at the floor
-		5: return Basis(Vector3.RIGHT, PI / 2.0)
-	return Basis(Vector3.UP, rot * PI / 2.0)
+	if rot < 0 or rot >= ROT_COUNT:
+		rot = 0
+	var facing := rot % 6
+	var roll := rot / 6
+	var f: Basis
+	match facing:
+		4: f = Basis(Vector3.RIGHT, -PI / 2.0) # forward (-z) tipped to point at the floor
+		5: f = Basis(Vector3.RIGHT, PI / 2.0)
+		_: f = Basis(Vector3.UP, facing * PI / 2.0)
+	return f * Basis(Vector3.BACK, roll * PI / 2.0)
 
 
-## How many ways R can turn this part: wheels 1, most parts 4, up/down parts 6.
+## The rot value (0-23) closest to this Basis.
+static func rot_index(b: Basis) -> int:
+	var best := 0
+	var best_score := -INF
+	for i in ROT_COUNT:
+		var r := rot_basis(i)
+		var score := r.x.dot(b.x) + r.y.dot(b.y) + r.z.dot(b.z)
+		if score > best_score:
+			best = i
+			best_score = score
+	return best
+
+
+## Turn a rot value a quarter turn round `axis` (in the vehicle's directions).
+static func turned(rot: int, axis: Vector3) -> int:
+	return rot_index(Basis(axis.normalized(), PI / 2.0) * rot_basis(rot))
+
+
+## How many ways a part can sit: wheels 1 (they always roll forwards), everything else 24.
 static func rot_count(def: Dictionary) -> int:
 	if def.has("wheel"):
 		return 1
-	return 6 if def.get("can_face_up_down", false) else 4
+	return ROT_COUNT
 
 
 ## True if pressing a button makes this part do something.
