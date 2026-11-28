@@ -20,6 +20,13 @@
       "seconds": 0.5
     },
     {
+      "name": "garage_plate_deck",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://tests/blueprints/plate_deck.json",
+      "camera": {"position": [-2.8, 2.6, 4.6], "look_at": [0.5, -0.1, 1.0]},
+      "seconds": 0.5
+    },
+    {
       "name": "garage_plane",
       "scene": "res://garage/garage.tscn",
       "blueprint": "res://data/blueprints/plane.json",

@@ -1,0 +1,122 @@
+{
+  "name": "Plate Deck",
+  "parts": [
+    {
+      "part": "plate",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": 0
+    },
+    {
+      "part": "plate",
+      "pos": [
+        0,
+        0,
+        1
+      ],
+      "rot": 0
+    },
+    {
+      "part": "plate",
+      "pos": [
+        0,
+        0,
+        2
+      ],
+      "rot": 0
+    },
+    {
+      "part": "plate",
+      "pos": [
+        1,
+        0,
+        0
+      ],
+      "rot": 0
+    },
+    {
+      "part": "plate",
+      "pos": [
+        1,
+        0,
+        1
+      ],
+      "rot": 0
+    },
+    {
+      "part": "plate",
+      "pos": [
+        1,
+        0,
+        2
+      ],
+      "rot": 0
+    },
+    {
+      "part": "wheel",
+      "pos": [
+        -1,
+        0,
+        0
+      ],
+      "rot": 0
+    },
+    {
+      "part": "wheel",
+      "pos": [
+        -1,
+        0,
+        2
+      ],
+      "rot": 0
+    },
+    {
+      "part": "wheel",
+      "pos": [
+        2,
+        0,
+        0
+      ],
+      "rot": 0
+    },
+    {
+      "part": "wheel",
+      "pos": [
+        2,
+        0,
+        2
+      ],
+      "rot": 0
+    },
+    {
+      "part": "seat",
+      "pos": [
+        0,
+        0,
+        1
+      ],
+      "rot": 0
+    },
+    {
+      "part": "engine",
+      "pos": [
+        1,
+        0,
+        2
+      ],
+      "rot": 0
+    },
+    {
+      "part": "block",
+      "pos": [
+        1,
+        0,
+        0
+      ],
+      "rot": 0
+    }
+  ]
+}

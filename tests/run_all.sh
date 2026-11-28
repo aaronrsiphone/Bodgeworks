@@ -24,6 +24,7 @@ TIMEOUT="${TEST_TIMEOUT:-180}" # seconds per test, so a hang counts as a failure
 
 DRIVE_SCENARIOS=(
 	"buggy straight"
+	"plate_deck straight"
 	"buggy turn"
 	"buggy pond"
 	"buggy pyramid"
@@ -68,6 +69,7 @@ for s in "${DRIVE_SCENARIOS[@]}"; do
 	# shellcheck disable=SC2086 # split "vehicle scenario" into two args
 	run "drive_${s// /_}" "$GODOT" --headless --path . --script res://tests/drive_test.gd -- $s
 done
+run grid "$GODOT" --headless --path . --script res://tests/grid_test.gd
 run mission_forklift "$GODOT" --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json
 run mission_carrier "$GODOT" --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/carrier.json carry
 

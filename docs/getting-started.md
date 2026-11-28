@@ -32,7 +32,7 @@ The garage is made to work for someone who can't read yet: every button is a pic
 |---|---|
 | Pick a part | Click its photo in the bottom bar, or press 1–9 for the first nine (the number is in the corner) |
 | Add a part | The **block with a green plus** tool (or Esc). Left-click: the see-through ghost shows where it goes and snaps onto the face of the part you point at. Red means it can't go there. |
-| Remove a part | The **red bin** tool (or X): now a left click removes. The part under the mouse turns red first, so you can see what will go. Right-click also removes, in any mode. |
+| Remove a part | The **red bin** tool (or X): now a left click removes. The part under the mouse turns red first, so you can see what will go, along with anything that was only held on by it: that falls off too (you'll see it drop through the floor). Right-click also removes, in any mode. Ctrl+Z puts it all back. |
 | Rotate the part | Three buttons, so a part can sit any way up, like a dice: **turn** (blue ring, or R) spins it round; **tip** (orange arch, or T) tips it over away from you, so a spring or propeller points down or up; **roll** (green circle, or Y) rolls it sideways, so a Flat Wing stands on its edge as a **rudder**. Wheels always roll forwards. |
 | Wire a part to a button | The **red push button** tool (or B). Left-click a spring to give it button 1, then 2, then 3, then off. Right-click unwires it. |
 | Turn the camera | Right-drag, or Q/E and the arrow keys |
@@ -42,7 +42,7 @@ The garage is made to work for someone who can't read yet: every button is a pic
 | Start again | The **broom**. (Undo brings it back.) |
 | Drive it! | The big **green arrow** (top right), or G. Press G again to come back. |
 
-Rules: parts must touch the vehicle, a vehicle can have at most 60 parts, and the yellow arrow on the floor points to the front.
+Rules: parts must touch the vehicle (really touch: a block floating above a thin plate doesn't count), a vehicle can have at most 60 parts, and the yellow arrow on the floor points to the front.
 
 **The pictures at the top left** tell you how your vehicle is doing (hover for numbers):
 - Blocks with a bar: how many of your 60 parts you've used.
@@ -51,6 +51,7 @@ Rules: parts must touch the vehicle, a vehicle can have at most 60 parts, and th
 - A battery with a green bar: how long the battery lasts.
 - A part with a **red cross** over it: you need one! (No seat, no electric motor, or nothing to make it move.)
 - The push button with a red **?**: a spring isn't wired to a button yet.
+- Blocks with a red number: that many parts aren't touching the vehicle (from an older save), so they'll fall off when you drive.
 
 ### Thin parts
 
@@ -59,6 +60,8 @@ Not every part fills a whole cell:
 - **Plate**: a thin floor at the bottom of its cell.
 - **Wall**: a thin wall at the back of its cell. Turn it with R to put it on another side.
 - **Tray**: a plate with a low rim on two sides. Turn four of them with R so the rims point outwards, and they make a 2 × 2 box that's just right for a crate.
+
+Thin parts stick onto one side of a cell, so the rest of the cell is still free. Click the top of a plate and the next part goes in the plate's own cell, sitting right on it (no gap). A cell can hold one normal part plus thin parts on different sides, like a plate under a block and a wall behind it.
 
 Things slide easily on your vehicle, so a crate on a flat plate slides off the first time you turn. The tray's rim is what keeps it in.
 
@@ -168,6 +171,8 @@ Open `data/parts.json` and copy an entry. The numbers you can change:
 - `wheel.radius`, `wheel.travel` (suspension) and `wheel.grip`.
 - `thrust.force`, `thrust.steer`, `thrust.air`, `thrust.water` and `thrust.blade`: the most a propeller can push (it also needs motor power), how many degrees it swivels when you steer, how much of its push it keeps out of the water and under water (1 = all, 0 = none), and how long its blades look.
 - `shape`: makes a part thinner than a whole cell. It's a list of boxes, each with a `size` `[x, y, z]` in metres and an `offset` from the middle of the cell. For example, `{"size": [1, 0.2, 1], "offset": [0, -0.4, 0]}` is a plate lying on the bottom of the cell. The boxes are what you see, what things bump into, and where the part's weight is. Look at the Plate, Wall and Tray to see how it works.
+- `thin: true`: the part sticks onto one side of its cell (the side its shape leans towards) instead of filling it, so a normal part can share the cell. Plate, Wall and Tray have it.
+- `footprint`: makes a part bigger than one cell, e.g. `[1, 1, 3]` is three cells long. It starts at the cell you click and goes right, up and back (R turns it). Without a `shape`, the part is one box that fills its footprint.
 - `wing.area`, `wing.lift`, `wing.stall` and `wing.camber`: how big the wing is in square metres, how strongly it lifts, the angle in degrees where it stalls, and how much it lifts when perfectly level.
 - `spring.impulse`, `spring.kick_speed`, `spring.reach` and `spring.cooldown`: how hard a spring kicks, the fastest it can fling a crate, how far its foot stretches, and how long it takes to reload.
 
@@ -224,7 +229,7 @@ godot --headless --path . --script res://tests/drive_test.gd -- buggy straight
 godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 ```
 
-The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) and `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd` or `button_sled` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
+The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) and `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled` or `plate_deck` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
 
 An autopilot can play the delivery mission and report the time. It fails if it doesn't finish, or is slower than silver:
 
@@ -236,6 +241,12 @@ Add `carry` to start with the crate already sitting in the vehicle's trays. Then
 
 ```
 godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/carrier.json carry
+```
+
+The grid test checks the building rules directly (which parts touch, what can share a cell, what falls off) and that every starter vehicle is in one piece. It takes under a second and needs no window:
+
+```
+godot --headless --path . --script res://tests/grid_test.gd
 ```
 
 The garage test clicks around like a player would, so it needs a window:

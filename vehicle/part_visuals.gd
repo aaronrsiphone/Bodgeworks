@@ -86,8 +86,16 @@ static func create(id: String, def: Dictionary) -> Node3D:
 			root.add_child(cylinder(0.09, 0.16, Color("#d94f3d"), Vector3.ZERO, Vector3(-0.22, 0.36, 0)))
 			root.add_child(cylinder(0.09, 0.16, Color("#222222"), Vector3.ZERO, Vector3(0.22, 0.36, 0)))
 		_:
-			root.add_child(box(Vector3.ONE * 0.98, Vector3.ZERO, color))
+			# A plain box (bigger than one cell for parts with a "footprint").
+			var b: Dictionary = PartCatalog.shape_boxes(def)[0]
+			root.add_child(box(b.size - Vector3.ONE * 0.02, b.offset, color))
 	return root
+
+
+## Thin parts that share a cell with a full part (a plate under a block) get
+## shrunk a hair, so they hide inside it instead of flickering where their sides
+## line up exactly with the block's.
+const TUCKED_SCALE := 0.98
 
 
 static func material(color: Color) -> StandardMaterial3D:

@@ -112,13 +112,203 @@ static func shape_boxes(def: Dictionary) -> Array[Dictionary]:
 		var o: Array = b.get("offset", [0, 0, 0])
 		out.append({"size": Vector3(s[0], s[1], s[2]), "offset": Vector3(o[0], o[1], o[2])})
 	if out.is_empty():
-		out.append({"size": Vector3.ONE, "offset": Vector3.ZERO})
+		# No shape: one box that fills the part's footprint (one cell for most parts).
+		var f := Vector3(footprint(def))
+		out.append({"size": f, "offset": (f - Vector3.ONE) / 2.0})
 	return out
 
 
 ## Parts that were renamed. Old saved vehicles still load: their old names are
 ## swapped for the new ones. (The Fuel Tank became the Battery.)
 const RENAMED_PARTS := {"fuel_tank": "battery"}
+
+
+# --- the build grid ----------------------------------------------------------
+# Most parts fill one cell. Thin parts (plates, walls, trays: "thin": true) stick
+# onto ONE FACE of a cell instead, so a cell can hold one full part plus thin
+# parts on its faces. That's how a block sits right on a plate: they share a cell.
+# Big parts ("footprint") fill several cells.
+#
+# A "placed part" below is a Dictionary with "part" (id), "cell" (Vector3i) and
+# "rot", like a blueprint entry with its pos turned into a Vector3i.
+
+## How far apart two boxes can be and still count as touching (metres).
+const TOUCH_GAP := 0.01
+
+
+static func is_thin(def: Dictionary) -> bool:
+	return def.get("thin", false)
+
+
+## How many cells a part fills, before turning: [x, y, z] from "footprint", or 1 x 1 x 1.
+static func footprint(def: Dictionary) -> Vector3i:
+	var f: Array = def.get("footprint", [1, 1, 1])
+	return Vector3i(maxi(int(f[0]), 1), maxi(int(f[1]), 1), maxi(int(f[2]), 1))
+
+
+## Every cell a part fills. A big part starts at its own cell and goes right (+x),
+## up (+y) and back (+z), then gets turned with its rot like everything else.
+static func cells(def: Dictionary, cell: Vector3i, rot: int) -> Array[Vector3i]:
+	var f := footprint(def)
+	var b := rot_basis(rot)
+	var out: Array[Vector3i] = []
+	for x in f.x:
+		for y in f.y:
+			for z in f.z:
+				out.append(cell + Vector3i((b * Vector3(x, y, z)).round()))
+	return out
+
+
+## Which face of its cell a thin part sits on (a plate: DOWN, a wall: BACK when
+## not turned). Vector3i.ZERO for parts that fill their cell. Worked out from the
+## shape: the side the boxes lean towards.
+static func thin_face(def: Dictionary, rot: int) -> Vector3i:
+	if not is_thin(def):
+		return Vector3i.ZERO
+	var b := rot_basis(rot)
+	var box := AABB()
+	var first := true
+	for s in shape_boxes(def):
+		var turned := AABB(b * s.offset - (b * s.size).abs() / 2.0, (b * s.size).abs())
+		box = turned if first else box.merge(turned)
+		first = false
+	var lean := box.get_center() - b * ((Vector3(footprint(def)) - Vector3.ONE) / 2.0)
+	var a := lean.abs()
+	if a.x >= a.y and a.x >= a.z:
+		return Vector3i(signi(roundi(lean.x * 10)), 0, 0)
+	if a.y >= a.z:
+		return Vector3i(0, signi(roundi(lean.y * 10)), 0)
+	return Vector3i(0, 0, signi(roundi(lean.z * 10)))
+
+
+## The "slots" a placed part takes: one per cell, plus which face for thin parts.
+## Two parts can't share a slot. A slot is Vector4i(x, y, z, side), side 0 = the
+## whole cell, 1-6 = one of its faces.
+static func slots(placed: Dictionary) -> Array[Vector4i]:
+	var def := get_part(placed.part)
+	var face := thin_face(def, placed.rot)
+	var side := [Vector3i.ZERO, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.DOWN, Vector3i.UP, Vector3i.FORWARD, Vector3i.BACK].find(face)
+	var out: Array[Vector4i] = []
+	for c in cells(def, placed.cell, placed.rot):
+		out.append(Vector4i(c.x, c.y, c.z, side))
+	return out
+
+
+## A placed part's boxes on the grid (1 cell = 1 m, cell middles at whole numbers).
+## loose = true: whole cells instead of the real shape (see main_group).
+static func grid_boxes(placed: Dictionary, loose := false) -> Array[AABB]:
+	var def := get_part(placed.part)
+	var out: Array[AABB] = []
+	if loose:
+		for c in cells(def, placed.cell, placed.rot):
+			out.append(AABB(Vector3(c) - Vector3.ONE / 2.0, Vector3.ONE))
+		return out
+	var b := rot_basis(placed.rot)
+	for s in shape_boxes(def):
+		var size: Vector3 = (b * s.size).abs()
+		out.append(AABB(Vector3(placed.cell) + b * s.offset - size / 2.0, size))
+	return out
+
+
+## True if two boxes touch across a face, or overlap. Only meeting at an edge or a
+## corner doesn't count: you can't glue two blocks together by their corners.
+static func boxes_touch(a: AABB, b: AABB) -> bool:
+	var flat := 0 # on how many axes they overlap (not just meet)
+	for i in 3:
+		var overlap := minf(a.end[i], b.end[i]) - maxf(a.position[i], b.position[i])
+		if overlap < -TOUCH_GAP:
+			return false # a gap between them on this axis
+		if overlap > TOUCH_GAP:
+			flat += 1
+	return flat >= 2
+
+
+static func parts_touch(a: Dictionary, b: Dictionary, loose := false) -> bool:
+	for box_a in grid_boxes(a, loose):
+		for box_b in grid_boxes(b, loose):
+			if boxes_touch(box_a, box_b):
+				return true
+	return false
+
+
+## Which of these placed parts make up the vehicle: the group joined (touching,
+## through other parts) to a seat. If more than one group has a seat, the biggest
+## of those; with no seat at all, the biggest group. Everything else isn't
+## attached and falls off. Returns a set: {index: true}.
+## loose = true counts parts in neighbouring cells as touching even if their real
+## shapes don't meet. Older blueprints were built that way (a block one cell above
+## a plate), so the test map uses it to keep them in one piece.
+static func main_group(placed: Array, loose := false) -> Dictionary:
+	var boxes := []
+	for p in placed:
+		boxes.append(grid_boxes(p, loose))
+	var group_of := [] # index -> group number
+	group_of.resize(placed.size())
+	group_of.fill(-1)
+	var groups := [] # each is an Array of indexes
+	for start in placed.size():
+		if group_of[start] != -1:
+			continue
+		# Flood fill: everything touching the part, then everything touching those...
+		var group := [start]
+		group_of[start] = groups.size()
+		var i := 0
+		while i < group.size():
+			var a: int = group[i]
+			i += 1
+			for b in placed.size():
+				if group_of[b] == -1 and _boxes_meet(boxes[a], boxes[b]):
+					group_of[b] = groups.size()
+					group.append(b)
+		groups.append(group)
+	var best := []
+	var best_has_seat := false
+	for group in groups:
+		var has_seat := false
+		for i in group:
+			if get_part(placed[i].part).has("seat"):
+				has_seat = true
+		# A seat beats no seat; then bigger beats smaller. On a tie, the first group wins.
+		if (has_seat and not best_has_seat) or (has_seat == best_has_seat and group.size() > best.size()):
+			best = group
+			best_has_seat = has_seat
+	var out := {}
+	for i in best:
+		out[i] = true
+	return out
+
+
+static func _boxes_meet(a: Array, b: Array) -> bool:
+	for box_a in a:
+		for box_b in b:
+			if boxes_touch(box_a, box_b):
+				return true
+	return false
+
+
+## Which thin parts share a cell with a full part (a plate under a block), so
+## their look can be tucked inside it (PartVisuals.TUCKED_SCALE). Returns {index: true}.
+static func tucked_thin_parts(placed: Array) -> Dictionary:
+	var full := {}
+	for p in placed:
+		var def := get_part(p.part)
+		if not is_thin(def):
+			for c in cells(def, p.cell, p.rot):
+				full[c] = true
+	var out := {}
+	for i in placed.size():
+		var def := get_part(placed[i].part)
+		if is_thin(def):
+			for c in cells(def, placed[i].cell, placed[i].rot):
+				if full.has(c):
+					out[i] = true
+	return out
+
+
+## A blueprint entry ({"part", "pos": [x, y, z], "rot"}) as a placed part.
+static func placed_from_entry(entry: Dictionary) -> Dictionary:
+	var p: Array = entry.get("pos", [0, 0, 0])
+	return {"part": entry.get("part", "block"), "cell": Vector3i(int(p[0]), int(p[1]), int(p[2])), "rot": int(entry.get("rot", 0))}
 
 
 static func load_blueprint(path: String) -> Dictionary:

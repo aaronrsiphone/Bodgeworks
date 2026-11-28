@@ -27,8 +27,8 @@ vehicle/vehicle.gd       Vehicle (RigidBody3D): compiles a blueprint into ONE bo
 vehicle/part_catalog.gd  PartCatalog: loads parts/blueprints JSON, saves to user://blueprints, lists files;
                          shape_boxes() (thin parts), rot_basis()/rot_count() (facings), BUTTON_BEHAVIOURS, uses_button()
 vehicle/part_visuals.gd  PartVisuals: meshes per part (shared by garage and test map), icon()
-garage/garage.gd         garage editor: modes (build / remove (X) / wire (B): what a left click does), ghost placement,
-                         red highlight in remove mode, rotate, mirror mode (M), undo, save, load gallery (photos),
+garage/garage.gd         garage editor (parts = Array of placed parts; part_at()/parts_in() look up cells): modes (build / remove (X) / wire (B): what a left click does), ghost placement,
+                         red highlight in remove mode (with what would fall off), falling-off parts, rotate, mirror mode (M), undo, save, load gallery (photos),
                          status pictures (_update_info), missions; UI is built in code (_build_ui). PICTURES NOT
                          WORDS: the main player is 6 and can't read yet; words go in tooltips only
 garage/ui_icon.gd        UiIcon: button pictures drawn with shapes in _draw() (build, remove, wire, rotate, ...)
@@ -54,7 +54,7 @@ kit/platforms.gd         Platforms: rover, submarine, plane, helicopter, boat, s
                          (looks only: no blueprint or physics yet)
 showcase/showcase.tscn   shows every kit part and platform (F6; Space jumps between them); presets showcase_*
 tests/                   headless/xvfb test scripts (see Testing)
-tests/blueprints/        test-only vehicles (forklift.json = pusher with forks, carrier.json = 2×2 tray bed, six_propellers.json = power-budget test, air_sled/water_sled.json = airprop test, buggy_battery.json = buggy + Battery, winged_buggy.json = jump test, drone_wd.json = drone with unwired lift rotors, button_sled.json = air sled with its propeller on button 1)
+tests/blueprints/        test-only vehicles (forklift.json = pusher with forks, carrier.json = 2×2 tray bed, plate_deck.json = seat/motor/block sitting on plates, six_propellers.json = power-budget test, air_sled/water_sled.json = airprop test, buggy_battery.json = buggy + Battery, winged_buggy.json = jump test, drone_wd.json = drone with unwired lift rotors, button_sled.json = air sled with its propeller on button 1)
 tests/screenshot_presets.json  named camera presets for tests/screenshot.gd (see Visual review)
 docs/spec/               game-mechanics.md (design reference + figures), architecture.md (target architecture)
 docs/concept-art/        mood boards and part ideas (art direction, colour coding); inspiration, not specs
@@ -77,6 +77,8 @@ docs/.gdignore           keeps Godot from importing docs/
 - `rot` 0-23 = facing + 6 × roll. Facing 0-3 is a yaw in 90° steps, 4 points the part's forward (−Z) down, 5 up; roll 0-3 then turns it round its own Z (rot 6 = a wing on its edge, a rudder). `PartCatalog.rot_basis()` turns it into a Basis, `rot_index()` goes back, `turned(rot, axis)` adds a quarter turn. Every part can use all 24 except wheels (always 0). Old 0-5 values mean the same as before.
 - `button` (optional, saved only when set) wires the part to accessory button 1-3. Press parts (`PartCatalog.BUTTON_BEHAVIOURS`, e.g. spring) fire once per press and do nothing unwired (`needs_button`). Hold parts (`HOLD_BEHAVIOURS`: thrust, wheel) ignore W/S once wired and run flat out while the button is held (`uses_button` = either).
 - The garage builds only at y ≥ 0, within ±12 cells, with at most 60 parts, and every part must touch another.
+- **Grid model** (helpers in `PartCatalog`): a cell holds one full part plus thin parts (`"thin": true`) on its faces. `thin_face(def, rot)` = the face the shape leans to (plate: down); `slots()` = `Vector4i(x, y, z, side)`, and no two parts share a slot. A block on a plate is in the plate's own cell (overlapping its slab); the plate's look is shrunk by `PartVisuals.TUCKED_SCALE` so it doesn't z-fight. `footprint: [x, y, z]` makes a part fill several cells from its `pos`, turned by `rot` (`cells()`); the twin's anchor in mirror mode comes from `garage.mirror_of()`.
+- **Touching** = real shapes meet face to face or overlap (`grid_boxes()`, `boxes_touch()`; edges and corners don't count). `main_group(placed, loose)` flood-fills from the seat (no seat: biggest group). The garage drops parts that lose their link when you remove one (`remove_part`); `vehicle.gd` leaves behind parts outside `main_group(..., loose = true)`, where `loose` uses whole cells so blueprints from before this rule (a block one cell above a plate) stay in one piece.
 - JSON numbers load as floats, so wrap them in `int()` for grid cells.
 
 **Part** (`data/parts.json`): `name`, `mass`, `buoyancy` (kg it can hold up under water; more than its mass means it floats) and `color`. Behaviour keys:
@@ -133,7 +135,7 @@ unzip -q g.zip && ln -sf $PWD/Godot_v4.7.2-stable_linux.x86_64 godot
 ```
 
 **Run everything:** `GODOT=$SCRATCH/godot/godot tests/run_all.sh` (from the repo root).
-- It imports the project, runs every drive scenario, the mission autopilot and the garage test (under `xvfb-run`) in parallel, takes about 25 s, prints `PASS`/`FAIL` per test plus a summary, and **exits non-zero if anything failed**.
+- It imports the project, runs every drive scenario, the grid unit test, the mission autopilot and the garage test (under `xvfb-run`) in parallel, takes about 25 s, prints `PASS`/`FAIL` per test plus a summary, and **exits non-zero if anything failed**.
 - A test also fails if it times out (`TEST_TIMEOUT`, default 180 s), prints a `SCRIPT ERROR`, or never prints a `RESULT ... PASS` line.
 - Logs (one per test) and garage screenshots go to `$LOG_DIR`, else `$TEST_OUTPUT_DIR`, else a temp folder; the script prints where.
 - Each script also exits 1 on its own failure, so single runs are trustworthy too. A drive scenario's checks live in `_check_expectations()` in `tests/drive_test.gd`; add one there when you add a scenario, and add the scenario to `DRIVE_SCENARIOS` in `run_all.sh`.
@@ -142,8 +144,9 @@ Individual tests (run `godot --headless --path . --import` once first; it genera
 
 | Test | Command (from repo root) | Needs a display? |
 |---|---|---|
-| Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|forklift\|buggy_battery\|winged_buggy\|plane\|hopper\|drone\|drone_wd\|button_sled\|res://path.json> <straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|battery\|jump\|fly\|hop\|kick\|hover\|drone\|hold>` | no |
-| Garage clicks (thin parts, wiring a spring, save/load, test drive, mirror mode) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
+| Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|forklift\|buggy_battery\|winged_buggy\|plane\|hopper\|plate_deck\|drone\|drone_wd\|button_sled\|res://path.json> <straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|battery\|jump\|fly\|hop\|kick\|hover\|drone\|hold>` | no |
+| Garage clicks (thin parts, wiring a spring, save/load, test drive, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, every blueprint attached) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
+| Grid rules (unit test: thin faces, footprints, touching, slots, what stays attached, every blueprint in one piece, vehicle left-behind parts) | `godot --headless --path . --script res://tests/grid_test.gd` (under 1 s) | no |
 | Mission autopilot | `godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json [out_dir]` (expect gold, about 11.7 s; screenshots need Xvfb) | no |
 | Mission, carrying | same, with `-- res://tests/blueprints/carrier.json carry`: puts the crate in the trays at the start, fails if it isn't still in them at the finish (expect gold, about 9.9 s) | no |
 | Screenshots | `xvfb-run ... --script res://tests/screenshot.gd -- <scene\|all> <out_dir> [preset...]` (see Visual review) | yes |
@@ -184,7 +187,7 @@ Presets live in `tests/screenshot_presets.json`. Each one loads its scene fresh.
 | `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `remove_mode` (garage: red highlight on the part at `cell`), `load_gallery` (garage: opens the load pictures), `press_button` (test map: presses accessory `button` after `after` seconds). |
 | `seconds` | How long to simulate before the shot. |
 
-The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plane`, `garage_wiring`, `garage_remove`, `garage_load`, `plane_flying`, `drone_flying`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
+The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_wiring`, `garage_remove`, `garage_load`, `plane_flying`, `drone_flying`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
 
 **Colours look flatter than on real hardware.** Under xvfb, Godot runs the Compatibility (OpenGL) renderer on llvmpipe (software rendering): no Forward+ lighting, weaker shading, and distant ground washes out in the fog. Judge layout, framing, UI and presence of objects, not exact colour or lighting quality.
 

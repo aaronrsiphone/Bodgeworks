@@ -27,8 +27,11 @@ const FLOOR_Y := -0.5 # the floor is the bottom of the y = 0 cells
 ## Badge colours for buttons 1, 2, 3 (they match the gamepad's A, X and B).
 const BUTTON_COLORS := [Color("#9a9a9a"), Color("#5fd35f"), Color("#4fa3ff"), Color("#ff5a4f")]
 
-## Vector3i cell -> {"part": id, "rot": 0-5, "button": 0-3, "node": StaticBody3D}
-var parts := {}
+## Every part in the build, in the order it was added. Each is a "placed part":
+##   {"part": id, "cell": Vector3i, "rot": 0-5, "button": 0-3, "node": StaticBody3D}
+## A cell holds one full part plus thin parts (plates, walls) on its faces, and a
+## big part fills several cells, so look parts up with part_at() / parts_in().
+var parts: Array[Dictionary] = []
 var part_ids: Array[String] = []
 var selected := ""
 var rot := 0
@@ -61,7 +64,7 @@ var _name_edit: LineEdit
 var _gallery: Control # the "load a vehicle" picture grid, while it's open
 var _part_buttons := {}
 var _cursor_icon: Icon # a little bin or push button next to the mouse in remove and wire mode
-var _highlighted: Array = [] # cells shown red because remove mode is pointing at them
+var _highlighted: Array = [] # part nodes shown red because remove mode is pointing at them
 var _remove_material: StandardMaterial3D
 var _toast: Label
 var _toast_time := 0.0
@@ -94,15 +97,13 @@ func _ready() -> void:
 
 # --- building --------------------------------------------------------------
 
-func place(cell: Vector3i, id: String, r := 0, button := 0) -> void:
+func place(cell: Vector3i, id: String, r := 0, button := 0) -> Dictionary:
 	var def := PartCatalog.get_part(id)
-	if r < 0 or r >= PartCatalog.rot_count(def):
-		r = 0 # e.g. wheels always face forward, blocks can't point down
+	r = _fix_rot(def, r)
 	# The whole body turns with the part, so its boxes and its look turn together.
 	var body := StaticBody3D.new()
 	body.position = Vector3(cell)
 	body.basis = PartCatalog.rot_basis(r)
-	body.set_meta("cell", cell)
 	# The mouse ray hits the part's real boxes, so you point at what you can see
 	# (a plate is thin, so the space above it is empty). Placing still snaps to cells.
 	for b in PartCatalog.shape_boxes(def):
@@ -113,28 +114,55 @@ func place(cell: Vector3i, id: String, r := 0, button := 0) -> void:
 		shape.position = b.offset
 		body.add_child(shape)
 	var visual := PartVisuals.create(id, def)
+	visual.name = "Look"
 	body.add_child(visual)
 	build_root.add_child(body)
-	parts[cell] = {"part": id, "rot": r, "button": 0, "node": body}
-	set_button(cell, button)
+	var part := {"part": id, "cell": cell, "rot": r, "button": 0, "node": body}
+	body.set_meta("part", part) # so the mouse ray can tell which part it hit
+	parts.append(part)
+	set_button(part, button)
+	return part
+
+
+## e.g. wheels always face forward, blocks can't point down.
+func _fix_rot(def: Dictionary, r: int) -> int:
+	return r if r >= 0 and r < PartCatalog.rot_count(def) else 0
+
+
+## The part filling this cell: the full part if there is one, else a thin part
+## on one of its faces, else {} (empty).
+func part_at(cell: Vector3i) -> Dictionary:
+	var found := {}
+	for part in parts_in(cell):
+		if not PartCatalog.is_thin(PartCatalog.get_part(part.part)):
+			return part
+		found = part
+	return found
+
+
+## Every part in this cell (a block and the plate under it, say).
+func parts_in(cell: Vector3i) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for part in parts:
+		if PartCatalog.cells(PartCatalog.get_part(part.part), part.cell, part.rot).has(cell):
+			out.append(part)
+	return out
 
 
 ## Wire a part to accessory button 1-3, or 0 to unwire it. Only parts that do
 ## something when pressed (see PartCatalog.BUTTON_BEHAVIOURS) can be wired.
-func set_button(cell: Vector3i, button: int) -> void:
-	if not parts.has(cell):
+func set_button(part: Dictionary, button: int) -> void:
+	if part.is_empty():
 		return
-	var part: Dictionary = parts[cell]
 	if not PartCatalog.uses_button(PartCatalog.get_part(part.part)):
 		button = 0
 	part.button = clampi(button, 0, PartCatalog.BUTTON_COUNT)
-	_update_badge(cell)
+	_update_badge(part)
 
 
 ## The little number floating over a wired part. In wire mode, parts that
 ## could be wired but aren't get a grey "–" so you can see what to click.
-func _update_badge(cell: Vector3i) -> void:
-	var part: Dictionary = parts[cell]
+func _update_badge(part: Dictionary) -> void:
 	var badge: Label3D = part.node.get_node_or_null("Badge")
 	var can_wire := PartCatalog.uses_button(PartCatalog.get_part(part.part))
 	var wanted: bool = part.button > 0 or (wiring and can_wire)
@@ -167,39 +195,55 @@ func set_mode(new_mode: String) -> void:
 	mode = new_mode
 	for m in _mode_buttons:
 		_mode_buttons[m].set_pressed_no_signal(m == mode)
-	for cell in parts:
-		_update_badge(cell) # wire mode shows "–" badges on parts that could be wired
+	for part in parts:
+		_update_badge(part) # wire mode shows "–" badges on parts that could be wired
 	if _cursor_icon:
 		_cursor_icon.visible = mode != "build"
 		_cursor_icon.kind = "remove" if mode == "remove" else "wire"
 	_update_ghost()
 
 
-func remove(cell: Vector3i) -> void:
-	if parts.has(cell):
-		parts[cell].node.queue_free()
-		parts.erase(cell)
+func remove(part: Dictionary) -> void:
+	if parts.has(part):
+		# queue_free() only happens at the end of the frame, so stop the mouse ray
+		# hitting it right now (or remove mode would light up a part that's gone).
+		part.node.collision_layer = 0
+		part.node.queue_free()
+		parts.erase(part)
 
 
 func clear() -> void:
 	_highlighted = []
-	for cell in parts.keys():
-		remove(cell)
+	for part in parts.duplicate():
+		remove(part)
 
 
-## Why a part can't go in this cell, or "" if it can.
-## `pending` lists cells that are about to be filled at the same time (the mirror twin),
-## so they count as taken, count towards the budget, and count as "touching".
-func why_not(cell: Vector3i, pending: Array = []) -> String:
-	if parts.has(cell) or pending.has(cell):
-		return "There's already a part there"
-	if cell.y < 0:
-		return "Can't build under the floor"
-	if absi(cell.x) > LIMIT or absi(cell.z) > LIMIT or cell.y > LIMIT:
-		return "Too far from the middle"
-	if parts.size() + pending.size() >= BUDGET:
+## Why the part `id` (turned `r`) can't go in this cell, or "" if it can.
+## Leave id and r out to ask about the selected part. `pending` lists placed parts
+## that are about to be added at the same time (the mirror twin), so they count as
+## taken, count towards the budget, and count as "touching".
+func why_not(cell: Vector3i, id := "", r := -1, pending: Array = []) -> String:
+	if id == "":
+		id = selected
+	var def := PartCatalog.get_part(id)
+	r = _fix_rot(def, rot if r < 0 else r)
+	var me := {"part": id, "cell": cell, "rot": r}
+	var others: Array = []
+	others.append_array(parts)
+	others.append_array(pending)
+	var mine := PartCatalog.slots(me)
+	for other in others:
+		for slot in PartCatalog.slots(other):
+			if mine.has(slot):
+				return "There's already a part there"
+	for c in PartCatalog.cells(def, cell, r):
+		if c.y < 0:
+			return "Can't build under the floor"
+		if absi(c.x) > LIMIT or absi(c.z) > LIMIT or c.y > LIMIT:
+			return "Too far from the middle"
+	if others.size() >= BUDGET:
 		return "Part budget is full (%d)" % BUDGET
-	if not (parts.is_empty() and pending.is_empty()) and not _touches_build(cell, pending):
+	if not others.is_empty() and not _touches_build(me, others):
 		return "Parts have to touch your vehicle"
 	return ""
 
@@ -209,18 +253,22 @@ func why_not_pair(cell: Vector3i) -> String:
 	var reason := why_not(cell)
 	if reason != "" or not mirror_on:
 		return reason
-	var twin := mirror_cell(cell)
-	if twin == cell:
+	var r := _fix_rot(PartCatalog.get_part(selected), rot)
+	var twin := mirror_of(selected, cell, r)
+	if twin.cell == cell:
 		return "" # sitting right on the mirror line: there's only one part
-	reason = why_not(twin, [cell])
+	reason = why_not(twin.cell, selected, twin.rot, [{"part": selected, "cell": cell, "rot": r}])
 	if reason != "":
 		return "Mirror side: " + reason
 	return ""
 
 
-func _touches_build(cell: Vector3i, pending: Array = []) -> bool:
-	for d in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.UP, Vector3i.DOWN, Vector3i.FORWARD, Vector3i.BACK]:
-		if parts.has(cell + d) or pending.has(cell + d):
+## True if the part really touches one of the others: their shapes meet face to
+## face (or overlap, like a block on a plate). Being in the next cell isn't enough:
+## a plate is thin, so a block in the cell above it is floating.
+func _touches_build(me: Dictionary, others: Array) -> bool:
+	for other in others:
+		if PartCatalog.parts_touch(me, other):
 			return true
 	return false
 
@@ -230,6 +278,21 @@ func _touches_build(cell: Vector3i, pending: Array = []) -> bool:
 ## The cell on the other side of the mirror line.
 func mirror_cell(cell: Vector3i) -> Vector3i:
 	return Vector3i(mirror_x2 - cell.x, cell.y, cell.z)
+
+
+## Where the mirror twin of part `id` at `cell`, turned `r`, goes: {"cell", "rot"}.
+## For a one-cell part that's just the mirror cell. A big part's own cell is one
+## corner, so the twin's corner is worked out from the mirrored cells.
+func mirror_of(id: String, cell: Vector3i, r: int) -> Dictionary:
+	var def := PartCatalog.get_part(id)
+	var twin_rot := mirror_rot(r)
+	var lowest := Vector3i(1000, 1000, 1000)
+	for c in PartCatalog.cells(def, cell, r):
+		lowest = lowest.min(mirror_cell(c))
+	var twin_lowest := Vector3i(1000, 1000, 1000)
+	for c in PartCatalog.cells(def, Vector3i.ZERO, twin_rot):
+		twin_lowest = twin_lowest.min(c)
+	return {"cell": lowest - twin_lowest, "rot": twin_rot}
 
 
 ## A mirror swaps left and right, so a part turned to face left faces right in the
@@ -249,9 +312,10 @@ func set_mirror(on: bool) -> void:
 		else:
 			var lo := 1000
 			var hi := -1000
-			for cell in parts:
-				lo = mini(lo, cell.x)
-				hi = maxi(hi, cell.x)
+			for part in parts:
+				for c in PartCatalog.cells(PartCatalog.get_part(part.part), part.cell, part.rot):
+					lo = mini(lo, c.x)
+					hi = maxi(hi, c.x)
 			mirror_x2 = lo + hi
 		_say("Mirror on")
 	else:
@@ -292,10 +356,11 @@ func _build_mirror_line() -> void:
 
 func to_blueprint() -> Dictionary:
 	var list := []
-	for cell in parts:
-		var entry := {"part": parts[cell].part, "pos": [cell.x, cell.y, cell.z], "rot": parts[cell].rot}
-		if parts[cell].button > 0:
-			entry["button"] = parts[cell].button # only saved when wired
+	for part in parts:
+		var cell: Vector3i = part.cell
+		var entry := {"part": part.part, "pos": [cell.x, cell.y, cell.z], "rot": part.rot}
+		if part.button > 0:
+			entry["button"] = part.button # only saved when wired
 		list.append(entry)
 	var vehicle_name := _name_edit.text.strip_edges()
 	return {"name": vehicle_name if vehicle_name != "" else "My Vehicle", "parts": list}
@@ -325,9 +390,19 @@ func undo() -> void:
 
 
 func _changed() -> void:
+	_tuck_thin_parts()
 	Game.blueprint = to_blueprint()
 	_update_info()
 	_update_ghost()
+
+
+## A plate under a block shares its cell: shrink the plate's look a hair so it
+## hides inside the block instead of flickering where their sides line up.
+func _tuck_thin_parts() -> void:
+	var tucked := PartCatalog.tucked_thin_parts(parts)
+	for i in parts.size():
+		var look: Node3D = parts[i].node.get_node("Look")
+		look.scale = Vector3.ONE * (PartVisuals.TUCKED_SCALE if tucked.has(i) else 1.0)
 
 
 # --- mouse and keys --------------------------------------------------------
@@ -404,9 +479,11 @@ func build_at(cell: Vector3i) -> bool:
 		_say(reason)
 		return false
 	_snapshot()
-	place(cell, selected, rot)
-	if mirror_on and mirror_cell(cell) != cell:
-		place(mirror_cell(cell), selected, mirror_rot(rot))
+	var r := _fix_rot(PartCatalog.get_part(selected), rot)
+	place(cell, selected, r)
+	var twin := mirror_of(selected, cell, r)
+	if mirror_on and twin.cell != cell:
+		place(twin.cell, selected, twin.rot)
 	if PartCatalog.needs_button(PartCatalog.get_part(selected)):
 		_say("Press B to wire it to a button")
 	_changed()
@@ -416,10 +493,9 @@ func build_at(cell: Vector3i) -> bool:
 ## Wire mode click. step 1 = next button (off -> 1 -> 2 -> 3 -> off), 0 = unwire.
 func _try_wire(step: int) -> void:
 	var hit := _pick()
-	if not hit.has("part_cell"):
+	if not hit.has("part"):
 		return
-	var cell: Vector3i = hit.part_cell
-	var part: Dictionary = parts[cell]
+	var part: Dictionary = hit.part
 	var def := PartCatalog.get_part(part.part)
 	if not PartCatalog.uses_button(def):
 		_say("A %s doesn't do anything when you press a button" % def.get("name", part.part))
@@ -428,29 +504,81 @@ func _try_wire(step: int) -> void:
 	if button == part.button:
 		return
 	_snapshot()
-	set_button(cell, button)
+	set_button(part, button)
 	_say("%s: %s" % [def.get("name", part.part), "button %d" % button if button > 0 else "not wired"])
 
 
 func _try_remove() -> void:
 	var hit := _pick()
-	if hit.has("part_cell"):
+	if hit.has("part"):
 		_set_highlight([]) # the highlighted part is about to go
-		remove_at(hit.part_cell)
+		remove_part(hit.part)
 		_update_ghost() # highlight whatever is under the mouse now
 
 
-## Remove the part at `cell`. In mirror mode its twin goes too, if the same kind of
-## part is sitting in the mirror cell. One undo step brings both back.
+## Remove whatever part fills this cell (see part_at).
 func remove_at(cell: Vector3i) -> void:
-	if not parts.has(cell):
+	remove_part(part_at(cell))
+
+
+## Remove a part. In mirror mode its twin goes too, if the same kind of part is
+## sitting where its twin would be. Then anything that was only held on by it
+## falls off (with a little animation, so you can see why). One undo step brings
+## everything back.
+func remove_part(part: Dictionary) -> void:
+	if not parts.has(part):
 		return
 	_snapshot()
-	var twin := mirror_cell(cell)
-	if mirror_on and twin != cell and parts.has(twin) and parts[twin].part == parts[cell].part:
-		remove(twin)
-	remove(cell)
+	var goes := what_goes(part)
+	for p in goes.removed:
+		remove(p)
+	for p in goes.fell:
+		_fall_off(p)
+	var n: int = goes.fell.size()
+	if n > 0:
+		_say("%d part%s fell off: nothing was holding %s on" % [n, "" if n == 1 else "s", "it" if n == 1 else "them"])
 	_changed()
+
+
+## What removing this part would take away, without doing it:
+##   "removed": the part, and its mirror twin in mirror mode
+##   "fell":    parts that would lose their only link to the seat and fall off
+## Parts that were already loose (from an older save) aren't counted as falling.
+func what_goes(part: Dictionary) -> Dictionary:
+	var removed := [part]
+	var twin := mirror_of(part.part, part.cell, part.rot)
+	if mirror_on and twin.cell != part.cell:
+		for other in parts_in(twin.cell):
+			if other.part == part.part and other.cell == twin.cell:
+				removed.append(other)
+				break
+	var attached_before := _attached(parts)
+	var rest := parts.filter(func(p): return not removed.has(p))
+	var attached_after := _attached(rest)
+	var fell := []
+	for p in rest:
+		if attached_before.has(p.node) and not attached_after.has(p.node):
+			fell.append(p)
+	return {"removed": removed, "fell": fell}
+
+
+## The parts joined to the seat (see PartCatalog.main_group), as {part's node: true}.
+func _attached(list: Array) -> Dictionary:
+	var out := {}
+	for i in PartCatalog.main_group(list):
+		out[list[i].node] = true
+	return out
+
+
+## Take a part out of the build and let its look drop through the floor and shrink away.
+func _fall_off(part: Dictionary) -> void:
+	parts.erase(part)
+	var body: StaticBody3D = part.node
+	body.collision_layer = 0 # the mouse can't hit it any more
+	var tween := create_tween().set_parallel()
+	tween.tween_property(body, "position:y", body.position.y - 1.5, 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(body, "scale", Vector3.ONE * 0.2, 0.6).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(body.queue_free)
 
 
 ## What's under the mouse: the part it's over (if any) and the cell a new part would go in.
@@ -460,23 +588,22 @@ func _pick() -> Dictionary:
 	var dir := camera.project_ray_normal(mouse)
 	var query := PhysicsRayQueryParameters3D.create(from, from + dir * 300.0)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty() and hit.collider.has_meta("cell"):
-		var cell: Vector3i = hit.collider.get_meta("cell")
-		return {"part_cell": cell, "place_cell": cell + _face(hit.normal)}
+	if not hit.is_empty() and hit.collider.has_meta("part") and parts.has(hit.collider.get_meta("part")):
+		# The new part goes in the cell just outside the face you clicked. For a
+		# block that's the next cell; for the top of a plate it's the plate's own
+		# cell (the empty space above it), so a block sits right on the plate.
+		# First nudge the point a little inside the box you hit, so clicking
+		# right on an edge doesn't pick a cell diagonally off the corner.
+		var body: CollisionObject3D = hit.collider
+		var shape: CollisionShape3D = body.shape_owner_get_owner(body.shape_find_owner(hit.shape))
+		var box: AABB = shape.global_transform * AABB(-shape.shape.size / 2.0, shape.shape.size)
+		var inside: Vector3 = hit.position.clamp(box.position + Vector3.ONE * 0.02, box.end - Vector3.ONE * 0.02)
+		var outside: Vector3 = build_root.to_local(inside + hit.normal * 0.06)
+		return {"part": body.get_meta("part"), "place_cell": Vector3i(outside.round())}
 	if dir.y < -0.01: # aim at the floor
 		var p := from + dir * ((FLOOR_Y - from.y) / dir.y)
 		return {"place_cell": Vector3i(roundi(p.x), 0, roundi(p.z))}
 	return {}
-
-
-## Turn a surface normal into the direction of the face it points out of.
-func _face(n: Vector3) -> Vector3i:
-	var a := n.abs()
-	if a.x >= a.y and a.x >= a.z:
-		return Vector3i(signi(roundi(n.x)), 0, 0)
-	if a.y >= a.z:
-		return Vector3i(0, signi(roundi(n.y)), 0)
-	return Vector3i(0, 0, signi(roundi(n.z)))
 
 
 func _update_ghost() -> void:
@@ -485,16 +612,16 @@ func _update_ghost() -> void:
 	var over_ui := get_viewport().gui_get_hovered_control() != null
 	var hit := {} if over_ui or mode == "wire" else _pick()
 	if mode == "remove":
-		# No ghost: instead the part (and its mirror twin) under the mouse turns red.
+		# No ghost: instead the part under the mouse turns red, with its mirror twin
+		# and anything that would fall off with it, so you can see before you click.
 		_ghost.visible = false
 		_mirror_ghost.visible = false
-		var cells := []
-		if hit.has("part_cell"):
-			cells.append(hit.part_cell)
-			var twin := mirror_cell(hit.part_cell)
-			if mirror_on and twin != hit.part_cell and parts.has(twin) and parts[twin].part == parts[hit.part_cell].part:
-				cells.append(twin)
-		_set_highlight(cells)
+		var going := []
+		if hit.has("part"):
+			var goes := what_goes(hit.part)
+			for p in goes.removed + goes.fell:
+				going.append(p.node)
+		_set_highlight(going)
 		return
 	_set_highlight([])
 	if not hit.has("place_cell"):
@@ -508,25 +635,26 @@ func _update_ghost() -> void:
 	_ghost.basis = PartCatalog.rot_basis(r)
 	_ghost_reason = why_not_pair(_ghost_cell)
 	_ghost_ok = _ghost_reason == ""
-	var twin := mirror_cell(_ghost_cell)
-	_mirror_ghost.visible = mirror_on and twin != _ghost_cell
-	_mirror_ghost.position = Vector3(twin)
-	_mirror_ghost.basis = PartCatalog.rot_basis(mirror_rot(r))
+	var twin := mirror_of(selected, _ghost_cell, r)
+	_mirror_ghost.visible = mirror_on and twin.cell != _ghost_cell
+	_mirror_ghost.position = Vector3(twin.cell)
+	_mirror_ghost.basis = PartCatalog.rot_basis(twin.rot)
 	for g in [_ghost, _mirror_ghost]:
 		for mi in g.find_children("*", "MeshInstance3D", true, false):
 			mi.material_override = mi.get_meta("ghost_material") if _ghost_ok else _bad_material
 
 
-## Turn these parts red (and every other part back to normal).
-func _set_highlight(cells: Array) -> void:
-	if cells == _highlighted:
+## Turn these parts red (and every other part back to normal). `nodes` are the
+## parts' StaticBody3D nodes.
+func _set_highlight(nodes: Array) -> void:
+	if nodes == _highlighted:
 		return
-	for cell in _highlighted + cells:
-		if not parts.has(cell):
-			continue
-		for mi in parts[cell].node.find_children("*", "MeshInstance3D", true, false):
-			mi.material_override = _remove_material if cell in cells else null
-	_highlighted = cells
+	for node in _highlighted + nodes:
+		if not is_instance_valid(node):
+			continue # already removed
+		for mi in node.find_children("*", "MeshInstance3D", true, false):
+			mi.material_override = _remove_material if node in nodes else null
+	_highlighted = nodes
 
 
 func _select(id: String) -> void:
@@ -594,8 +722,8 @@ func _update_info() -> void:
 	var power := 0.0
 	var count := {}
 	var defs := []
-	for cell in parts:
-		var id: String = parts[cell].part
+	for part in parts:
+		var id: String = part.part
 		var def := PartCatalog.get_part(id)
 		defs.append(def)
 		mass += float(def.get("mass", 0))
@@ -605,7 +733,7 @@ func _update_info() -> void:
 		for behaviour in ["seat", "engine", "wheel", "thrust"]:
 			if def.has(behaviour):
 				count[behaviour] = count.get(behaviour, 0) + 1
-		if PartCatalog.needs_button(def) and parts[cell].button == 0:
+		if PartCatalog.needs_button(def) and part.button == 0:
 			count["unwired"] = count.get("unwired", 0) + 1
 
 	for c in _status.get_children():
@@ -637,6 +765,12 @@ func _update_info() -> void:
 		_missing("engine", "No electric motor: it won't go!")
 	if not count.has("wheel") and not count.has("thrust"):
 		_missing("wheel", "No wheels or propellers: it can't move!")
+	# Parts not touching the rest of the vehicle (from an older save): they'd be left
+	# behind when you drive. The parts picture with a red number on it.
+	var loose := parts.size() - PartCatalog.main_group(parts, true).size()
+	if loose > 0:
+		var loose_chip := _chip("parts", -1, Color.WHITE, "%d part(s) aren't touching the vehicle: they'll fall off when you drive" % loose)
+		loose_chip.add_child(_badge(str(loose), Color("#ff5a4f")))
 	if count.has("unwired"):
 		var tip := "%d part(s) not wired to a button: use the push-button tool (B)" % count.unwired
 		var chip := _chip("wire", -1, Color.WHITE, tip)

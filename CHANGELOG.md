@@ -2,6 +2,21 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-28 — Parts sit on plates, and loose parts fall off (#47)
+
+### Fixed
+- **No more parts hovering over plates.** Plates, walls and trays now stick onto one side of a cell, so clicking the top of a plate puts the next part in the plate's own cell, sitting right on it.
+- **Removing a part no longer leaves pieces floating.** Anything that was only held on by it falls off (you see it drop), and one Ctrl+Z puts everything back. Older saved vehicles that already had floating bits leave them behind when you drive, and the garage panel warns about them.
+
+### Changed
+- "Parts have to touch your vehicle" now checks the parts' real shapes: a block in the cell above a plate is floating, so it's not allowed.
+
+### Under the hood
+- `PartCatalog` has the grid model: `thin`, `footprint` (parts bigger than one cell, ready for #46), `cells()`, `slots()`, `grid_boxes()`, `main_group()`. The garage keeps its parts in a list (`part_at()`, `parts_in()`).
+- New test vehicle `plate_deck`, drive scenario `plate_deck straight` and screenshot preset `garage_plate_deck`.
+- New `tests/grid_test.gd`: a headless unit test (under a second) for the grid rules, and a check that every starter and test vehicle is in one piece.
+- The garage test now covers more: edge clicks, walls, removing in mirror mode, old saves, the falling animation cleaning up, the red ghost for big parts, and mirror twins of wide parts.
+
 ## 2026-11-28 — Drones, and propellers on buttons
 
 ### Added
