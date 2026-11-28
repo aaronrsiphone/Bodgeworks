@@ -101,6 +101,21 @@ Load the **Hopper** starter to try one: 1 jumps, 2 kicks.
 
 Load the **Drone** starter to try it: hold 1 to go up, W to fly forwards, A/D to turn. Let go of 1 to come down.
 
+### Body parts
+
+Four big parts take up several cells each. They're bodies to build on:
+
+| Part | Size (cells, wide × high × long) | What's special |
+|---|---|---|
+| **Submarine Hull** | 2 × 2 × 5 | Floats, with a seat **and an electric motor** inside. Stick propellers on its tail and it's a submarine. |
+| **Plane Body** | 1 × 1 × 5 | Light, with a seat inside. Add an Electric Motor, wings and propellers. |
+| **Helicopter Cabin** | 2 × 2 × 3 | A seat inside. Add an Electric Motor and air propellers pointing up. |
+| **Tail Boom** | 1 × 1 × 3 | A light girder to reach out the back, for a tail rotor or a tail. |
+
+A big part starts at the cell you click and goes right, up and back from there (R turns it). Right-click any bit of it to remove the whole thing.
+
+**Tail rotors:** turn an **Air Propeller** sideways (R) and it becomes a tail rotor. It doesn't push when you press W. Instead, **A** and **D** push it left or right to spin the vehicle round. (Wire it to a button and it's an ordinary propeller again: it pushes while you hold the button.) Put it on the end of a Tail Boom, far from the middle, so it has plenty of leverage. Try it on the Buggy!
+
 **Save** (the box with a green arrow going in) keeps your vehicle under the name in the box next to it. **Load** (the box with a yellow arrow coming out) shows photos of all your vehicles; starters have a star. Click one to build it, or click outside the box to close it. Saved vehicles also show up when you press Tab in the test map.
 
 ## Missions
@@ -140,6 +155,8 @@ To make your own delivery mission, duplicate `missions/special_delivery.tscn`, t
 - Press **Tab** again for the **Plane**. Point it down a long, clear stretch (the east side of the map is best) and hold **W**. It takes off by itself at about 55 km/h and keeps climbing. Steer gently!
 - Put **Flat Wings** on the sides of the Buggy, and a couple at the back as a tail, then hit the jump ramp. You glide much further.
 - Press **Tab** again for the **Hopper**. Press 1 to jump, and 2 to kick a crate.
+- Press **Tab** for the **Submarine**: one Submarine Hull and two water propellers. Drive it into the pond. It can't dive yet.
+- Press **Tab** for the **Helicopter**. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it level. **A/D** spin it round with the tail rotor. Hold **S** to come back down.
 
 ## Make a vehicle by hand (the JSON way)
 
@@ -166,7 +183,7 @@ Rules the physics enforces:
 - Electric motors make **power**, and every wheel on the ground and every propeller shares it. More propellers on one motor won't make you much faster: add another motor instead (but motors are heavy). The garage shows **power per kg** as the orange bar under the speedometer; longer means faster.
 - There are two propellers. The blue **Water Propeller** only pushes in water. The white **Air Propeller**, with long blades, pushes in the air but only weakly under water.
 - Propellers push from where they are, so one off to the side will turn you.
-- Propellers swivel when you steer, like an outboard motor. That's how you steer in water.
+- Propellers swivel when you steer, like an outboard motor. That's how you steer in water. A propeller turned sideways is different: it's a tail rotor, and steering pushes it instead of W (see **Body parts**).
 - Wheels only grip the ground. They can't climb on crates, so push things with your body or forks.
 - Motors run on **battery** charge, and use it for the power they actually deliver: flat out on the road uses the most, while wheels spinning in the air or a water propeller on dry land use nothing. Every vehicle has a small battery under the seat: 2 minutes of full throttle with one motor. Each **Battery** part adds 1 more minute but weighs 40 kg, and every extra motor uses charge too. When the battery goes flat, the wheels and propellers stop pushing. It's fully charged again when you respawn (Tab), restart a mission (T), or go back to the garage (G). The green bar under the battery in the garage shows how long it lasts (hover for seconds), and the driving screen shows a battery gauge if you have Battery parts.
 - Wings lift when air flows over them, and the faster you go, the more they lift. They push from where they are, just like propellers.
@@ -187,7 +204,8 @@ Open `data/parts.json` and copy an entry. The numbers you can change:
 - `thrust.force`, `thrust.steer`, `thrust.air`, `thrust.water` and `thrust.blade`: the most a propeller can push (it also needs motor power), how many degrees it swivels when you steer, how much of its push it keeps out of the water and under water (1 = all, 0 = none), and how long its blades look.
 - `shape`: makes a part thinner than a whole cell. It's a list of boxes, each with a `size` `[x, y, z]` in metres and an `offset` from the middle of the cell. For example, `{"size": [1, 0.2, 1], "offset": [0, -0.4, 0]}` is a plate lying on the bottom of the cell. The boxes are what you see, what things bump into, and where the part's weight is. Look at the Plate, Wall and Tray to see how it works.
 - `thin: true`: the part sticks onto one side of its cell (the side its shape leans towards) instead of filling it, so a normal part can share the cell. Plate, Wall and Tray have it.
-- `footprint`: makes a part bigger than one cell, e.g. `[1, 1, 3]` is three cells long. It starts at the cell you click and goes right, up and back (R turns it). Without a `shape`, the part is one box that fills its footprint.
+- `footprint`: makes a part bigger than one cell, e.g. `[1, 1, 3]` is three cells long. It starts at the cell you click and goes right, up and back (R turns it). Without a `shape`, the part is one box that fills its footprint. Big parts float like lots of little blocks, so a wide hull rights itself when it tips.
+- `density` on a `shape` box: makes that box heavier for its size than the part's other boxes. The Submarine Hull's keel has `"density": 30`, so its weight sits low and it doesn't roll over in turns. (Water still lifts by size.)
 - `wing.area`, `wing.lift`, `wing.stall` and `wing.camber`: how big the wing is in square metres, how strongly it lifts, the angle in degrees where it stalls, and how much it lifts when perfectly level.
 - `spring.impulse`, `spring.kick_speed`, `spring.reach` and `spring.cooldown`: how hard a spring kicks, the fastest it can fling a crate, how far its foot stretches, and how long it takes to reload.
 
@@ -201,7 +219,7 @@ Open `world/test_map.tscn`. The ground, ramps and pond are **CSG** boxes and sph
 
 Open `showcase/showcase.tscn` and press **F6** to see the Bodgeworks look: every kit part (blocks, beams, wheels, wings, propellers and more) and five starter platforms (a rover, a submarine, a plane, a helicopter and a boat). Right-drag or use the arrow keys to look round, scroll to zoom, and press **Space** to jump to the next one. The propellers spin.
 
-They're just for looking at so far: you can't drive them yet.
+The platforms are just for looking at. But their bodies (the submarine hull, the plane body, the helicopter cabin and the tail boom) are real parts in the garage: see **Body parts** above.
 
 ## Where things live
 
@@ -244,7 +262,7 @@ godot --headless --path . --script res://tests/drive_test.gd -- buggy straight
 godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 ```
 
-The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) and `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled` or `plate_deck` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
+The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held) and `lift` (the helicopter's lift rotors take it up). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
 
 An autopilot can play the delivery mission and report the time. It fails if it doesn't finish, or is slower than silver:
 

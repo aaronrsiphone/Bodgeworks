@@ -832,7 +832,10 @@ func _select(id: String) -> void:
 func _make_ghost(id: String) -> Node3D:
 	var ghost := PartVisuals.create(id, PartCatalog.get_part(id))
 	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
-		var m: StandardMaterial3D = mi.mesh.material.duplicate()
+		# Plain parts keep their colour on the mesh; design-kit parts (kit/kit.gd) on
+		# the MeshInstance itself.
+		var source: Material = mi.material_override if mi.material_override else mi.mesh.get("material")
+		var m := (source.duplicate() if source is StandardMaterial3D else StandardMaterial3D.new()) as StandardMaterial3D
 		m.albedo_color.a = 0.5
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mi.set_meta("ghost_material", m)

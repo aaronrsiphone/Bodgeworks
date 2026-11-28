@@ -1,0 +1,9 @@
+{
+  "_comment": "A submarine: one Submarine Hull (it has a seat and an electric motor inside) and two water propellers side by side, so it goes straight. It floats with its tower above the water. It can't dive yet.",
+  "name": "Submarine",
+  "parts": [
+    { "part": "sub_hull", "pos": [0, 0, -2] },
+    { "part": "propeller", "pos": [0, 0, 3] },
+    { "part": "propeller", "pos": [1, 0, 3] }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "_comment": "Test vehicle: the Tail Rotor Buggy with its sideways air propeller wired to button 1. Wired, it isn't a tail rotor any more: it pushes flat out while 1 is held, so holding 1 standing still spins the buggy round.",
+  "name": "Tail Rotor Buggy (wired)",
+  "parts": [
+    { "part": "block", "pos": [0, 0, 0] },
+    { "part": "block", "pos": [1, 0, 0] },
+    { "part": "block", "pos": [0, 0, 1] },
+    { "part": "block", "pos": [1, 0, 1] },
+    { "part": "block", "pos": [0, 0, 2] },
+    { "part": "block", "pos": [1, 0, 2] },
+    { "part": "seat", "pos": [0, 1, 1] },
+    { "part": "engine", "pos": [1, 1, 2] },
+    { "part": "wheel", "pos": [-1, 0, 0] },
+    { "part": "wheel", "pos": [2, 0, 0] },
+    { "part": "wheel", "pos": [-1, 0, 2] },
+    { "part": "wheel", "pos": [2, 0, 2] },
+    { "part": "tail_boom", "pos": [0, 0, 3] },
+    { "part": "air_propeller", "pos": [1, 0, 5], "rot": 3, "button": 1 }
+  ]
+}

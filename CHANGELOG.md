@@ -2,6 +2,20 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-28 — Big body parts: submarine, plane body, helicopter cabin, tail boom (#46)
+
+### Added
+- **Four big body parts** in the garage, built from the design kit's models: the **Submarine Hull** (2 × 2 × 5, floats, with a seat and an electric motor inside), the **Plane Body** (1 × 1 × 5, seat inside), the **Helicopter Cabin** (2 × 2 × 3, seat inside) and the **Tail Boom** (1 × 1 × 3). Mix them however you like.
+- **Tail rotors:** an Air Propeller turned sideways pushes left or right when you steer (A/D), so you can spin a vehicle round with it, at a steady speed (it stops the spin when you let go). W doesn't push it. Wired to a button, it pushes while you hold the button instead. (How propellers decide what to do will change: #55.)
+- **New starters:** the **Submarine** (hull + two water propellers) and the **Helicopter** (cabin, tail boom, three lift rotors and a tail rotor). The **Plane** is now built on the Plane Body.
+- The **Air Propeller** has the design kit's look.
+
+### Changed
+- Big parts float like lots of little blocks, so a wide hull rights itself when it tips.
+
+### Under the hood
+- `Platforms.body()` builds the grid-fitted bodies, and the showcase platforms use them. Shape boxes can have a `density`. `vehicle.gd` has `_apply_tail_rotor()` and `FLOAT_STEP`. New drive scenarios: `submarine swim`, `helicopter lift`, `tail_rotor_buggy tail`. New screenshot presets: `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `submarine_pond`, `helicopter_lift`.
+
 ## 2026-11-28 — Build with a gamepad (#11)
 
 ### Added
@@ -10,13 +24,6 @@ All the notable changes to Bodgeworks, newest first. We don't have version numbe
 
 ### Under the hood
 - The pad cursor goes through the same `_pick()` as the mouse, so it snaps onto faces, plates and big parts in exactly the same way. `pad_click()` / `button_at()` press on-screen buttons. New `garage_*` actions in `world/input_setup.gd`. The garage camera uses its own orbit actions instead of `ui_*` (those include the left stick and D-pad). New gamepad steps in `tests/garage_test.gd`, and screenshot presets `garage_gamepad` and `garage_gamepad_wiring`.
-
-## Added
-- **Build without a mouse.** Press any pad button in the garage and a round cursor appears. Move it with the left stick (the D-pad steps it one cell), A adds, B removes, Y rotates, LB/RB pick the part, the right stick and triggers move the camera, X is wire mode, pressing the right stick in is mirror mode, Back undoes and Start test drives.
-- The hints and button labels switch to pad buttons when you use the pad, and back when you touch the mouse or keyboard.
-
-### Under the hood
-- The pad cursor goes through the same `_pick()` as the mouse, so it snaps onto faces, plates and big parts in exactly the same way. New `garage_*` actions in `world/input_setup.gd`. The garage camera uses its own orbit actions instead of `ui_*` (those include the left stick and D-pad). New gamepad checks in `tests/garage_test.gd`.
 
 ## 2026-11-28 — Parts sit on plates, and loose parts fall off (#47)
 
