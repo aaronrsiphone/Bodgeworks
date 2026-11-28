@@ -348,9 +348,8 @@ func _step(n: int) -> void:
 			check(garage.why_not(Vector3i(0, 0, 5)) == "" and garage.why_not(Vector3i(1, 0, 5)) == "", "propellers can go right behind the hull's tail")
 			check(garage.why_not(Vector3i(0, 0, 6)) != "", "...but not floating a cell further back")
 			garage._update_info()
-			var info: String = garage._info.text
-			check(not info.contains("No seat") and not info.contains("No engine"), "the hull counts as a seat and an engine")
-			check(info.contains("Floats in water"), "the hull floats")
+			check(not _status_says("No seat") and not _status_says("No engine"), "the hull counts as a seat and an engine")
+			check(_status_says("Floats in water"), "the hull floats")
 			_click_cell_top(Vector3(1, 1, 4), MOUSE_BUTTON_RIGHT) # right click the top of the hull's back end
 		11:
 			check(garage.parts.is_empty(), "right clicking the hull's back end removed the whole hull (%d left)" % garage.parts.size())
