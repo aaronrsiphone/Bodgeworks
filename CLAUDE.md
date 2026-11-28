@@ -204,3 +204,4 @@ Don't open a separate PR per issue when the issues build on each other or touch 
 - Merge the latest `main` into your branch. Don't rebase or force-push a branch someone may have pulled.
 - Re-run `tests/run_all.sh`. If you changed anything visible, re-run `tests/screenshot.gd` too.
 - Small, independent fixes (a typo, a doc line, one test) can still be their own PR straight off `main`.
+- **Always request Aaron (GitHub `aaronrsiphone`) as the reviewer on every PR.** Do it when you open the PR, not later.
