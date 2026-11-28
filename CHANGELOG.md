@@ -2,6 +2,22 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-28 — Build with a gamepad (#11)
+
+### Added
+- **Build without a mouse.** Press any pad button in the garage and a round cursor appears. Move it with the left stick (the D-pad steps it one cell). A clicks: over the garage it adds (or removes, or wires, by mode), and over a picture button it presses it, so tip, roll, wire, save, load and missions all work from the pad. B removes the part under the cursor, X is remove mode, Y turns the part, LB/RB pick the part, the right stick and triggers move the camera, pressing the right stick in is mirror mode, Back undoes and Start test drives.
+- Small pad-button names (X, Y, R3, Back, Start, and LB/RB on the parts either side of yours) show on the buttons when you use the pad, and hide when you touch the mouse or keyboard.
+
+### Under the hood
+- The pad cursor goes through the same `_pick()` as the mouse, so it snaps onto faces, plates and big parts in exactly the same way. `pad_click()` / `button_at()` press on-screen buttons. New `garage_*` actions in `world/input_setup.gd`. The garage camera uses its own orbit actions instead of `ui_*` (those include the left stick and D-pad). New gamepad steps in `tests/garage_test.gd`, and screenshot presets `garage_gamepad` and `garage_gamepad_wiring`.
+
+## Added
+- **Build without a mouse.** Press any pad button in the garage and a round cursor appears. Move it with the left stick (the D-pad steps it one cell), A adds, B removes, Y rotates, LB/RB pick the part, the right stick and triggers move the camera, X is wire mode, pressing the right stick in is mirror mode, Back undoes and Start test drives.
+- The hints and button labels switch to pad buttons when you use the pad, and back when you touch the mouse or keyboard.
+
+### Under the hood
+- The pad cursor goes through the same `_pick()` as the mouse, so it snaps onto faces, plates and big parts in exactly the same way. New `garage_*` actions in `world/input_setup.gd`. The garage camera uses its own orbit actions instead of `ui_*` (those include the left stick and D-pad). New gamepad checks in `tests/garage_test.gd`.
+
 ## 2026-11-28 — Parts sit on plates, and loose parts fall off (#47)
 
 ### Fixed

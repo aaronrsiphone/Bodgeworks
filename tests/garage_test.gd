@@ -9,7 +9,10 @@ var out_dir := ""
 var failures := 0
 var step := 0 # the later checks run one step at a time, see _step()
 var step_at_ms := 0
-const LAST_STEP := 9
+const LAST_STEP := 21
+var _x0 := 0.0 # gamepad checks: where the cursor / camera was before
+var _yaw0 := 0.0
+var _dist0 := 0.0
 
 
 func _initialize() -> void:
@@ -217,16 +220,19 @@ func _process(_delta: float) -> bool:
 		check(garage.parts.size() == 1 and not _has(Vector3i(0, 0, 0)), "right clicking the beam's far end removed the whole beam")
 		PartCatalog.parts().erase("zz_test_beam")
 		step_at_ms = Time.get_ticks_msec()
-	if frame > 190 and Time.get_ticks_msec() >= step_at_ms:
+	if step > LAST_STEP:
+		# The last step pressed Start (test drive): wait for the test map to load.
+		if current_scene != null and current_scene.name == "TestMap" and current_scene.get("vehicle") != null:
+			check(current_scene.vehicle.parts.size() == 13, "Start test drove the pad-built vehicle (13 parts), got %d" % current_scene.vehicle.parts.size())
+			print("RESULT garage: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
+			quit(1 if failures > 0 else 0)
+			return true
+	elif frame > 190 and Time.get_ticks_msec() >= step_at_ms:
 		# From here on, steps wait for time rather than frames, because the
 		# falling-off animation runs on the clock (and frames can be very fast).
 		step_at_ms = Time.get_ticks_msec() + 150
 		_step(step)
 		step += 1
-		if step > LAST_STEP:
-			print("RESULT garage: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
-			quit(1 if failures > 0 else 0)
-			return true
 	if frame > 2000:
 		check(false, "finished within 2000 frames (stuck at frame %d)" % frame)
 		quit(1)
@@ -343,6 +349,72 @@ func _step(n: int) -> void:
 			check(garage.parts.size() == 2 and not _has(Vector3i(0, 2, 0)), "a left click in remove mode took both away (%s)" % [_cells()])
 			check(garage._highlighted.is_empty() or garage._highlighted.all(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion()), "nothing removed is still highlighted")
 			garage.set_mode("build")
+			# --- Gamepad: build with the pad only, from a fresh buggy. ---
+			garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/buggy.json"))
+			garage._select("block")
+			garage.rot = 0
+		10:
+			check(not garage.using_pad and not garage._lb_badge.visible, "no pad badges until the pad is used")
+			_joy_button(JOY_BUTTON_RIGHT_SHOULDER) # RB: next part (and switches to pad mode)
+		11:
+			check(garage.using_pad and garage._cursor.visible, "pressing a pad button shows the pad cursor")
+			check(garage._pad_badges.all(func(b): return b.visible), "...and the pad-button badges (X, Y, LB, RB, Start...)")
+			check(garage.selected == garage.part_ids[1], "RB picked the next part (%s)" % garage.selected)
+			check(garage._rb_badge.get_parent() == garage._part_buttons[garage.part_ids[2]], "the RB badge sits on the part RB would pick next")
+			_joy_button(JOY_BUTTON_LEFT_SHOULDER) # LB: back to the block
+			_x0 = garage.pad_cursor.x
+			_joy_axis(JOY_AXIS_LEFT_X, 1.0) # hold the left stick right
+		12:
+			check(garage.pad_cursor.x > _x0 + 20.0, "the left stick moved the cursor right (%.0f -> %.0f)" % [_x0, garage.pad_cursor.x])
+			_joy_axis(JOY_AXIS_LEFT_X, 0.0)
+			_x0 = garage.pad_cursor.x
+			_joy_button(JOY_BUTTON_DPAD_RIGHT)
+		13:
+			check(garage.pad_cursor.x > _x0 + 8.0, "the D-pad stepped the cursor (%.0f -> %.0f)" % [_x0, garage.pad_cursor.x])
+			check(garage.selected == "block", "LB went back to the block")
+			# Aim at the top of the seat (0,1,1), like the mouse test at the start, then press A.
+			_aim_pad(garage.camera.unproject_position(Vector3(0, 1.5, 1)))
+			_joy_button(JOY_BUTTON_A)
+		14:
+			check(garage.part_at(Vector3i(0, 2, 1)).get("part") == "block", "A placed a block on the seat")
+			check(garage.parts.size() == 13, "one part added (13), got %d" % garage.parts.size())
+			_shot("garage_05_gamepad.png")
+			_joy_button(JOY_BUTTON_Y)
+		15:
+			check(garage.rot != 0, "Y turned the part (rot %d)" % garage.rot)
+			garage.rot = 0
+			_joy_button(JOY_BUTTON_B) # remove the block the cursor is on
+		16:
+			check(not _has(Vector3i(0, 2, 1)) and garage.parts.size() == 12, "B removed the block (12 parts), got %d" % garage.parts.size())
+			_joy_button(JOY_BUTTON_BACK) # undo
+		17:
+			check(_has(Vector3i(0, 2, 1)), "Back (undo) brought the block back")
+			_joy_button(JOY_BUTTON_X)
+		18:
+			check(garage.mode == "remove", "X turned on remove mode")
+			# A on an on-screen button presses it: point at the build tool.
+			var build_tool: Button = garage._mode_buttons["build"]
+			_aim_pad(build_tool.get_global_rect().get_center())
+			check(garage.button_at(garage.pad_cursor) == build_tool, "button_at finds the button under the pad cursor")
+			check(not garage._ghost.visible, "no ghost while the cursor is over a button")
+			_joy_button(JOY_BUTTON_A)
+		19:
+			check(garage.mode == "build" and garage.parts.size() == 13, "A pressed the build button (back to build mode, nothing placed)")
+			_yaw0 = garage.camera.yaw
+			_dist0 = garage.camera.distance
+			_joy_axis(JOY_AXIS_RIGHT_X, 1.0)
+			_joy_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+		20:
+			check(garage.camera.yaw != _yaw0, "the right stick turned the camera")
+			check(garage.camera.distance < _dist0, "the right trigger zoomed in (%.1f -> %.1f)" % [_dist0, garage.camera.distance])
+			_joy_axis(JOY_AXIS_RIGHT_X, 0.0)
+			_joy_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+			_key(KEY_Q) # touch the keyboard: back to mouse/keyboard (Q just turns the camera)
+		21:
+			check(not garage.using_pad and not garage._cursor.visible, "using the keyboard hides the pad cursor")
+			check(not garage._pad_badges.any(func(b): return b.visible), "...and the pad badges")
+			# Start test drives (it changes scene, so that's checked in _process once it lands).
+			_joy_button(JOY_BUTTON_START)
 
 
 ## Every cell with a part in it, for failure messages.
@@ -436,6 +508,26 @@ func _hover(point: Vector3) -> Vector2:
 	motion.position = pos
 	Input.parse_input_event(motion)
 	return pos
+
+
+## Moves the pad cursor to this screen point (the stick does this too, just slower).
+func _aim_pad(point: Vector2) -> void:
+	garage.move_pad_cursor(point - garage.pad_cursor)
+
+
+func _joy_button(button: JoyButton) -> void:
+	for pressed in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = pressed
+		Input.parse_input_event(e)
+
+
+func _joy_axis(axis: JoyAxis, value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = value
+	Input.parse_input_event(e)
 
 
 func _select_key(code: Key) -> void:

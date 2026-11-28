@@ -42,6 +42,21 @@ The garage is made to work for someone who can't read yet: every button is a pic
 | Start again | The **broom**. (Undo brings it back.) |
 | Drive it! | The big **green arrow** (top right), or G. Press G again to come back. |
 
+**With a gamepad** (Xbox layout), you can build without touching the mouse. As soon as you press a pad button, a round cursor appears, and small pad-button names show on the buttons they work (X on the bin, Y on turn, LB and RB on the parts either side of yours, and so on). Touch the mouse or keyboard and they go away.
+
+| Do this | Gamepad |
+|---|---|
+| Move the cursor | Left stick (tilt a little to aim carefully). The D-pad steps it about one cell. |
+| Click | A. Over the garage it does what a left click does (add, remove or wire). Over a button it presses it, so the cursor can reach every picture: tip, roll, wire, save, load, missions. |
+| Remove the part under the cursor | B (like right-click) |
+| Remove mode on / off | X |
+| Turn the part | Y (for tip and roll, point at their buttons and press A) |
+| Pick the previous / next part | LB / RB |
+| Turn the camera / zoom | Right stick / triggers (right zooms in, left zooms out) |
+| Mirror mode | Press the right stick in |
+| Undo | Back / View |
+| Drive it! | Start / Menu |
+
 Rules: parts must touch the vehicle (really touch: a block floating above a thin plate doesn't count), a vehicle can have at most 60 parts, and the yellow arrow on the floor points to the front.
 
 **The pictures at the top left** tell you how your vehicle is doing (hover for numbers):
