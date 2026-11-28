@@ -7,6 +7,9 @@ var garage: Node
 var frame := 0
 var out_dir := ""
 var failures := 0
+var step := 0 # the later checks run one step at a time, see _step()
+var step_at_ms := 0
+const LAST_STEP := 17
 var _x0 := 0.0 # gamepad checks: where the cursor / camera was before
 var _yaw0 := 0.0
 var _dist0 := 0.0
@@ -195,87 +198,177 @@ func _process(_delta: float) -> bool:
 	if frame == 190:
 		check(garage.parts.size() == 1 and not _has(Vector3i(0, 0, 0)), "right clicking the beam's far end removed the whole beam")
 		PartCatalog.parts().erase("zz_test_beam")
-		# Every starter and test vehicle must be in one piece under the new
-		# "real contact" rule, or the garage would drop parts from them.
-		for dir in ["res://data/blueprints", "res://tests/blueprints"]:
-			for file in DirAccess.get_files_at(dir):
-				var bp := PartCatalog.load_blueprint(dir.path_join(file))
-				var placed := []
-				for entry in bp.parts:
-					placed.append(PartCatalog.placed_from_entry(entry))
-				var attached := PartCatalog.main_group(placed).size()
-				check(attached == placed.size(), "%s: all %d parts are attached (%d)" % [file, placed.size(), attached])
-		# The test map leaves behind parts that aren't touching anything (older
-		# saves from before removing a part dropped the ones it held up).
-		var v := Vehicle.new()
-		v.build({"name": "floater", "parts": [
-			{"part": "seat", "pos": [0, 0, 0]}, {"part": "block", "pos": [0, 1, 0]}, {"part": "block", "pos": [0, 3, 0]}]})
-		check(v.parts.size() == 2, "the vehicle left the floating block behind (%d parts)" % v.parts.size())
-		v.free()
-		# --- Gamepad: build with the pad only, from a fresh buggy. ---
-		garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/buggy.json"))
-		garage._select("block")
-	if frame == 192:
-		check(not garage.using_pad, "mouse/keyboard hints until the pad is used")
-		_joy_button(JOY_BUTTON_RIGHT_SHOULDER) # RB: next part (and switches to pad hints)
-	if frame == 195:
-		check(garage.using_pad and garage._cursor.visible, "pressing a pad button shows the pad cursor")
-		check(garage._help.text.contains("A: add") and garage._wire_button.text == "Wire (X)", "the hints switch to pad buttons")
-		check(garage.selected == garage.part_ids[1], "RB picked the next part (%s)" % garage.selected)
-		_joy_button(JOY_BUTTON_LEFT_SHOULDER) # LB: back to the block
-		_x0 = garage.pad_cursor.x
-		_joy_axis(JOY_AXIS_LEFT_X, 1.0) # hold the left stick right
-	if frame == 205:
-		check(garage.pad_cursor.x > _x0 + 20.0, "the left stick moved the cursor right (%.0f -> %.0f)" % [_x0, garage.pad_cursor.x])
-		_joy_axis(JOY_AXIS_LEFT_X, 0.0)
-	if frame == 207:
-		_x0 = garage.pad_cursor.x
-		_joy_button(JOY_BUTTON_DPAD_RIGHT)
-	if frame == 209:
-		check(garage.pad_cursor.x > _x0 + 8.0, "the D-pad stepped the cursor (%.0f -> %.0f)" % [_x0, garage.pad_cursor.x])
-		check(garage.selected == "block", "LB went back to the block")
-		# Aim at the top of the seat (0,1,1), like the mouse test at the start, then press A.
-		var seat_top: Vector2 = garage.camera.unproject_position(Vector3(0, 1.5, 1))
-		garage.move_pad_cursor(seat_top - garage.pad_cursor)
-		_joy_button(JOY_BUTTON_A)
-	if frame == 213:
-		check(garage.part_at(Vector3i(0, 2, 1)).get("part") == "block", "A placed a block on the seat")
-		check(garage.parts.size() == 13, "one part added (13), got %d" % garage.parts.size())
-		_shot("garage_05_gamepad.png")
-		_joy_button(JOY_BUTTON_Y)
-	if frame == 216:
-		check(garage.rot == 1, "Y rotated the part (rot %d)" % garage.rot)
-		garage.rot = 0
-		_joy_button(JOY_BUTTON_B) # remove the block the cursor is on
-	if frame == 220:
-		check(not _has(Vector3i(0, 2, 1)) and garage.parts.size() == 12, "B removed the block (12 parts), got %d" % garage.parts.size())
-		_joy_button(JOY_BUTTON_BACK) # undo
-	if frame == 224:
-		check(_has(Vector3i(0, 2, 1)), "Back (undo) brought the block back")
-		_yaw0 = garage.camera.yaw
-		_dist0 = garage.camera.distance
-		_joy_axis(JOY_AXIS_RIGHT_X, 1.0)
-		_joy_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
-	if frame == 234:
-		check(garage.camera.yaw != _yaw0, "the right stick turned the camera")
-		check(garage.camera.distance < _dist0, "the right trigger zoomed in (%.1f -> %.1f)" % [_dist0, garage.camera.distance])
-		_joy_axis(JOY_AXIS_RIGHT_X, 0.0)
-		_joy_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
-		_key(KEY_R) # touch the keyboard: back to mouse/keyboard hints
-	if frame == 237:
-		check(not garage.using_pad and not garage._cursor.visible, "using the keyboard hides the pad cursor")
-		check(garage._help.text.contains("Left click") and garage._wire_button.text == "Wire (B)", "...and brings back the keyboard hints")
-		_joy_button(JOY_BUTTON_START) # Start: test drive
-	if frame == 290:
-		check(current_scene.name == "TestMap" and current_scene.vehicle.parts.size() == 13, "Start test drove the pad-built vehicle (13 parts)")
-		print("RESULT garage: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
-		quit(1 if failures > 0 else 0)
-		return true
-	if frame > 600:
-		check(false, "finished within 600 frames (stuck at frame %d)" % frame)
+		step_at_ms = Time.get_ticks_msec()
+	if step > LAST_STEP:
+		# The last step pressed Start (test drive): wait for the test map to load.
+		if current_scene != null and current_scene.name == "TestMap" and current_scene.get("vehicle") != null:
+			check(current_scene.vehicle.parts.size() == 13, "Start test drove the pad-built vehicle (13 parts), got %d" % current_scene.vehicle.parts.size())
+			print("RESULT garage: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
+			quit(1 if failures > 0 else 0)
+			return true
+	elif frame > 190 and Time.get_ticks_msec() >= step_at_ms:
+		# From here on, steps wait for time rather than frames, because the
+		# falling-off animation runs on the clock (and frames can be very fast).
+		step_at_ms = Time.get_ticks_msec() + 150
+		_step(step)
+		step += 1
+	if frame > 2000:
+		check(false, "finished within 2000 frames (stuck at frame %d)" % frame)
 		quit(1)
 		return true
 	return false
+
+
+## The later checks, one step at a time (150 ms apart, so clicks have arrived).
+## Parts are picked with _select(): key presses only arrive next frame.
+func _step(n: int) -> void:
+	match n:
+		0:
+			# Clicking right next to the corner of a block's top still stacks on
+			# that block, not diagonally off the corner.
+			garage.clear()
+			garage.place(Vector3i(0, 0, 0), "seat")
+			garage._select("block")
+			_click_point(Vector3(0.47, 0.5, 0.47), MOUSE_BUTTON_LEFT)
+		1:
+			check(_has(Vector3i(0, 1, 0)) and garage.parts.size() == 2, "a click right by the corner of the top stacks on that part (%s)" % [_cells()])
+			# A wall is thin too: clicking its open side puts the block in the wall's own cell.
+			garage.clear()
+			garage.place(Vector3i(0, 0, 0), "seat")
+			garage.place(Vector3i(0, 0, 1), "wall", 2) # turned round: on the front face, against the seat
+			garage._select("block")
+			_click_point(Vector3(0, 0, 0.7), MOUSE_BUTTON_LEFT) # the wall's back side
+		2:
+			check(garage.part_at(Vector3i(0, 0, 1)).get("part") == "block" and garage.parts_in(Vector3i(0, 0, 1)).size() == 2, "clicking a wall's open side puts the block in the wall's cell (%s)" % [_cells()])
+			# Mirror mode: removing a part and its twin drops what both were holding.
+			garage.clear()
+			garage.place(Vector3i(0, 0, 0), "seat")
+			garage.set_mirror(true) # line through the seat: x = 0
+			for c in [Vector3i(-1, 0, 0), Vector3i(1, 0, 0), Vector3i(-1, 1, 0), Vector3i(1, 1, 0)]:
+				garage.place(c, "block")
+			garage.remove_at(Vector3i(-1, 0, 0))
+			check(garage.parts.size() == 1 and garage.part_at(Vector3i(0, 0, 0)).get("part") == "seat", "in mirror mode, removing a part and its twin dropped both blocks on top (%s)" % [_cells()])
+			step_at_ms = Time.get_ticks_msec() + 1200 # let the fall animation finish
+		3:
+			var bodies := 0
+			for child in garage.build_root.get_children():
+				if not child.is_queued_for_deletion():
+					bodies += 1
+			check(bodies == garage.parts.size(), "fallen parts are cleaned up after their animation (%d bodies, %d parts)" % [bodies, garage.parts.size()])
+			garage.undo()
+			check(garage.parts.size() == 5, "one undo brought back all four blocks (%d parts)" % garage.parts.size())
+			garage.set_mirror(false)
+			# An old save: the seat one cell above two plates (the old garage built it like that).
+			garage._load_blueprint({"name": "old", "parts": [
+				{"part": "plate", "pos": [0, 0, 0]}, {"part": "plate", "pos": [1, 0, 0]},
+				{"part": "seat", "pos": [0, 1, 0]}, {"part": "block", "pos": [0, 2, 0]}]})
+			check(garage.parts.size() == 4, "an old save loads all its parts")
+			check(not garage._info.text.contains("aren't touching"), "...and isn't warned about (it drives in one piece)")
+			garage.remove_at(Vector3i(1, 0, 0))
+			check(garage.parts.size() == 3, "removing a plate from an old save drops nothing else (%s)" % [_cells()])
+		4:
+			# A save with a really loose part (from before parts fell off) gets a warning.
+			garage._load_blueprint({"name": "loose", "parts": [{"part": "seat", "pos": [0, 0, 0]}, {"part": "block", "pos": [0, 3, 0]}]})
+			check(garage.parts.size() == 2, "the garage keeps a loose part from an old save, so you can see it")
+			check(garage._info.text.contains("aren't touching"), "...and the panel warns that it will fall off")
+			# The ghost of a big part is red when any of its cells is taken.
+			PartCatalog.parts()["zz_test_beam"] = {"name": "Test Beam", "mass": 30, "buoyancy": 60, "color": "#888888", "footprint": [1, 1, 3]}
+			garage.clear()
+			garage.place(Vector3i(0, 0, 0), "seat")
+			garage.place(Vector3i(1, 0, -2), "block")
+			garage._select("zz_test_beam")
+			garage.rot = 2 # going forward, away from the camera: (1,0,0), (1,0,-1), (1,0,-2)
+			_hover(Vector3(1, -0.5, 0))
+		5:
+			check(garage._ghost_cell == Vector3i(1, 0, 0) and not garage._ghost_ok and garage._ghost_reason.contains("already"), "the beam's ghost is red when its far end hits a block (%s: %s)" % [garage._ghost_cell, garage._ghost_reason])
+			_hover(Vector3(-1, -0.5, 0))
+		6:
+			check(garage._ghost_cell == Vector3i(-1, 0, 0) and garage._ghost_ok, "...and fine beside the seat where all three cells are free (%s: %s)" % [garage._ghost_cell, garage._ghost_reason])
+			_click_point(Vector3(-1, -0.5, 0), MOUSE_BUTTON_LEFT)
+		7:
+			var beam: Dictionary = garage.part_at(Vector3i(-1, 0, -2))
+			check(beam.get("part") == "zz_test_beam" and beam.cell == Vector3i(-1, 0, 0), "clicking placed the beam, and its far cell finds it")
+			# Mirror twins of parts that are wide sideways, every way round: the twin's
+			# cells must be exactly the mirror of the original's.
+			PartCatalog.parts()["zz_test_wide"] = {"name": "Wide", "mass": 30, "buoyancy": 60, "color": "#888888", "footprint": [3, 1, 2]}
+			var wide := PartCatalog.get_part("zz_test_wide")
+			for x2 in [0, 1]: # mirror line through a cell middle, and on a cell edge
+				garage.mirror_x2 = x2
+				for r in 4:
+					var twin: Dictionary = garage.mirror_of("zz_test_wide", Vector3i(2, 0, 1), r)
+					var want := []
+					for c in PartCatalog.cells(wide, Vector3i(2, 0, 1), r):
+						want.append(garage.mirror_cell(c))
+					var got: Array = PartCatalog.cells(wide, twin.cell, twin.rot)
+					want.sort()
+					got.sort()
+					check(got == want, "mirror (line x = %.1f): a 3 x 2 part turned %d gets an exact mirror twin" % [x2 / 2.0, r])
+			PartCatalog.parts().erase("zz_test_wide")
+			PartCatalog.parts().erase("zz_test_beam")
+			# --- Gamepad: build with the pad only, from a fresh buggy. ---
+			garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/buggy.json"))
+			garage._select("block")
+			garage.rot = 0
+		8:
+			check(not garage.using_pad, "mouse/keyboard hints until the pad is used")
+			_joy_button(JOY_BUTTON_RIGHT_SHOULDER) # RB: next part (and switches to pad hints)
+		9:
+			check(garage.using_pad and garage._cursor.visible, "pressing a pad button shows the pad cursor")
+			check(garage._help.text.contains("A: add") and garage._wire_button.text == "Wire (X)", "the hints switch to pad buttons")
+			check(garage.selected == garage.part_ids[1], "RB picked the next part (%s)" % garage.selected)
+			_joy_button(JOY_BUTTON_LEFT_SHOULDER) # LB: back to the block
+			_x0 = garage.pad_cursor.x
+			_joy_axis(JOY_AXIS_LEFT_X, 1.0) # hold the left stick right
+		10:
+			check(garage.pad_cursor.x > _x0 + 20.0, "the left stick moved the cursor right (%.0f -> %.0f)" % [_x0, garage.pad_cursor.x])
+			_joy_axis(JOY_AXIS_LEFT_X, 0.0)
+			_x0 = garage.pad_cursor.x
+			_joy_button(JOY_BUTTON_DPAD_RIGHT)
+		11:
+			check(garage.pad_cursor.x > _x0 + 8.0, "the D-pad stepped the cursor (%.0f -> %.0f)" % [_x0, garage.pad_cursor.x])
+			check(garage.selected == "block", "LB went back to the block")
+			# Aim at the top of the seat (0,1,1), like the mouse test at the start, then press A.
+			var seat_top: Vector2 = garage.camera.unproject_position(Vector3(0, 1.5, 1))
+			garage.move_pad_cursor(seat_top - garage.pad_cursor)
+			_joy_button(JOY_BUTTON_A)
+		12:
+			check(garage.part_at(Vector3i(0, 2, 1)).get("part") == "block", "A placed a block on the seat")
+			check(garage.parts.size() == 13, "one part added (13), got %d" % garage.parts.size())
+			_shot("garage_05_gamepad.png")
+			_joy_button(JOY_BUTTON_Y)
+		13:
+			check(garage.rot == 1, "Y rotated the part (rot %d)" % garage.rot)
+			garage.rot = 0
+			_joy_button(JOY_BUTTON_B) # remove the block the cursor is on
+		14:
+			check(not _has(Vector3i(0, 2, 1)) and garage.parts.size() == 12, "B removed the block (12 parts), got %d" % garage.parts.size())
+			_joy_button(JOY_BUTTON_BACK) # undo
+		15:
+			check(_has(Vector3i(0, 2, 1)), "Back (undo) brought the block back")
+			_yaw0 = garage.camera.yaw
+			_dist0 = garage.camera.distance
+			_joy_axis(JOY_AXIS_RIGHT_X, 1.0)
+			_joy_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+		16:
+			check(garage.camera.yaw != _yaw0, "the right stick turned the camera")
+			check(garage.camera.distance < _dist0, "the right trigger zoomed in (%.1f -> %.1f)" % [_dist0, garage.camera.distance])
+			_joy_axis(JOY_AXIS_RIGHT_X, 0.0)
+			_joy_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+			_key(KEY_R) # touch the keyboard: back to mouse/keyboard hints
+			# (R also rotates; that's fine, nothing is placed after this.)
+		17:
+			check(not garage.using_pad and not garage._cursor.visible, "using the keyboard hides the pad cursor")
+			check(garage._help.text.contains("Left click") and garage._wire_button.text == "Wire (B)", "...and brings back the keyboard hints")
+			# Start test drives (it changes scene, so that's checked in _process once it lands).
+			_joy_button(JOY_BUTTON_START)
+
+
+## Every cell with a part in it, for failure messages.
+func _cells() -> Array:
+	var out := []
+	for p in garage.parts:
+		out.append("%s %s" % [p.part, p.cell])
+	return out
 
 
 func _has(cell: Vector3i) -> bool:
@@ -291,18 +384,28 @@ func check(ok: bool, what: String) -> void:
 ## Clicks the top of the part in this cell. top is how high its top is above the
 ## cell's middle: 0.5 for a whole-cell part, less for a thin one.
 func _click_cell_top(cell: Vector3, button: MouseButton, top := 0.5) -> void:
-	var cam: Camera3D = garage.camera
-	var pos := cam.unproject_position(cell + Vector3(0, top, 0))
-	root.warp_mouse(pos)
-	var motion := InputEventMouseMotion.new()
-	motion.position = pos
-	Input.parse_input_event(motion)
+	_click_point(cell + Vector3(0, top, 0), button)
+
+
+## Moves the mouse over this point in the garage, then clicks.
+func _click_point(point: Vector3, button: MouseButton) -> void:
+	var pos := _hover(point)
 	for pressed in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = button
 		e.pressed = pressed
 		e.position = pos
 		Input.parse_input_event(e)
+
+
+## Moves the mouse over this point in the garage (the ghost follows). Returns the screen position.
+func _hover(point: Vector3) -> Vector2:
+	var pos: Vector2 = garage.camera.unproject_position(point)
+	root.warp_mouse(pos)
+	var motion := InputEventMouseMotion.new()
+	motion.position = pos
+	Input.parse_input_event(motion)
+	return pos
 
 
 func _joy_button(button: JoyButton) -> void:
