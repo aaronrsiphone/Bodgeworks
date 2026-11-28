@@ -27,9 +27,12 @@ vehicle/vehicle.gd       Vehicle (RigidBody3D): compiles a blueprint into ONE bo
 vehicle/part_catalog.gd  PartCatalog: loads parts/blueprints JSON, saves to user://blueprints, lists files;
                          shape_boxes() (thin parts), rot_basis()/rot_count() (facings), BUTTON_BEHAVIOURS, uses_button()
 vehicle/part_visuals.gd  PartVisuals: meshes per part (shared by garage and test map), icon()
-garage/garage.gd         garage editor: ghost placement, remove, rotate, mirror mode (M), undo, save/load, stats panel,
-                         wire mode (B: click parts to set button 1/2/3, Label3D badges), missions list;
-                         UI is built in code (_build_ui)
+garage/garage.gd         garage editor: modes (build / remove (X) / wire (B): what a left click does), ghost placement,
+                         red highlight in remove mode, rotate, mirror mode (M), undo, save, load gallery (photos),
+                         status pictures (_update_info), missions; UI is built in code (_build_ui). PICTURES NOT
+                         WORDS: the main player is 6 and can't read yet; words go in tooltips only
+garage/ui_icon.gd        UiIcon: button pictures drawn with shapes in _draw() (build, remove, wire, rotate, ...)
+garage/thumbnails.gd     Thumbnails: renders a part or blueprint in its own SubViewport, for button photos
 garage/garage_camera.gd  orbit camera (right-drag, scroll, middle-drag, Q/E and arrows)
 garage/garage.tscn       floor grid, light, FRONT arrow; parts go under the Build node
 world/test_map.tscn      driving level: CSG ground (pond pit + boat ramps, hills, walls), jump ramp,
@@ -43,6 +46,13 @@ missions/delivery_mission.gd  DeliveryMission: needs Start (Marker3D), Cargo (Ri
                               children; timer starts on first throttle; medals; T restarts
 missions/special_delivery.tscn  the first mission (route around or across the pond)
 missions/cargo.{gd,tscn} floating cargo crate (own simple buoyancy)
+kit/kit.gd               Kit: the DESIGN KIT, the concept-art look built in code: palette (colour = job),
+                         bolt/socket/hardpoint details, and parts (block, beam, truss, plate, wheel, pontoon,
+                         propeller, ducted fan, engine, wing, fin, tank, seat, dome, porthole, lamp); looks only
+kit/kit_mesh.gd          KitMesh: mesh builders: rounded_box, lathe (spun outline), loft (swept outline), airfoil
+kit/platforms.gd         Platforms: rover, submarine, plane, helicopter, boat, snapped together from Kit parts
+                         (looks only: no blueprint or physics yet)
+showcase/showcase.tscn   shows every kit part and platform (F6; Space jumps between them); presets showcase_*
 tests/                   headless/xvfb test scripts (see Testing)
 tests/blueprints/        test-only vehicles (forklift.json = pusher with forks, carrier.json = 2×2 tray bed, six_propellers.json = power-budget test, air_sled/water_sled.json = airprop test, buggy_tank.json = buggy + fuel tank, winged_buggy.json = jump test)
 tests/screenshot_presets.json  named camera presets for tests/screenshot.gd (see Visual review)
@@ -64,7 +74,7 @@ docs/.gdignore           keeps Godot from importing docs/
 ## Data formats
 
 **Blueprint:** `{"name": "...", "parts": [{"part": "block", "pos": [x, y, z], "rot": 0-5, "button": 1-3}]}`.
-- `rot` 0-3 is a yaw in 90° steps; 4 points the part's forward (−Z) down, 5 up (only parts with `can_face_up_down`). `PartCatalog.rot_basis()` turns it into a Basis. Wheels ignore it.
+- `rot` 0-23 = facing + 6 × roll. Facing 0-3 is a yaw in 90° steps, 4 points the part's forward (−Z) down, 5 up; roll 0-3 then turns it round its own Z (rot 6 = a wing on its edge, a rudder). `PartCatalog.rot_basis()` turns it into a Basis, `rot_index()` goes back, `turned(rot, axis)` adds a quarter turn. Every part can use all 24 except wheels (always 0). Old 0-5 values mean the same as before.
 - `button` (optional, saved only when set) wires the part to accessory button 1-3. Only parts with a behaviour in `PartCatalog.BUTTON_BEHAVIOURS` can be wired.
 - The garage builds only at y ≥ 0, within ±12 cells, with at most 60 parts, and every part must touch another.
 - JSON numbers load as floats, so wrap them in `int()` for grid cells.
@@ -77,7 +87,7 @@ docs/.gdignore           keeps Godot from importing docs/
 - `thrust: {force, steer, air, water, blade}` — a propeller: pushes along its facing, swivels `steer`° with steering, and keeps `air` (0–1) of its force out of water and `water` (0–1, default 1) under water. `blade` is the visual blade length. Parts: `propeller` (Water Propeller: air 0, water 1) and `air_propeller` (air 1, water 0.3).
 - `wing: {area, lift, stall, camber}` — lift and drag from airflow (see Physics model). Two parts use it: `wing` (camber 0.6, lifts when level: for planes) and `flat_wing` (camber 0: tails, and gliding cars that must keep tyre grip).
 - `spring: {impulse, kick_speed, reach, cooldown}` — a button part: kicks its foot out along its facing.
-- `can_face_up_down: true` — R in the garage also offers rot 4 (down) and 5 (up). Mirror mode leaves 4 and 5 unchanged.
+- Garage rotation: R turns round the vertical, T tips over (away from the camera), Y rolls (along the camera's view), each snapped to the grid. Mirror mode reflects the Basis (`mirror_rot`: flip, turn, flip back).
 
 Optional `shape`: one box `{"size": [x,y,z], "offset": [x,y,z]}` or a list of them, in metres from the cell centre, in the part's unrotated frame (`rot` turns them, via `PartCatalog.rot_basis`). They become the vehicle colliders, the garage pick colliders and the default visual (first box in `color`, the rest darker). Mass is split over the boxes by volume, so the centre of mass and inertia use the real shape. Read them with `PartCatalog.shape_boxes(def)`. Thin parts: `plate` (floor), `wall` (back edge), `tray` (plate + rims on back and right; four, rotated rims-out, make a 2×2 bed). Mirror mode can't mirror the tray's one-sided rim (it only rotates). Keys in `parts.json` starting with `_` are comments.
 
@@ -164,16 +174,29 @@ Presets live in `tests/screenshot_presets.json`. Each one loads its scene fresh.
 | `mission` | Mission scene to play in the test map. |
 | `vehicle` | `{position, yaw}` (yaw in degrees): moves the spawned vehicle. |
 | `hold` | Input actions held down while simulating, e.g. `["accelerate"]`. |
-| `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `press_button` (test map: presses accessory `button` after `after` seconds). |
+| `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `remove_mode` (garage: red highlight on the part at `cell`), `load_gallery` (garage: opens the load pictures), `press_button` (test map: presses accessory `button` after `after` seconds). |
 | `seconds` | How long to simulate before the shot. |
 
-The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plane`, `garage_wiring`, `plane_flying`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start` and `mission_result`. The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
+The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plane`, `garage_wiring`, `garage_remove`, `garage_load`, `plane_flying`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
 
 **Colours look flatter than on real hardware.** Under xvfb, Godot runs the Compatibility (OpenGL) renderer on llvmpipe (software rendering): no Forward+ lighting, weaker shading, and distant ground washes out in the fog. Judge layout, framing, UI and presence of objects, not exact colour or lighting quality.
+
+## Design kit (kit/)
+
+The look from `docs/concept-art/`, built in GDScript (no Blender: the cloud sandbox wouldn't allow downloading it). Rules for new kit parts:
+- Rounded edges everywhere (`Kit.rbox`, or `KitMesh.lathe`/`loft` with bevelled outlines). Nothing sharp-cornered.
+- A grey `Kit.hardpoint` (socket plus four bolts) wherever parts join.
+- Colour says the job: `YELLOW` structure, `BLUE` air/water surfaces and propellers, `RED` propulsion, `GREY` mechanisms. `CREAM` stripes, `ORANGE` accents.
+- Centred on its grid cell, forward −Z, up +Y. A spinning bit is a child called `Spinner` that turns round its Z (or its `spin_axis` meta).
+- `KitMesh._tri` fixes triangle winding from an "outward" direction, so builders never worry about clockwise order.
+- Check new parts with `tests/screenshot.gd -- res://showcase/showcase.tscn <dir>`.
+
+The kit isn't wired into the game yet. `PartVisuals` still draws the in-game parts.
 
 ## Conventions
 
 - Keep tuning numbers in JSON or `@export` vars, with comments a kid can follow. Build UI in code unless editor editing is the point.
+- Player-facing UI uses pictures, not words (the main player can't read yet). Add a `UiIcon` kind or a `Thumbnails` photo for a new button; put the words in its tooltip. Numbers are fine.
 - Prefer small, playable increments. Every feature needs a way to see or test it, and ideally a headless test scenario.
 - Update `docs/getting-started.md` (player-facing) and this file (agent-facing) when structure changes.
 - GitHub issue labels:
