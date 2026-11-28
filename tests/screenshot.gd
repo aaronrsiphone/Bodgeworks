@@ -149,6 +149,20 @@ func _action(scene: Node, action: String, p: Dictionary) -> void:
 				_fail("%s: wire_mode needs the garage" % p.name)
 				return
 			scene.set_wiring(true)
+		"remove_mode":
+			# Garage: remove mode, pointing at the part in cell "cell" (it turns red).
+			if not scene.has_method("set_mode"):
+				_fail("%s: remove_mode needs the garage" % p.name)
+				return
+			scene.set_mode("remove")
+			var c: Array = p.get("cell", [0, 0, 0])
+			scene._set_highlight([Vector3i(int(c[0]), int(c[1]), int(c[2]))])
+		"load_gallery":
+			# Garage: open the "load a vehicle" picture grid.
+			if not scene.has_method("_open_gallery"):
+				_fail("%s: load_gallery needs the garage" % p.name)
+				return
+			scene._open_gallery()
 		"press_button":
 			# Test map: press accessory button "button" after "after" seconds (to let the vehicle land first).
 			if scene.get("vehicle") == null:

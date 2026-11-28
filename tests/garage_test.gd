@@ -33,8 +33,20 @@ func _process(_delta: float) -> bool:
 	if frame == 20:
 		check(not garage.parts.has(Vector3i(1, 2, 2)), "right click removed the propeller")
 		_key(KEY_Z, true) # undo the removal
+	if frame == 22:
+		check(garage.parts.has(Vector3i(1, 2, 2)), "ctrl+z brought it back")
+		# Remove mode: no right click needed. The tool button turns it on, then a left click removes.
+		garage._mode_buttons["remove"].emit_signal("pressed")
+		_click_cell_top(Vector3(1, 2, 2), MOUSE_BUTTON_LEFT)
+	if frame == 24:
+		check(garage.mode == "remove", "the bin button turned on remove mode")
+		check(not garage.parts.has(Vector3i(1, 2, 2)), "left click in remove mode removed the propeller")
+		check(garage.parts.size() == 13, "remove mode took away only that part (13), got %d" % garage.parts.size())
+		_key(KEY_Z, true)
+		_key(KEY_X) # X toggles remove mode back off
 	if frame == 25:
 		check(garage.parts.has(Vector3i(1, 2, 2)), "ctrl+z brought it back")
+		check(garage.mode == "build", "X turned remove mode off again")
 		check(garage.why_not(Vector3i(8, 0, 8)) != "", "floating parts far from the vehicle are not allowed")
 		check(garage.why_not(Vector3i(0, 0, 1)) != "", "can't place inside an existing part")
 		_shot("garage_02_built.png")

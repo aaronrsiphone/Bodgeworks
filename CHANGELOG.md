@@ -2,6 +2,19 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-28 — A garage you don't need to read
+
+### Added
+- **Remove mode.** Click the red bin (or press X), then left-click parts to take them away. No right click needed. The part under the mouse turns red first, so you can see what will go. Right-click still removes too.
+- **Load pictures.** Load now shows a photo of every vehicle (starters have a star) instead of a list of names.
+
+### Changed
+- **Pictures instead of words in the garage.** Parts are photos, tools are pictures down the left side, and the big green arrow drives. The top-left panel is now pictures with bars (parts used, floats or sinks, power, fuel). Anything missing, like a seat or an engine, shows as that part with a red cross. Hover over anything to see the words and the key.
+- The FRONT sign on the floor is gone; the yellow arrow shows the front on its own.
+
+### Under the hood
+- `garage/ui_icon.gd` draws the button pictures with shapes in code. `garage/thumbnails.gd` takes photos of parts and vehicles in small SubViewports. The garage now has a `mode` ("build", "remove", "wire"). There are new `garage_remove` and `garage_load` screenshot presets.
+
 ## 2026-11-28 — Design kit
 
 ### Added
