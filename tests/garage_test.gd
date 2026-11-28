@@ -24,17 +24,17 @@ func _process(_delta: float) -> bool:
 		# Point at the top of the seat at (0,1,1) and click: should stack a block on it at (0,2,1).
 		_click_cell_top(Vector3(0, 1, 1), MOUSE_BUTTON_LEFT)
 	if frame == 10:
-		check(garage.parts.has(Vector3i(0, 2, 1)), "left click stacked a block on top of the seat")
+		check(_has(Vector3i(0, 2, 1)), "left click stacked a block on top of the seat")
 		_select_key(KEY_6) # propeller
 		_click_cell_top(Vector3(1, 1, 2), MOUSE_BUTTON_LEFT) # on top of the engine
 	if frame == 15:
-		check(garage.parts.get(Vector3i(1, 2, 2), {}).get("part") == "propeller", "picked propeller with key 6 and placed it")
+		check(garage.part_at(Vector3i(1, 2, 2)).get("part") == "propeller", "picked propeller with key 6 and placed it")
 		_click_cell_top(Vector3(1, 2, 2), MOUSE_BUTTON_RIGHT) # remove it again
 	if frame == 20:
-		check(not garage.parts.has(Vector3i(1, 2, 2)), "right click removed the propeller")
+		check(not _has(Vector3i(1, 2, 2)), "right click removed the propeller")
 		_key(KEY_Z, true) # undo the removal
 	if frame == 25:
-		check(garage.parts.has(Vector3i(1, 2, 2)), "ctrl+z brought it back")
+		check(_has(Vector3i(1, 2, 2)), "ctrl+z brought it back")
 		check(garage.why_not(Vector3i(8, 0, 8)) != "", "floating parts far from the vehicle are not allowed")
 		check(garage.why_not(Vector3i(0, 0, 1)) != "", "can't place inside an existing part")
 		_shot("garage_02_built.png")
@@ -42,32 +42,36 @@ func _process(_delta: float) -> bool:
 		_select_part("plate")
 		_click_cell_top(Vector3(0, 2, 1), MOUSE_BUTTON_LEFT)
 	if frame == 30:
-		check(garage.parts.get(Vector3i(0, 3, 1), {}).get("part") == "plate", "picked the plate and placed it")
-		# The plate is thin: its top is 0.3 m below the middle of its cell. Clicking there stacks on it.
+		check(garage.part_at(Vector3i(0, 3, 1)).get("part") == "plate", "picked the plate and placed it")
+		# The plate is thin: its top is 0.3 m below the middle of its cell. Clicking
+		# there with a block puts the block in the plate's own cell, sitting on it.
+		_select_key(KEY_1) # block
 		_click_cell_top(Vector3(0, 3, 1), MOUSE_BUTTON_LEFT, -0.3)
 	if frame == 35:
-		check(garage.parts.get(Vector3i(0, 4, 1), {}).get("part") == "plate", "clicking the top of a thin plate stacks the next part in the cell above")
+		var on_plate: Dictionary = garage.part_at(Vector3i(0, 3, 1))
+		check(on_plate.get("part") == "block" and garage.parts_in(Vector3i(0, 3, 1)).size() == 2, "clicking the top of a thin plate puts the block in the plate's own cell")
+		check(not _has(Vector3i(0, 4, 1)), "...not floating in the cell above")
 		_key(KEY_Z, true)
 	if frame == 38:
 		_key(KEY_Z, true) # undo both plates so the counts below stay the same
 	if frame == 42:
-		check(not garage.parts.has(Vector3i(0, 3, 1)), "ctrl+z removed the plates again")
+		check(not _has(Vector3i(0, 3, 1)), "ctrl+z removed the plate and the block again")
 		# Wiring: a spring on top of the propeller, wired to button 1.
 	if frame == 46:
 		_select_part("spring")
 		_click_cell_top(Vector3(1, 2, 2), MOUSE_BUTTON_LEFT) # on top of the propeller
 	if frame == 50:
-		check(garage.parts.get(Vector3i(1, 3, 2), {}).get("part") == "spring", "picked the spring and placed it")
+		check(garage.part_at(Vector3i(1, 3, 2)).get("part") == "spring", "picked the spring and placed it")
 		_key(KEY_B) # wire mode
 		_click_cell_top(Vector3(1, 3, 2), MOUSE_BUTTON_LEFT) # spring: unwired -> button 1
 	if frame == 55:
 		check(garage.wiring, "B turned on wire mode")
-		var spring: Dictionary = garage.parts.get(Vector3i(1, 3, 2), {})
+		var spring: Dictionary = garage.part_at(Vector3i(1, 3, 2))
 		check(spring.get("button") == 1, "clicking the spring in wire mode wired it to button 1")
 		check(spring.node.get_node_or_null("Badge") != null, "the spring shows a button badge")
 		_click_cell_top(Vector3(0, 2, 1), MOUSE_BUTTON_LEFT) # a block can't be wired
 	if frame == 60:
-		check(garage.parts[Vector3i(0, 2, 1)].button == 0, "blocks can't be wired to a button")
+		check(garage.part_at(Vector3i(0, 2, 1)).button == 0, "blocks can't be wired to a button")
 		check(garage.parts.size() == 15, "clicks in wire mode didn't add parts (15), got %d" % garage.parts.size())
 		_shot("garage_03_wiring.png")
 		# Save and load it back: the wiring must survive. Use a test-only name so
@@ -78,7 +82,7 @@ func _process(_delta: float) -> bool:
 		garage.clear()
 		garage._load_blueprint(PartCatalog.load_blueprint(path))
 		DirAccess.remove_absolute(path)
-		check(garage.parts.get(Vector3i(1, 3, 2), {}).get("button") == 1, "the spring's button survived save and load")
+		check(garage.part_at(Vector3i(1, 3, 2)).get("button") == 1, "the spring's button survived save and load")
 		garage._name_edit.text = "My Vehicle"
 		_key(KEY_B) # wire mode off again
 	if frame == 65:
@@ -93,7 +97,7 @@ func _process(_delta: float) -> bool:
 		_key(KEY_G)
 	if frame == 155:
 		check(current_scene.name == "Garage" and current_scene.parts.size() == 15, "G went back to the garage with the build kept")
-		check(current_scene.parts.get(Vector3i(1, 3, 2), {}).get("button") == 1, "...including the wiring")
+		check(current_scene.part_at(Vector3i(1, 3, 2)).get("button") == 1, "...including the wiring")
 		# Mirror mode. The build spans x = -1 .. 2, so the mirror line is at x = 0.5
 		# (stored doubled as mirror_x2 = 1) and cell x mirrors to 1 - x.
 		garage = current_scene
@@ -105,24 +109,106 @@ func _process(_delta: float) -> bool:
 		check(garage.mirror_rot(4) == 4 and garage.mirror_rot(5) == 5, "rotations without a left or right (4, 5) stay the same")
 		# Fill the gap between the left wheels so (-2,0,1) has something to touch.
 		garage.build_at(Vector3i(-1, 0, 1))
-		check(garage.parts.has(Vector3i(-1, 0, 1)) and garage.parts.has(Vector3i(2, 0, 1)), "mirror placed a twin at (2,0,1)")
+		check(_has(Vector3i(-1, 0, 1)) and _has(Vector3i(2, 0, 1)), "mirror placed a twin at (2,0,1)")
 		garage.build_at(Vector3i(-2, 0, 1))
 	if frame == 165:
-		check(garage.parts.has(Vector3i(-2, 0, 1)) and garage.parts.has(Vector3i(3, 0, 1)), "placing at (-2,0,1) also filled the mirrored cell (3,0,1)")
+		check(_has(Vector3i(-2, 0, 1)) and _has(Vector3i(3, 0, 1)), "placing at (-2,0,1) also filled the mirrored cell (3,0,1)")
 		check(garage.parts.size() == 19, "four parts added as two pairs (19), got %d" % garage.parts.size())
 		_shot("garage_04_mirror.png")
 		_key(KEY_Z, true)
 	if frame == 170:
-		check(not garage.parts.has(Vector3i(-2, 0, 1)) and not garage.parts.has(Vector3i(3, 0, 1)), "one ctrl+z removed both mirrored parts")
-		check(garage.parts.has(Vector3i(-1, 0, 1)) and garage.parts.has(Vector3i(2, 0, 1)), "...and kept the earlier pair")
+		check(not _has(Vector3i(-2, 0, 1)) and not _has(Vector3i(3, 0, 1)), "one ctrl+z removed both mirrored parts")
+		check(_has(Vector3i(-1, 0, 1)) and _has(Vector3i(2, 0, 1)), "...and kept the earlier pair")
 		check(garage.why_not_pair(Vector3i(-2, 0, 3)) != "", "a pair is refused when it doesn't touch the vehicle")
 		garage.remove_at(Vector3i(2, 0, 1))
-		check(not garage.parts.has(Vector3i(-1, 0, 1)) and not garage.parts.has(Vector3i(2, 0, 1)), "removing a part also removed its twin")
+		check(not _has(Vector3i(-1, 0, 1)) and not _has(Vector3i(2, 0, 1)), "removing a part also removed its twin")
 		_key(KEY_M)
 	if frame == 175:
 		check(not garage.mirror_on, "M turned mirror off again")
 		garage.build_at(Vector3i(-1, 0, 1))
-		check(garage.parts.has(Vector3i(-1, 0, 1)) and not garage.parts.has(Vector3i(2, 0, 1)), "with mirror off only one part is placed")
+		check(_has(Vector3i(-1, 0, 1)) and not _has(Vector3i(2, 0, 1)), "with mirror off only one part is placed")
+		# --- Thin parts sit on a cell face: a block on a plate shares its cell. ---
+		# (Below, parts are picked with _select(): key presses only arrive next frame.)
+		garage.clear()
+		garage._select("plate")
+		garage.build_at(Vector3i(0, 0, 0)) # the first part can go anywhere
+		garage._select("block")
+		check(garage.why_not(Vector3i(0, 1, 0)) != "", "a block in the cell above a plate isn't touching it (the plate's top half is empty)")
+		check(garage.why_not(Vector3i(0, 0, 0)) == "", "a block can go in the plate's own cell, on top of it")
+		_click_cell_top(Vector3(0, 0, 0), MOUSE_BUTTON_LEFT, -0.3) # click the plate's top
+	if frame == 180:
+		var block: Dictionary = garage.part_at(Vector3i(0, 0, 0))
+		var plate: Dictionary = {}
+		for p in garage.parts_in(Vector3i(0, 0, 0)):
+			if p.part == "plate":
+				plate = p
+		check(block.get("part") == "block" and not plate.is_empty(), "clicking the plate's top put the block in the plate's cell")
+		if block.get("part") == "block" and not plate.is_empty():
+			# Real shapes: the block's bottom must not be above the plate's top (no gap).
+			var block_box: AABB = PartCatalog.grid_boxes(block)[0]
+			var plate_box: AABB = PartCatalog.grid_boxes(plate)[0]
+			check(block_box.position.y <= plate_box.end.y + 0.001, "the block sits on the plate with no gap (block bottom %.2f, plate top %.2f)" % [block_box.position.y, plate_box.end.y])
+			check(is_equal_approx(block.node.global_position.y, 0.0), "the block is at the plate's cell height (y = %.2f)" % block.node.global_position.y)
+			check(plate.node.get_node("Look").scale.x < 1.0, "the plate tucks inside the block so they don't flicker")
+		check(garage.why_not(Vector3i(0, 0, 0)) != "", "only one full part per cell")
+		garage._select("plate")
+		check(garage.why_not(Vector3i(0, 0, 0)) != "", "only one plate per cell face")
+		garage._select("wall")
+		check(garage.why_not(Vector3i(0, 0, 0)) == "", "a wall can share the cell too (it's on a different face)")
+		_shot("garage_05_block_on_plate.png")
+		# --- Removing a part drops whatever it was holding up. ---
+		garage.clear()
+		garage.place(Vector3i(0, 0, 0), "seat")
+		garage.place(Vector3i(0, 1, 0), "block")
+		garage.place(Vector3i(0, 2, 0), "block")
+		garage.remove_at(Vector3i(0, 1, 0))
+		check(garage.parts.size() == 1 and not _has(Vector3i(0, 2, 0)), "removing the middle of a stack drops the part above it too (%d left)" % garage.parts.size())
+		_key(KEY_Z, true)
+	if frame == 185:
+		check(garage.parts.size() == 3 and _has(Vector3i(0, 1, 0)) and _has(Vector3i(0, 2, 0)), "one ctrl+z brings back both")
+		# --- Big parts: a test-only 1 x 1 x 3 beam. ---
+		PartCatalog.parts()["zz_test_beam"] = {"name": "Test Beam", "mass": 30, "buoyancy": 60, "color": "#888888", "footprint": [1, 1, 3]}
+		garage.clear()
+		garage.place(Vector3i(0, 0, -1), "seat")
+		garage._select("zz_test_beam")
+		check(garage.build_at(Vector3i(0, 0, 0)), "placed the 1 x 1 x 3 beam")
+		var cells: Array = PartCatalog.cells(PartCatalog.get_part("zz_test_beam"), Vector3i(0, 0, 0), 0)
+		check(cells == [Vector3i(0, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, 2)], "the beam fills three cells going back: %s" % [cells])
+		garage._select("block")
+		check(garage.why_not(Vector3i(0, 0, 1)) != "" and garage.why_not(Vector3i(0, 0, 2)) != "", "can't put a block in any of the beam's cells")
+		check(garage.why_not(Vector3i(0, 0, 3)) == "", "a block can go right behind the beam's far end")
+		# Mirror mode works out the twin's own cell so its cells mirror exactly.
+		garage.mirror_x2 = 0
+		var twin: Dictionary = garage.mirror_of("zz_test_beam", Vector3i(1, 0, 0), 1)
+		var mine: Array = PartCatalog.cells(PartCatalog.get_part("zz_test_beam"), Vector3i(1, 0, 0), 1)
+		var mirrored := []
+		for c in mine:
+			mirrored.append(garage.mirror_cell(c))
+		var theirs: Array = PartCatalog.cells(PartCatalog.get_part("zz_test_beam"), twin.cell, twin.rot)
+		mirrored.sort()
+		theirs.sort()
+		check(theirs == mirrored, "the mirror twin of a turned beam fills the mirrored cells (%s)" % [theirs])
+		_click_cell_top(Vector3(0, 0, 2), MOUSE_BUTTON_RIGHT) # right click the beam's far end
+	if frame == 190:
+		check(garage.parts.size() == 1 and not _has(Vector3i(0, 0, 0)), "right clicking the beam's far end removed the whole beam")
+		PartCatalog.parts().erase("zz_test_beam")
+		# Every starter and test vehicle must be in one piece under the new
+		# "real contact" rule, or the garage would drop parts from them.
+		for dir in ["res://data/blueprints", "res://tests/blueprints"]:
+			for file in DirAccess.get_files_at(dir):
+				var bp := PartCatalog.load_blueprint(dir.path_join(file))
+				var placed := []
+				for entry in bp.parts:
+					placed.append(PartCatalog.placed_from_entry(entry))
+				var attached := PartCatalog.main_group(placed).size()
+				check(attached == placed.size(), "%s: all %d parts are attached (%d)" % [file, placed.size(), attached])
+		# The test map leaves behind parts that aren't touching anything (older
+		# saves from before removing a part dropped the ones it held up).
+		var v := Vehicle.new()
+		v.build({"name": "floater", "parts": [
+			{"part": "seat", "pos": [0, 0, 0]}, {"part": "block", "pos": [0, 1, 0]}, {"part": "block", "pos": [0, 3, 0]}]})
+		check(v.parts.size() == 2, "the vehicle left the floating block behind (%d parts)" % v.parts.size())
+		v.free()
 		print("RESULT garage: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 		quit(1 if failures > 0 else 0)
 		return true
@@ -131,6 +217,10 @@ func _process(_delta: float) -> bool:
 		quit(1)
 		return true
 	return false
+
+
+func _has(cell: Vector3i) -> bool:
+	return not garage.part_at(cell).is_empty()
 
 
 func check(ok: bool, what: String) -> void:

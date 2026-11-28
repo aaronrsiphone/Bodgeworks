@@ -30,7 +30,7 @@ The game starts in the **garage**, with the Buggy ready to change.
 |---|---|
 | Pick a part | Click it in the bottom bar, or press 1–9 for the first nine |
 | Add a part | Left-click. The see-through ghost shows where it goes and snaps onto the face of the part you point at. Red means it can't go there. |
-| Remove a part | Right-click it |
+| Remove a part | Right-click it. Anything that was only held on by that part falls off too (you'll see it drop through the floor). Ctrl+Z puts it all back. |
 | Rotate the part | R (useful for propellers, which push away from their blades, and for walls and trays). Springs can also point down and up: keep pressing R. |
 | Wire a part to a button | Press **B** (or the **Wire** button) for wire mode. Left-click a spring to give it button 1, then 2, then 3, then off. Right-click unwires it. Press B again when you're done. |
 | Turn the camera | Right-drag, or Q/E and the arrow keys |
@@ -39,7 +39,7 @@ The game starts in the **garage**, with the Buggy ready to change.
 | Undo | Ctrl+Z, or the Undo button |
 | Drive it! | G, or the **Test Drive!** button. Press G again to come back. |
 
-Rules: parts must touch the vehicle, a vehicle can have at most 60 parts, and the yellow arrow on the floor points to the front. The panel at the top left warns you if something's missing, like no seat or no engine.
+Rules: parts must touch the vehicle (really touch: a block floating above a thin plate doesn't count), a vehicle can have at most 60 parts, and the yellow arrow on the floor points to the front. The panel at the top left warns you if something's missing, like no seat or no engine.
 
 ### Thin parts
 
@@ -48,6 +48,8 @@ Not every part fills a whole cell:
 - **Plate**: a thin floor at the bottom of its cell.
 - **Wall**: a thin wall at the back of its cell. Turn it with R to put it on another side.
 - **Tray**: a plate with a low rim on two sides. Turn four of them with R so the rims point outwards, and they make a 2 × 2 box that's just right for a crate.
+
+Thin parts stick onto one side of a cell, so the rest of the cell is still free. Click the top of a plate and the next part goes in the plate's own cell, sitting right on it (no gap). A cell can hold one normal part plus thin parts on different sides, like a plate under a block and a wall behind it.
 
 Things slide easily on your vehicle, so a crate on a flat plate slides off the first time you turn. The tray's rim is what keeps it in.
 
@@ -144,6 +146,8 @@ Open `data/parts.json` and copy an entry. The numbers you can change:
 - `wheel.radius`, `wheel.travel` (suspension) and `wheel.grip`.
 - `thrust.force`, `thrust.steer`, `thrust.air`, `thrust.water` and `thrust.blade`: the most a propeller can push (it also needs engine power), how many degrees it swivels when you steer, how much of its push it keeps out of the water and under water (1 = all, 0 = none), and how long its blades look.
 - `shape`: makes a part thinner than a whole cell. It's a list of boxes, each with a `size` `[x, y, z]` in metres and an `offset` from the middle of the cell. For example, `{"size": [1, 0.2, 1], "offset": [0, -0.4, 0]}` is a plate lying on the bottom of the cell. The boxes are what you see, what things bump into, and where the part's weight is. Look at the Plate, Wall and Tray to see how it works.
+- `thin: true`: the part sticks onto one side of its cell (the side its shape leans towards) instead of filling it, so a normal part can share the cell. Plate, Wall and Tray have it.
+- `footprint`: makes a part bigger than one cell, e.g. `[1, 1, 3]` is three cells long. It starts at the cell you click and goes right, up and back (R turns it). Without a `shape`, the part is one box that fills its footprint.
 - `wing.area`, `wing.lift`, `wing.stall` and `wing.camber`: how big the wing is in square metres, how strongly it lifts, the angle in degrees where it stalls, and how much it lifts when perfectly level.
 - `spring.impulse`, `spring.kick_speed`, `spring.reach` and `spring.cooldown`: how hard a spring kicks, the fastest it can fling a crate, how far its foot stretches, and how long it takes to reload.
 - `can_face_up_down: true` lets R point the part down and up in the garage.

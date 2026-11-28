@@ -12,7 +12,7 @@ const POWER_SWAP_FRAME := 300 # each one swims for 5 s
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_tank", "winged_buggy", "plane", "hopper"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_tank", "winged_buggy", "plane", "hopper", "plate_deck"]
 const BLUEPRINTS := {
 	"amphibian": "res://data/blueprints/amphibian.json",
 	"forklift": "res://tests/blueprints/forklift.json",
@@ -20,6 +20,7 @@ const BLUEPRINTS := {
 	"plane": "res://data/blueprints/plane.json",
 	"buggy_tank": "res://tests/blueprints/buggy_tank.json",
 	"hopper": "res://data/blueprints/hopper.json",
+	"plate_deck": "res://tests/blueprints/plate_deck.json", # seat, engine and a block sitting on plates
 }
 const FRAMES := 600
 const JUMP_FRAMES := 1500 # the jump scenario can do two jumps, then stops early

@@ -24,6 +24,7 @@ TIMEOUT="${TEST_TIMEOUT:-180}" # seconds per test, so a hang counts as a failure
 
 DRIVE_SCENARIOS=(
 	"buggy straight"
+	"plate_deck straight"
 	"buggy turn"
 	"buggy pond"
 	"buggy pyramid"

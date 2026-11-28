@@ -75,12 +75,28 @@ func build(blueprint: Dictionary) -> void:
 	physics_material_override = PhysicsMaterial.new()
 	physics_material_override.friction = 0.2
 
+	# Parts that aren't touching the rest of the vehicle get left behind, so they
+	# don't fly along glued to nothing. (The garage drops them when you remove the
+	# part holding them; this catches older saved vehicles.) "loose" counts parts in
+	# neighbouring cells as touching, the way older garages built them.
+	var entries: Array = []
+	var placed: Array = []
+	for entry in blueprint.get("parts", []):
+		if not PartCatalog.get_part(entry.get("part", "")).is_empty():
+			entries.append(entry)
+			placed.append(PartCatalog.placed_from_entry(entry))
+	var attached := PartCatalog.main_group(placed, true)
+	if attached.size() < entries.size():
+		push_warning("'%s': %d part(s) aren't touching the vehicle, so they were left behind." % [blueprint_name, entries.size() - attached.size()])
+	var tucked := PartCatalog.tucked_thin_parts(placed)
+
 	var total_mass := 0.0
 	var weighted := Vector3.ZERO
-	for entry in blueprint.get("parts", []):
-		var def := PartCatalog.get_part(entry.get("part", ""))
-		if def.is_empty():
+	for i in entries.size():
+		if not attached.has(i):
 			continue
+		var entry: Dictionary = entries[i]
+		var def := PartCatalog.get_part(entry.get("part", ""))
 		var cell: Array = entry.get("pos", [0, 0, 0])
 		var p := {
 			"id": entry["part"],
@@ -90,6 +106,7 @@ func build(blueprint: Dictionary) -> void:
 			"button": int(entry.get("button", 0)), # 0 = not wired to a button
 			"mass": float(def.get("mass", 10)),
 			"buoyancy": float(def.get("buoyancy", 0)),
+			"tucked": tucked.has(i), # a thin part inside a full part's cell
 		}
 		_add_boxes(p)
 		parts.append(p)
@@ -206,6 +223,8 @@ func _add_part(p: Dictionary, com: Vector3) -> void:
 	var root := PartVisuals.create(p.id, def)
 	root.position = p.pos
 	root.basis = p.basis
+	if p.tucked:
+		root.scale = Vector3.ONE * PartVisuals.TUCKED_SCALE
 	add_child(root)
 	p["root"] = root
 	var spinner := root.get_node_or_null("Spinner")
