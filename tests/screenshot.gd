@@ -178,8 +178,34 @@ func _action(scene: Node, action: String, p: Dictionary) -> void:
 				_fail("%s: press_button needs a vehicle" % p.name)
 				return
 			_press_later(scene, int(p.get("button", 1)), float(p.get("after", 0.0)))
+		"winch_lift":
+			# Test map: a crate under the first winch's hook; tap its button to let the
+			# hook down, then hold it from "hold_after" seconds on to lift the crate.
+			if scene.get("vehicle") == null or scene.vehicle.winches.is_empty():
+				_fail("%s: winch_lift needs a vehicle with a winch" % p.name)
+				return
+			var w: Dictionary = scene.vehicle.winches[0]
+			var anchor: Vector3 = scene.vehicle.to_global(w.anchor)
+			var crate: RigidBody3D = load("res://world/crate.tscn").instantiate()
+			crate.mass = 40.0
+			crate.position = Vector3(anchor.x, 0.5, anchor.z)
+			scene.add_child(crate)
+			_winch_later(int(w.button), float(p.get("hold_after", 1.5)))
 		_:
 			_fail("%s: unknown action '%s'" % [p.name, action])
+
+
+func _winch_later(button: int, hold_after: float) -> void:
+	var action := "accessory_%d" % button
+	for i in 20:
+		await physics_frame
+	Input.action_press(action) # a tap: the hook goes down
+	for i in 3:
+		await physics_frame
+	Input.action_release(action)
+	for i in roundi(hold_after * Engine.physics_ticks_per_second):
+		await physics_frame
+	Input.action_press(action) # hold: reel in (released by the next shot's reset)
 
 
 func _press_later(scene: Node, button: int, after: float) -> void:

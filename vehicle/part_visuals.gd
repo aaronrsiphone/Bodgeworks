@@ -47,6 +47,13 @@ static func create(id: String, def: Dictionary) -> Node3D:
 			first = false
 		return root
 
+	# Winch and grappling hook: a rope drum between two grey cheeks (the grappling
+	# hook adds a launcher tube). The drum is called "Drum" so the vehicle can turn
+	# it as rope goes in and out. The hook on the rope is its own body (hook_model).
+	if def.has("winch"):
+		_winch(root, float(def.winch.get("shoot_speed", 0)) > 0.0)
+		return root
+
 	if def.has("thrust"):
 		# Any propeller: a hub and two blades. "blade" in parts.json sets their length.
 		var blade := float(def.thrust.get("blade", 0.9))
@@ -109,6 +116,51 @@ static func create(id: String, def: Dictionary) -> Node3D:
 			var b: Dictionary = PartCatalog.shape_boxes(def)[0]
 			root.add_child(box(b.size - Vector3.ONE * 0.02, b.offset, color))
 	return root
+
+
+## The winch body, in design-kit style (grey = mechanism, orange = rope).
+## The rope leaves through the front face (-Z), where the hook parks.
+static func _winch(root: Node3D, grapple: bool) -> void:
+	Kit.rbox(root, Vector3(0.9, 0.12, 0.9), Kit.GREY, Vector3(0, -0.43, 0), 0.04) # base plate
+	Kit.hardpoint(root, Vector3(0, -0.37, 0.12), Vector3.UP, 0.22)
+	Kit.hardpoint(root, Vector3(0, 0, 0.45), Vector3.BACK, 0.36) # where it bolts on at the back
+	var drum_z := 0.2 if grapple else 0.08
+	for x: float in [-0.37, 0.37]: # the two cheeks that hold the drum
+		Kit.rbox(root, Vector3(0.1, 0.62, 0.56), Kit.GREY, Vector3(x, -0.1, drum_z), 0.04)
+		Kit.bolt(root, Vector3(x * 1.15, -0.05, drum_z), Vector3(signf(x), 0, 0), 0.04)
+	var drum := Kit.group("Drum", root, Vector3(0, -0.05, drum_z))
+	Kit.turned(drum, KitMesh.cylinder_profile(0.19, 0.64, 0.03), Kit.DARK, Vector3.ZERO, Vector3.RIGHT, 20)
+	Kit.turned(drum, KitMesh.cylinder_profile(0.25, 0.48, 0.08), Kit.ORANGE, Vector3.ZERO, Vector3.RIGHT, 20) # the rope, wound on
+	Kit.rbox(drum, Vector3(0.5, 0.05, 0.06), Kit.ORANGE.darkened(0.3), Vector3(0, 0.25, 0), 0.02) # a stripe, so you see it turn
+	if grapple:
+		# A launcher tube pointing forwards, with a red ring round its mouth.
+		Kit.turned(root, KitMesh.cylinder_profile(0.15, 0.5, 0.04), Kit.GREY, Vector3(0, 0, -0.22), Vector3.FORWARD, 18)
+		Kit.turned(root, KitMesh.ring_profile(0.16, 0.06, 0.1, 0.02), Kit.RED, Vector3(0, 0, -0.44), Vector3.FORWARD, 18)
+	else:
+		# The fairlead: a grey guide the rope runs out through.
+		Kit.rbox(root, Vector3(0.32, 0.18, 0.12), Kit.GREY, Vector3(0, -0.05, -0.4), 0.04)
+		Kit.socket(root, Vector3(0, -0.05, -0.465), Vector3.FORWARD, 0.05)
+
+
+## The hook on the end of a winch rope. The rope ties on at the node's middle.
+## A winch gets a crane hook; a grappling hook gets three claws.
+static func hook_model(grapple: bool) -> Node3D:
+	var n := Kit.group("HookModel")
+	n.scale = Vector3.ONE * 1.5 # chunky, so you can see it from the driver's seat
+	Kit.rbox(n, Vector3(0.2, 0.16, 0.14), Kit.GREY, Vector3(0, 0.04, 0), 0.04) # the block the rope ties to
+	Kit.bolt(n, Vector3(0, 0.04, -0.075), Vector3.FORWARD, 0.03)
+	Kit.turned(n, KitMesh.cylinder_profile(0.045, 0.22, 0.015), Kit.STEEL, Vector3(0, -0.12, 0), Vector3.UP, 10) # shank
+	if grapple:
+		for i in 3: # three claws, curling up and out
+			var out := Vector3(cos(TAU * i / 3.0), 0, sin(TAU * i / 3.0))
+			Kit.rbox(n, Vector3(0.07, 0.24, 0.07), Kit.ORANGE, Vector3(0, -0.26, 0) + out * 0.1, 0.03, Kit.align_y(out + Vector3.UP * 0.5))
+			Kit.rbox(n, Vector3(0.06, 0.12, 0.06), Kit.ORANGE, Vector3(0, -0.17, 0) + out * 0.22, 0.025, Kit.align_y(Vector3.UP - out * 0.4))
+	else:
+		# A J-shaped crane hook: down, round the bottom, and up to a point.
+		Kit.rbox(n, Vector3(0.28, 0.08, 0.08), Kit.ORANGE, Vector3(0.06, -0.28, 0), 0.035) # the bottom of the J
+		Kit.rbox(n, Vector3(0.08, 0.2, 0.08), Kit.ORANGE, Vector3(0.17, -0.2, 0), 0.035) # the tip, pointing up
+		Kit.rbox(n, Vector3(0.08, 0.12, 0.08), Kit.ORANGE, Vector3(-0.04, -0.24, 0), 0.035)
+	return n
 
 
 ## Thin parts that share a cell with a full part (a plate under a block) get

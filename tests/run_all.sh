@@ -47,6 +47,8 @@ DRIVE_SCENARIOS=(
 	"tail_rotor_wired tailbutton"
 	"hopper hop"
 	"hopper kick"
+	"crane winch"
+	"grapple_buggy grapple"
 )
 
 names=()

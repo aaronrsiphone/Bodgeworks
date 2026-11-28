@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_test_placed_from_entry()
 	_test_vehicle()
 	_test_blueprints()
+	_test_body_builtins()
 	PartCatalog.parts().erase("zz_beam")
 	PartCatalog.parts().erase("zz_slab")
 	print("RESULT grid: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
@@ -273,3 +274,30 @@ func _test_blueprints() -> void:
 						clash = "%s at %s" % [p.part, p.cell]
 					taken[slot] = true
 			check(clash == "", "%s: no two parts in the same place %s" % [file, clash])
+
+
+## Big body parts come complete (issue #57): a seat, a motor and a battery are
+## built in, so a body plus propellers or wheels drives with nothing stuck on.
+func _test_body_builtins() -> void:
+	print("body parts with built-ins")
+	for id in ["sub_hull", "fuselage", "heli_cabin"]:
+		var d := def(id)
+		check(d.has("seat") and d.has("engine") and d.has("battery"), "%s has a seat, a motor and a battery built in" % id)
+	check(not def("tail_boom").has("seat"), "the tail boom is just a beam")
+	# The starter plane and helicopter have no motor stuck on the outside any more.
+	for path in ["res://data/blueprints/plane.json", "res://data/blueprints/helicopter.json", "res://data/blueprints/submarine.json"]:
+		var bp := PartCatalog.load_blueprint(path)
+		var extra: Array = bp.parts.filter(func(e): return e.part in ["engine", "seat", "battery"])
+		check(extra.is_empty(), "%s has no add-on seat, motor or battery" % path.get_file())
+	# Adding more still adds more: a second motor and a Battery part on a plane body.
+	var v := Vehicle.new()
+	v.build({"name": "body", "parts": [{"part": "fuselage", "pos": [0, 0, 0]}]})
+	var power := v.engine_power
+	var capacity := v.charge_capacity
+	check(power > 0.0 and capacity > float(def("fuselage").seat.reserve_battery), "a lone Plane Body has motor power (%.0f W) and more than the seat's reserve charge (%.0f)" % [power, capacity])
+	v.free()
+	v = Vehicle.new()
+	v.build({"name": "body+", "parts": [{"part": "fuselage", "pos": [0, 0, 0]}, {"part": "engine", "pos": [0, 1, 0]}, {"part": "battery", "pos": [0, 1, 1]}]})
+	check(v.engine_power > power, "an extra Electric Motor adds power (%.0f > %.0f W)" % [v.engine_power, power])
+	check(v.charge_capacity > capacity, "an extra Battery adds charge (%.0f > %.0f)" % [v.charge_capacity, capacity])
+	v.free()
