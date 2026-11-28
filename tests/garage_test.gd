@@ -135,6 +135,7 @@ func _process(_delta: float) -> bool:
 		check(not garage.mirror_on, "M turned mirror off again")
 		garage.build_at(Vector3i(-1, 0, 1))
 		check(garage.parts.has(Vector3i(-1, 0, 1)) and not garage.parts.has(Vector3i(2, 0, 1)), "with mirror off only one part is placed")
+		_check_rotations()
 		print("RESULT garage: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 		quit(1 if failures > 0 else 0)
 		return true
@@ -143,6 +144,46 @@ func _process(_delta: float) -> bool:
 		quit(1)
 		return true
 	return false
+
+
+## Every part (but wheels) can sit 24 ways: point down, point up, roll onto its side.
+func _check_rotations() -> void:
+	var seen := {}
+	var all_ok := true
+	for i in PartCatalog.ROT_COUNT:
+		var b := PartCatalog.rot_basis(i)
+		seen[str((b * Vector3.FORWARD).round(), (b * Vector3.UP).round())] = true
+		all_ok = all_ok and PartCatalog.rot_index(b) == i and garage.mirror_rot(garage.mirror_rot(i)) == i
+	check(seen.size() == 24, "the 24 rot values are 24 different ways to sit (got %d)" % seen.size())
+	check(all_ok, "rot_index undoes rot_basis, and mirroring twice gets you back")
+	check((PartCatalog.rot_basis(4) * Vector3.FORWARD).is_equal_approx(Vector3.DOWN), "old rot 4 still points down")
+	check(absf((PartCatalog.rot_basis(6) * Vector3.UP).y) < 0.01, "rot 6 rolls a part onto its side (a wing becomes a rudder)")
+
+	# The tool buttons: tip points a spring's front down or up, roll stands a wing on its edge.
+	_select_part("spring")
+	garage.rot = 0
+	garage.rotate_part("tip")
+	var front := PartCatalog.rot_basis(garage.rot) * Vector3.FORWARD
+	check(absf(front.y) > 0.99, "tip points the spring's front up or down (front = %s)" % front)
+	garage.rotate_part("tip")
+	garage.rotate_part("tip")
+	front = PartCatalog.rot_basis(garage.rot) * Vector3.FORWARD
+	check(front.is_equal_approx(Vector3.DOWN) or front.is_equal_approx(Vector3.UP), "...whichever way you tip it")
+	garage.rot = 0
+	_select_part("flat_wing")
+	garage.rotate_part("roll")
+	var wing_up := PartCatalog.rot_basis(garage.rot) * Vector3.UP
+	check(absf(wing_up.y) < 0.01, "roll stands a wing on its edge (its up = %s)" % wing_up)
+	var cell := Vector3i(0, 2, 2) # on top of the engine
+	garage.build_at(cell)
+	check(garage.parts.get(cell, {}).get("rot") == garage.rot, "the rolled wing was placed as a rudder")
+	var bp: Dictionary = garage.to_blueprint()
+	garage._load_blueprint(bp)
+	check(garage.parts.get(cell, {}).get("rot") == garage.rot, "the rudder's roll survived save and load")
+	garage.rot = 0
+	garage._select("wheel") # (a key press would only arrive next frame)
+	garage.rotate_part("tip")
+	check(garage.rot == 0, "wheels can't be tipped over")
 
 
 func check(ok: bool, what: String) -> void:

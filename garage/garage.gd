@@ -6,7 +6,8 @@ extends Node3D
 ##   X            remove mode: left clicks take parts away (no right click needed)
 ##   Esc          back to build mode
 ##   Right drag   turn the camera      Scroll  zoom      Middle drag  slide
-##   1-9          pick a part          R       rotate the part
+##   1-9          pick a part
+##   R / T / Y    turn the part round / tip it over / roll it (24 ways in all)
 ##   Ctrl+Z       undo                 G       test drive
 ##   M            mirror mode: every part you add or remove gets a twin on the other side
 ##   B            wire mode: click a part (like a spring) to give it button 1, 2, 3 or none
@@ -226,13 +227,11 @@ func mirror_cell(cell: Vector3i) -> Vector3i:
 	return Vector3i(mirror_x2 - cell.x, cell.y, cell.z)
 
 
-## A mirror swaps left and right, so a part turned to face left (1) faces right (3) in
-## the mirror. Facing forward (0) or backward (2) stays the same.
-## Anything above 3 (e.g. pointing down or up) has no left or right, so it stays too.
+## A mirror swaps left and right, so a part turned to face left faces right in the
+## mirror. Forward, back, up and down stay the same. (Flip, turn, flip back.)
 static func mirror_rot(r: int) -> int:
-	if r < 0 or r > 3:
-		return r
-	return (4 - r) % 4
+	var flip := Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1))
+	return PartCatalog.rot_index(flip * PartCatalog.rot_basis(r) * flip)
 
 
 func set_mirror(on: bool) -> void:
@@ -359,7 +358,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_Z and event.ctrl_pressed:
 			undo()
 		elif event.keycode == KEY_R:
-			rotate_part()
+			rotate_part("turn")
+		elif event.keycode == KEY_T:
+			rotate_part("tip")
+		elif event.keycode == KEY_Y:
+			rotate_part("roll")
 		elif event.keycode == KEY_M:
 			set_mirror(not mirror_on)
 		elif event.keycode == KEY_B:
@@ -717,7 +720,8 @@ func _process(delta: float) -> void:
 # --- on-screen buttons -----------------------------------------------------
 # Every button is a picture. Hovering shows its name and key, for grown-ups.
 
-const TILE := 64 # size of the tool and part buttons, in pixels
+const TILE := 64 # size of the part and top-right buttons, in pixels
+const TOOL := 54 # size of the tool buttons down the left side
 
 
 func _build_ui() -> void:
@@ -737,27 +741,29 @@ func _build_ui() -> void:
 	ui.add_child(_status)
 
 	# Left edge: the tools. The first three pick what a click does; one is always lit.
+	# They start under the status pictures and are a bit smaller than the part buttons,
+	# so the whole column fits above the part bar.
 	var tools := VBoxContainer.new()
-	tools.anchor_top = 0.5
-	tools.anchor_bottom = 0.5
 	tools.offset_left = 12
-	tools.grow_vertical = Control.GROW_DIRECTION_BOTH
-	tools.add_theme_constant_override("separation", 6)
+	tools.offset_top = 84
+	tools.add_theme_constant_override("separation", 5)
 	tools.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(tools)
-	_mode_buttons["build"] = _tool(tools, "build", "Build: click to add parts  (Esc)", set_mode.bind("build"), true)
-	_mode_buttons["remove"] = _tool(tools, "remove", "Remove: click a part to take it away  (X)", func(): set_mode("build" if mode == "remove" else "remove"), true)
-	_mode_buttons["wire"] = _tool(tools, "wire", "Wire buttons: click a spring to give it button 1, 2, 3 or none  (B)", func(): set_wiring(not wiring), true)
+	_mode_buttons["build"] = _tool(tools, "build", "Build: click to add parts  (Esc)", set_mode.bind("build"), true, TOOL)
+	_mode_buttons["remove"] = _tool(tools, "remove", "Remove: click a part to take it away  (X)", func(): set_mode("build" if mode == "remove" else "remove"), true, TOOL)
+	_mode_buttons["wire"] = _tool(tools, "wire", "Wire buttons: click a spring to give it button 1, 2, 3 or none  (B)", func(): set_wiring(not wiring), true, TOOL)
 	_mode_buttons["build"].set_pressed_no_signal(true)
-	tools.add_child(_gap(10))
-	_tool(tools, "rotate", "Turn the part  (R)", rotate_part)
-	_mirror_button = _tool(tools, "mirror", "Mirror: build both sides at once  (M)", func(): set_mirror(not mirror_on), true)
-	tools.add_child(_gap(10))
-	_tool(tools, "undo", "Undo  (Ctrl+Z)", undo)
+	tools.add_child(_gap(6))
+	_tool(tools, "turn", "Turn the part round  (R)", rotate_part.bind("turn"), false, TOOL)
+	_tool(tools, "tip", "Tip the part over, away from you  (T)", rotate_part.bind("tip"), false, TOOL)
+	_tool(tools, "roll", "Roll the part sideways  (Y)", rotate_part.bind("roll"), false, TOOL)
+	_mirror_button = _tool(tools, "mirror", "Mirror: build both sides at once  (M)", func(): set_mirror(not mirror_on), true, TOOL)
+	tools.add_child(_gap(6))
+	_tool(tools, "undo", "Undo  (Ctrl+Z)", undo, false, TOOL)
 	_tool(tools, "clear", "Start again (Undo brings it back)", func():
 		_snapshot()
 		clear()
-		_changed())
+		_changed(), false, TOOL)
 
 	# Top right: name, save, load, and a big green GO.
 	var top := HBoxContainer.new()
@@ -865,9 +871,9 @@ func _build_ui() -> void:
 
 
 ## A square picture button. `toggle` buttons stay lit while they're on.
-func _tool(parent: Control, kind: String, tip: String, action: Callable, toggle := false) -> Button:
+func _tool(parent: Control, kind: String, tip: String, action: Callable, toggle := false, px := TILE) -> Button:
 	var b := _button(parent, "", action)
-	b.custom_minimum_size = Vector2(TILE, TILE)
+	b.custom_minimum_size = Vector2(px, px)
 	b.tooltip_text = tip
 	b.toggle_mode = toggle
 	var icon := UiIcon.make(kind)
@@ -919,8 +925,21 @@ func _tile_style(bg: Color, edge: Color, width: int) -> StyleBoxFlat:
 	return sb
 
 
-func rotate_part() -> void:
-	rot = (rot + 1) % PartCatalog.rot_count(PartCatalog.get_part(selected))
+## Give the part a quarter turn. "turn" spins it round like a top, "tip" tips it
+## over away from the camera, "roll" rolls it sideways. Tip and roll go the way you're
+## looking, so they always match what you see on screen.
+func rotate_part(how := "turn") -> void:
+	if PartCatalog.rot_count(PartCatalog.get_part(selected)) == 1:
+		_say("Wheels always roll forwards")
+		return
+	var axis := Vector3.UP
+	if how != "turn":
+		# The camera's right (for tip) or its forward (for roll), snapped to the grid.
+		var v := camera.global_basis.x if how == "tip" else -camera.global_basis.z
+		axis = Vector3(signf(v.x), 0, 0) if absf(v.x) > absf(v.z) else Vector3(0, 0, signf(v.z))
+		if how == "tip":
+			axis = -axis # top of the part goes away from you
+	rot = PartCatalog.turned(rot, axis)
 	if mode != "build":
 		set_mode("build")
 	_update_ghost()

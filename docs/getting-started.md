@@ -33,7 +33,7 @@ The garage is made to work for someone who can't read yet: every button is a pic
 | Pick a part | Click its photo in the bottom bar, or press 1–9 for the first nine (the number is in the corner) |
 | Add a part | The **block with a green plus** tool (or Esc). Left-click: the see-through ghost shows where it goes and snaps onto the face of the part you point at. Red means it can't go there. |
 | Remove a part | The **red bin** tool (or X): now a left click removes. The part under the mouse turns red first, so you can see what will go. Right-click also removes, in any mode. |
-| Rotate the part | The **blue circle arrow**, or R (useful for propellers, which push away from their blades, and for walls and trays). Springs can also point down and up: keep pressing it. |
+| Rotate the part | Three buttons, so a part can sit any way up, like a dice: **turn** (blue ring, or R) spins it round; **tip** (orange arch, or T) tips it over away from you, so a spring or propeller points down or up; **roll** (green circle, or Y) rolls it sideways, so a Flat Wing stands on its edge as a **rudder**. Wheels always roll forwards. |
 | Wire a part to a button | The **lightning bolt** tool (or B). Left-click a spring to give it button 1, then 2, then 3, then off. Right-click unwires it. |
 | Turn the camera | Right-drag, or Q/E and the arrow keys |
 | Zoom / slide | Scroll wheel / middle-drag |
@@ -123,7 +123,7 @@ To make one:
 
 1. Copy `buggy.json` to `my_car.json` and change the `"name"`.
 2. Add, move or remove parts. The part types are listed in `data/parts.json`.
-   - `"rot"` turns a part: 0 to 3 turn it round in quarter turns, 4 points it down, and 5 points it up (only parts with `can_face_up_down`, like the spring).
+   - `"rot"` turns a part: 0 to 3 turn it round in quarter turns, 4 points it down, and 5 points it up. Add 6, 12 or 18 to also roll it a quarter, half or three-quarter turn (a Flat Wing with rot 6 is a rudder). The garage's turn, tip and roll buttons set this for you.
    - `"button": 1` wires a part to accessory button 1 (or 2 or 3).
 3. Everything in `data/blueprints/` appears in the garage's **Load** pictures and in the test map's Tab list.
 
@@ -157,7 +157,6 @@ Open `data/parts.json` and copy an entry. The numbers you can change:
 - `shape`: makes a part thinner than a whole cell. It's a list of boxes, each with a `size` `[x, y, z]` in metres and an `offset` from the middle of the cell. For example, `{"size": [1, 0.2, 1], "offset": [0, -0.4, 0]}` is a plate lying on the bottom of the cell. The boxes are what you see, what things bump into, and where the part's weight is. Look at the Plate, Wall and Tray to see how it works.
 - `wing.area`, `wing.lift`, `wing.stall` and `wing.camber`: how big the wing is in square metres, how strongly it lifts, the angle in degrees where it stalls, and how much it lifts when perfectly level.
 - `spring.impulse`, `spring.kick_speed`, `spring.reach` and `spring.cooldown`: how hard a spring kicks, the fastest it can fling a crate, how far its foot stretches, and how long it takes to reload.
-- `can_face_up_down: true` lets R point the part down and up in the garage.
 
 Try a monster-grip wheel, or a float that makes things fly out of the water.
 

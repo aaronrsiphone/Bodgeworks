@@ -2,6 +2,15 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-28 — Turn parts any way up
+
+### Added
+- **Turn, tip and roll.** Three rotate buttons in the garage (R, T, Y). Every part except wheels can now sit 24 ways, like a dice: springs on the bottom (like the Hopper's), propellers pointing up or down, and Flat Wings stood on their edge as rudders. Tip and roll go the way you're looking.
+- **The Plane has a rudder** (a Flat Wing rolled onto its edge on top of the tail).
+
+### Under the hood
+- `rot` is now 0-23 (facing + 6 × roll); 0-5 mean what they did before. `PartCatalog.rot_index()` and `turned()`; `can_face_up_down` is gone. Mirror mode reflects any orientation.
+
 ## 2026-11-28 — A garage you don't need to read
 
 ### Added

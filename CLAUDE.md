@@ -74,7 +74,7 @@ docs/.gdignore           keeps Godot from importing docs/
 ## Data formats
 
 **Blueprint:** `{"name": "...", "parts": [{"part": "block", "pos": [x, y, z], "rot": 0-5, "button": 1-3}]}`.
-- `rot` 0-3 is a yaw in 90° steps; 4 points the part's forward (−Z) down, 5 up (only parts with `can_face_up_down`). `PartCatalog.rot_basis()` turns it into a Basis. Wheels ignore it.
+- `rot` 0-23 = facing + 6 × roll. Facing 0-3 is a yaw in 90° steps, 4 points the part's forward (−Z) down, 5 up; roll 0-3 then turns it round its own Z (rot 6 = a wing on its edge, a rudder). `PartCatalog.rot_basis()` turns it into a Basis, `rot_index()` goes back, `turned(rot, axis)` adds a quarter turn. Every part can use all 24 except wheels (always 0). Old 0-5 values mean the same as before.
 - `button` (optional, saved only when set) wires the part to accessory button 1-3. Only parts with a behaviour in `PartCatalog.BUTTON_BEHAVIOURS` can be wired.
 - The garage builds only at y ≥ 0, within ±12 cells, with at most 60 parts, and every part must touch another.
 - JSON numbers load as floats, so wrap them in `int()` for grid cells.
@@ -87,7 +87,7 @@ docs/.gdignore           keeps Godot from importing docs/
 - `thrust: {force, steer, air, water, blade}` — a propeller: pushes along its facing, swivels `steer`° with steering, and keeps `air` (0–1) of its force out of water and `water` (0–1, default 1) under water. `blade` is the visual blade length. Parts: `propeller` (Water Propeller: air 0, water 1) and `air_propeller` (air 1, water 0.3).
 - `wing: {area, lift, stall, camber}` — lift and drag from airflow (see Physics model). Two parts use it: `wing` (camber 0.6, lifts when level: for planes) and `flat_wing` (camber 0: tails, and gliding cars that must keep tyre grip).
 - `spring: {impulse, kick_speed, reach, cooldown}` — a button part: kicks its foot out along its facing.
-- `can_face_up_down: true` — R in the garage also offers rot 4 (down) and 5 (up). Mirror mode leaves 4 and 5 unchanged.
+- Garage rotation: R turns round the vertical, T tips over (away from the camera), Y rolls (along the camera's view), each snapped to the grid. Mirror mode reflects the Basis (`mirror_rot`: flip, turn, flip back).
 
 Optional `shape`: one box `{"size": [x,y,z], "offset": [x,y,z]}` or a list of them, in metres from the cell centre, in the part's unrotated frame (`rot` turns them, via `PartCatalog.rot_basis`). They become the vehicle colliders, the garage pick colliders and the default visual (first box in `color`, the rest darker). Mass is split over the boxes by volume, so the centre of mass and inertia use the real shape. Read them with `PartCatalog.shape_boxes(def)`. Thin parts: `plate` (floor), `wall` (back edge), `tray` (plate + rims on back and right; four, rotated rims-out, make a 2×2 bed). Mirror mode can't mirror the tray's one-sided rim (it only rotates). Keys in `parts.json` starting with `_` are comments.
 

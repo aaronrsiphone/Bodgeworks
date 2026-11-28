@@ -7,7 +7,7 @@ extends Control
 ## Pictures are drawn on a 1 × 1 square (0,0 = top left, 1,1 = bottom right),
 ## then stretched to the control's size, so they look the same at any size.
 
-## Which picture: build, remove, wire, rotate, mirror, undo, clear, save, load,
+## Which picture: build, remove, wire, turn, tip, roll, mirror, undo, clear, save, load,
 ## drive, mission, float, sink, power, fuel, parts, close, cross.
 @export var kind := "build":
 	set(v):
@@ -46,11 +46,20 @@ func _draw() -> void:
 				_line(Vector2(x, 0.42), Vector2(x, 0.82), INK.lightened(0.3), 0.05)
 		"wire":
 			_bolt(YELLOW)
-		"rotate":
-			# Most of a circle with an arrow head: "turn it round".
-			draw_arc(_p(0.5, 0.52), _s(0.3), deg_to_rad(-60), deg_to_rad(220), 24, BLUE, _s(0.11))
-			var tip := _p(0.5, 0.52) + Vector2.from_angle(deg_to_rad(-60)) * _s(0.3)
-			_poly_px([tip + _v(0.16, 0.02), tip + _v(-0.12, -0.12), tip + _v(-0.04, 0.2)], BLUE)
+		"turn":
+			# A block with a flat ring round it, like a spinning top. The back of the
+			# ring goes behind the block and the front, with the arrow head, in front.
+			_arc(Vector2(0.5, 0.62), 0.44, 0.15, 180.0, 360.0, BLUE)
+			_block(Vector2(0.27, 0.22), 0.46, WOOD)
+			_arc_arrow(Vector2(0.5, 0.62), 0.44, 0.15, 160.0, 0.0, BLUE)
+		"tip":
+			# A block with an arrow arching over its top, like it's tipping over.
+			_block(Vector2(0.26, 0.46), 0.46, WOOD)
+			_arc_arrow(Vector2(0.5, 0.7), 0.4, 0.56, 200.0, 335.0, Color("#ff9a3c"))
+		"roll":
+			# A block seen from the front with an arrow all round it: roll it sideways.
+			_rect(Vector2(0.32, 0.32), Vector2(0.36, 0.36), WOOD)
+			_arc_arrow(Vector2(0.5, 0.5), 0.38, 0.38, 120.0, 400.0, GREEN)
 		"mirror":
 			# Two blocks facing each other across a dashed line.
 			_poly([Vector2(0.08, 0.3), Vector2(0.42, 0.5), Vector2(0.08, 0.7)], WOOD)
@@ -176,6 +185,33 @@ func _plus(centre: Vector2, r: float, color: Color) -> void:
 func _bolt(color: Color) -> void:
 	_poly([Vector2(0.58, 0.04), Vector2(0.2, 0.56), Vector2(0.46, 0.56), Vector2(0.36, 0.96),
 		Vector2(0.8, 0.4), Vector2(0.54, 0.4), Vector2(0.66, 0.04)], color)
+
+
+## Part of an oval round `centre`, from angle a0 to a1 in degrees, with no arrow head.
+func _arc(centre: Vector2, rx: float, ry: float, a0: float, a1: float, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 25:
+		var a := deg_to_rad(lerpf(a0, a1, i / 24.0))
+		pts.append((centre + Vector2(cos(a) * rx, sin(a) * ry)) * size)
+	draw_polyline(pts, INK, _s(0.13), true)
+	draw_polyline(pts, color, _s(0.08), true)
+
+
+## An arrow along an oval round `centre` (radii rx, ry), from angle a0 to a1 in
+## degrees (0 = right, 90 = down), with its head at a1.
+func _arc_arrow(centre: Vector2, rx: float, ry: float, a0: float, a1: float, color: Color) -> void:
+	var pts := PackedVector2Array()
+	var steps := 24
+	for i in steps + 1:
+		var a := deg_to_rad(lerpf(a0, a1, float(i) / steps))
+		pts.append((centre + Vector2(cos(a) * rx, sin(a) * ry)) * size)
+	draw_polyline(pts, INK, _s(0.13), true)
+	draw_polyline(pts, color, _s(0.08), true)
+	var tip := pts[steps]
+	var dir := (tip - pts[steps - 2]).normalized()
+	var side := Vector2(-dir.y, dir.x)
+	var h := _s(0.14)
+	_poly_px([tip + dir * h, tip + side * h * 0.8, tip - side * h * 0.8], color)
 
 
 ## Two wavy blue lines at height y.
