@@ -72,6 +72,7 @@ func _physics_process(_delta: float) -> void:
 	# Accessory buttons fire once per press (holding the key doesn't repeat).
 	for n in range(1, 4):
 		var down := Input.is_action_pressed("accessory_%d" % n)
+		vehicle.held[n] = down # propellers and wheels wired to it run while it's held
 		if down and not _accessory_was_down[n]:
 			vehicle.press_button(n)
 		_accessory_was_down[n] = down

@@ -65,13 +65,26 @@ Thin parts stick onto one side of a cell, so the rest of the cell is still free.
 
 Things slide easily on your vehicle, so a crate on a flat plate slides off the first time you turn. The tray's rim is what keeps it in.
 
-**Accessory buttons:** some parts do something when you press a button while driving. Wired parts show a coloured number above them (1 green, 2 blue, 3 red, like the gamepad's A, X and B). Several parts can share a button, so two springs on button 1 fire together. Right now the **Spring** is the only button part:
+**Accessory buttons:** some parts do something when you press a button while driving. Wired parts show a coloured number above them (1 green, 2 blue, 3 red, like the gamepad's A, X and B). Several parts can share a button, so two springs on button 1 fire together.
+
+The **Spring** does something once each time you press its button:
 - It kicks out its orange foot in the direction it faces.
-- Point it **down** (R until it faces the floor) and it kicks the ground, so the vehicle jumps.
+- Point it **down** (tip it until it faces the floor) and it kicks the ground, so the vehicle jumps.
 - Point it forwards and it kicks crates away.
 - After a kick it needs a second to reload.
 
 Load the **Hopper** starter to try one: 1 jumps, 2 kicks.
+
+**Propellers and wheels can be wired too.** Normally they run when you press W. Wired to a button, they ignore W and run flat out **while you hold** that button. So you can have propellers that only push when you want them to, like a booster.
+
+**Lift rotors (drones).** A propeller pointing up or down is a lift rotor. The seat has a little **flight computer** that runs lift rotors for you, like a real drone's:
+- It keeps the vehicle **level**, giving more push to the low side.
+- It **balances** the weight, so the vehicle doesn't tip even when it's heavier at one end.
+- **A/D spin it round.** The rotors tilt sideways to turn it, and tilt back to stop the turn when you let go.
+- **Height**, if the rotors **aren't wired:** W climbs, S goes down, and letting go **hovers**. (They start the first time you press W.)
+- **Height**, if the rotors **are wired** to a button: hold it to climb, and let go to float gently down. W/S then tilt the rotors to fly **forwards and backwards**.
+
+Load the **Drone** starter to try it: hold 1 to go up, W to fly forwards, A/D to turn. Let go of 1 to come down.
 
 **Save** (the box with a green arrow going in) keeps your vehicle under the name in the box next to it. **Load** (the box with a yellow arrow coming out) shows photos of all your vehicles; starters have a star. Click one to build it, or click outside the box to close it. Saved vehicles also show up when you press Tab in the test map.
 
@@ -216,7 +229,7 @@ godot --headless --path . --script res://tests/drive_test.gd -- buggy straight
 godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 ```
 
-The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m) and `kick` (press 2 and the spring must kick a crate over 3 m). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper` or `plate_deck` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
+The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) and `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled` or `plate_deck` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
 
 An autopilot can play the delivery mission and report the time. It fails if it doesn't finish, or is slower than silver:
 

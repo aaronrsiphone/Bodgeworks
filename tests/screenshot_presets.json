@@ -97,6 +97,14 @@
       "seconds": 0.5
     },
     {
+      "name": "drone_flying",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://data/blueprints/drone.json",
+      "vehicle": {"position": [90, 1, 90], "yaw": 0},
+      "hold": ["accessory_1"],
+      "seconds": 2.0
+    },
+    {
       "name": "hopper_jump",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/hopper.json",
