@@ -1,0 +1,10 @@
+{
+  "_comment": "Test-only: a quad drone with its four air propellers pointing up (rot 5), not wired: W lifts, S pushes down, A/D turn.",
+  "name": "Drone (W lifts)",
+  "parts": [
+    { "part": "seat", "pos": [0, 0, 0] }, { "part": "engine", "pos": [0, 0, 1] },
+    { "part": "plate", "pos": [0, 0, -1] }, { "part": "plate", "pos": [-1, 0, 0] }, { "part": "plate", "pos": [1, 0, 0] },
+    { "part": "air_propeller", "pos": [-1, 0, -1], "rot": 5 }, { "part": "air_propeller", "pos": [1, 0, -1], "rot": 5 },
+    { "part": "air_propeller", "pos": [-1, 0, 1], "rot": 5 }, { "part": "air_propeller", "pos": [1, 0, 1], "rot": 5 }
+  ]
+}

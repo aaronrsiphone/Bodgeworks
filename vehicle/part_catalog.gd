@@ -9,6 +9,10 @@ const SAVE_DIR := "user://blueprints"
 ## Behaviours that do something when you press an accessory button (1/2/3).
 ## A new one needs an entry here plus an _activate_<name>() function in vehicle.gd.
 const BUTTON_BEHAVIOURS := ["spring"]
+## Behaviours that can be wired to a button and then run only WHILE it's held
+## (full power), instead of with W/S. E.g. wire a drone's lift propellers to
+## button 1: hold 1 to fly up, and W/S/A/D tilt them to fly around.
+const HOLD_BEHAVIOURS := ["thrust", "wheel"]
 const BUTTON_COUNT := 3 # accessory buttons 1, 2 and 3
 
 static var _parts: Dictionary = {}
@@ -63,12 +67,14 @@ static func rot_count(def: Dictionary) -> int:
 	return ROT_COUNT
 
 
-## True if pressing a button makes this part do something.
+## True if this part can be wired to a button (a press part or a hold part).
 static func uses_button(def: Dictionary) -> bool:
-	for b in BUTTON_BEHAVIOURS:
-		if def.has(b):
-			return true
-	return false
+	return needs_button(def) or HOLD_BEHAVIOURS.any(func(b): return def.has(b))
+
+
+## True if this part does nothing until it's wired to a button (like a spring).
+static func needs_button(def: Dictionary) -> bool:
+	return BUTTON_BEHAVIOURS.any(func(b): return def.has(b))
 
 
 static func parts() -> Dictionary:
