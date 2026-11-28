@@ -721,7 +721,11 @@ func _apply_wings(com_global: Vector3) -> void:
 ## following the wing and most of the lift suddenly goes away.
 ## camber is the lift it makes when perfectly level (a curved wing lifts even when flat).
 ## A sideways propeller: steering (A/D) pushes it one way or the other, whichever
-## turns the vehicle the way you steer, at up to its full force. Returns the push (N).
+## turns the vehicle the way you steer. Like the flight computer, it aims for a
+## turning speed of TURN_RATE and pushes only as hard as it needs to (up to its full
+## force); let go of A/D and it pushes the other way to stop the spin. Without that,
+## a helicopter in the air (nothing rubbing on the ground) spins round and round.
+## Returns the push (N).
 func _apply_tail_rotor(t: Dictionary, at: Vector3, powered: bool) -> float:
 	var dir: Vector3 = t.basis * Vector3.FORWARD # which way it pushes, in the vehicle's directions
 	# How much pushing that way turns the vehicle left (+) or right (-). Zero for a
@@ -729,7 +733,9 @@ func _apply_tail_rotor(t: Dictionary, at: Vector3, powered: bool) -> float:
 	var turn: float = (t.pos - center_of_mass).cross(dir).y
 	var push := 0.0
 	if powered and absf(turn) > 0.3:
-		push = steer * signf(turn) * t.thrust * t.grip # steer: + = left
+		var spin_now := angular_velocity.dot(global_basis.y) # + = turning left
+		var want := clampf((steer * TURN_RATE - spin_now) * TURN_GAIN, -1.0, 1.0) # steer: + = left
+		push = want * signf(turn) * t.thrust * t.grip
 	t.root.basis = t.basis # tail rotors don't swivel
 	apply_force(global_basis * dir * push, at - global_position)
 	if t.has("spinner"):

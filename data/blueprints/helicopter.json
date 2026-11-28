@@ -1,5 +1,5 @@
 {
-  "_comment": "A helicopter: a Helicopter Cabin (seat inside), three air propellers on top pointing up (rot 5) to lift it, and a tail boom with a sideways air propeller (rot 1) as the tail rotor. Hold W to go up; A and D spin it round with the tail rotor. Nothing keeps a helicopter level by itself, so the weight has to be right under the lift rotors: the electric motor on the roof balances the tail, and the boom on the right balances the tail rotor on its left. Move one part and it tips over.",
+  "_comment": "A helicopter: a Helicopter Cabin (seat inside), an Electric Motor on the roof, three air propellers on top pointing up (rot 5) as lift rotors, and a tail boom with a sideways air propeller (rot 1) as the tail rotor. The seat's flight computer keeps it level: W climbs, S goes down, let go and it hovers. A and D spin it round (the tail rotor and the lift rotors both help).",
   "name": "Helicopter",
   "parts": [
     { "part": "heli_cabin", "pos": [0, 0, -1] },

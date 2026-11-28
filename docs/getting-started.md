@@ -141,7 +141,7 @@ To make your own delivery mission, duplicate `missions/special_delivery.tscn`, t
 - Put **Flat Wings** on the sides of the Buggy, and a couple at the back as a tail, then hit the jump ramp. You glide much further.
 - Press **Tab** again for the **Hopper**. Press 1 to jump, and 2 to kick a crate.
 - Press **Tab** for the **Submarine**: one Submarine Hull and two water propellers. Drive it into the pond. It can't dive yet.
-- Press **Tab** for the **Helicopter**. Hold **W** to go up and use A/D to spin with the tail rotor. Let go of W before it climbs too high! There's no proper helicopter flying yet, so after a few seconds it starts to tip. It only stays level because its weight sits right under the three lift rotors: move one part and it tips over straight away.
+- Press **Tab** for the **Helicopter**. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it level. **A/D** spin it round with the tail rotor. Hold **S** to come back down.
 
 ## Make a vehicle by hand (the JSON way)
 

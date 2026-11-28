@@ -66,7 +66,11 @@ var crate_start := Vector3.ZERO # kick: where the crate was before the kick
 # tail: how far it turned (degrees, + = left) in each phase: steer left, steer right, throttle only
 var tail_turn := [0.0, 0.0, 0.0]
 const TAIL_PHASES := [[30, 180], [240, 390], [450, 600]] # a second's gap between, to stop spinning
-const LIFT_FRAMES := 210 # lift: 3 s of throttle
+# lift: W until frame 210, then hover; the hover is measured from 270 to 420; A from 420 on.
+const LIFT_PHASES := [210, 270, 420]
+var lift_hover_from := Vector3.ZERO
+var lift_hover_to := Vector3.ZERO
+var lift_heading := 0.0
 var lowest := INF # swim: the lowest the vehicle got (did it sink?)
 # hover / drone / hold: heights and distances at key moments.
 var marks := {}
@@ -196,12 +200,15 @@ func _physics_process(_delta: float) -> bool:
 			_hold("steer_right", frame > TAIL_PHASES[1][0] and frame <= TAIL_PHASES[1][1])
 			_hold("accelerate", frame > TAIL_PHASES[2][0])
 		"lift":
-			# Nothing keeps a helicopter level yet (no flight model), so it slowly tips
-			# over after a few seconds. Check the first 3 s of climbing only.
-			if frame > 30: Input.action_press("accelerate")
-			if frame == LIFT_FRAMES:
-				_check_expectations(v)
-				return _finish()
+			# Helicopter: hold W for 3 s to climb, let go to hover (the seat's flight
+			# computer holds it level and steady), then hold A to turn left.
+			_hold("accelerate", frame > 30 and frame <= LIFT_PHASES[0])
+			_hold("steer_left", frame > LIFT_PHASES[2])
+			if frame == LIFT_PHASES[1]:
+				lift_hover_from = v.global_position
+			if frame == LIFT_PHASES[2]:
+				lift_hover_to = v.global_position
+				lift_heading = turned
 		"jump":
 			if frame - jump_start > 30: Input.action_press("accelerate")
 			if _track_jump(v):
@@ -438,6 +445,10 @@ func _check_expectations(v: Vehicle) -> void:
 			var climb := max_height - start_pos.y
 			print("height: start %.1f m, highest %.1f m" % [start_pos.y, max_height])
 			check(climb > 3.0, "the lift rotors took it up more than 3 m (%.1f m)" % climb)
+			var drift := lift_hover_to - lift_hover_from
+			print("hover: moved %.2f m up, %.2f m sideways in 2.5 s; turned %.0f deg holding A" % [drift.y, Vector2(drift.x, drift.z).length(), turned - lift_heading])
+			check(absf(drift.y) < 1.0 and lift_hover_to.y > start_pos.y + 3.0, "letting go of W hovers: height changed %.2f m in 2.5 s" % drift.y)
+			check(turned - lift_heading > 30.0, "holding A turned it left in the air (%.0f deg > 30)" % (turned - lift_heading))
 		"battery":
 			var speed := v.speed_kmh()
 			if v.has_batteries:
