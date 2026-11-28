@@ -2,6 +2,16 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-28 — Drones, and propellers on buttons
+
+### Added
+- **Wire propellers and wheels to a button.** Wired, they ignore W and run flat out while you hold the button.
+- **Lift rotors and a flight computer.** A propeller pointing up or down is a lift rotor. The seat's flight computer keeps the vehicle level and balanced. A/D spin it round. Not wired: W climbs, S goes down, and letting go hovers. Wired: hold the button to climb, let go to float down, and W/S fly forwards and backwards.
+- **Drone starter:** four rotors on button 1. Hold 1 to go up, W to fly forwards, A/D to turn.
+
+### Under the hood
+- `PartCatalog.HOLD_BEHAVIOURS` (thrust, wheel) and `needs_button()`. `Vehicle.held[]`, a per-part `command`, `_aim_propeller()` and `_flight_computer()`. New drive scenarios `hover`, `drone` and `hold`, and a `drone_flying` screenshot preset.
+
 ## 2026-11-28 — Electric motors and batteries
 
 ### Changed

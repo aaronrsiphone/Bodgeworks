@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick"]
+const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -12,7 +12,7 @@ const POWER_SWAP_FRAME := 300 # each one swims for 5 s
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled"]
 const BLUEPRINTS := {
 	"amphibian": "res://data/blueprints/amphibian.json",
 	"forklift": "res://tests/blueprints/forklift.json",
@@ -20,6 +20,9 @@ const BLUEPRINTS := {
 	"plane": "res://data/blueprints/plane.json",
 	"buggy_battery": "res://tests/blueprints/buggy_battery.json",
 	"hopper": "res://data/blueprints/hopper.json",
+	"drone": "res://data/blueprints/drone.json", # rotors wired to button 1
+	"drone_wd": "res://tests/blueprints/drone_wd.json", # rotors not wired: W lifts
+	"button_sled": "res://tests/blueprints/button_sled.json",
 }
 const FRAMES := 600
 const JUMP_FRAMES := 1500 # the jump scenario can do two jumps, then stops early
@@ -56,6 +59,8 @@ var hop_start_y := 0.0 # hop: height just before the spring fires
 var hop_peak := 0.0 # ...and how much higher it got
 var hop_airborne := false # ...did all four wheels leave the ground at once?
 var crate_start := Vector3.ZERO # kick: where the crate was before the kick
+# hover / drone / hold: heights and distances at key moments.
+var marks := {}
 var driving_frames := 0 # frames with the throttle down and a wheel on the ground (in the air burns nothing)
 
 
@@ -126,6 +131,9 @@ func _physics_process(_delta: float) -> bool:
 			v.charge_capacity = BATTERY_RESERVE
 			v.charge = BATTERY_RESERVE
 		charge_start = v.charge
+		if scenario in ["hover", "drone", "hold"]:
+			# Open flat grass, heading north.
+			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
 		if scenario == "fly":
 			# The long open runway along the east side of the map, heading north.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(100, 1, 110))
@@ -187,6 +195,41 @@ func _physics_process(_delta: float) -> bool:
 				hop_peak = maxf(hop_peak, v.global_position.y - hop_start_y)
 				if v.wheels.all(func(w): return not w.grounded):
 					hop_airborne = true
+		"hover":
+			# W-lift drone: climb with W for ~2.8 s, let go (it must hover), then turn left.
+			if frame == 30: Input.action_press("accelerate")
+			if frame == 200:
+				Input.action_release("accelerate")
+				marks.climb = v.global_position.y - start_pos.y
+			if frame == 260: marks.hover_from = v.global_position.y
+			if frame == 380:
+				marks.hover_to = v.global_position.y
+				marks.heading = turned
+				Input.action_press("steer_left")
+			if frame == 470:
+				Input.action_release("steer_left")
+				marks.turn = turned - marks.heading
+		"drone":
+			# Button drone: hold 1 to climb, then let go and fly forwards with W while it floats down.
+			if frame == 30: Input.action_press("accessory_1")
+			if frame == 150:
+				Input.action_release("accessory_1")
+				marks.climb = v.global_position.y - start_pos.y
+				marks.from = v.global_position
+				Input.action_press("accelerate")
+			if frame == 330:
+				Input.action_release("accelerate")
+				marks.forward = (v.global_position - marks.from).dot(Vector3.FORWARD)
+		"hold":
+			# A propeller wired to button 1: W must do nothing, holding 1 must push.
+			if frame == 30: Input.action_press("accelerate")
+			if frame == 200:
+				Input.action_release("accelerate")
+				marks.with_w = _flat_distance(v)
+				Input.action_press("accessory_1")
+			if frame == 400:
+				Input.action_release("accessory_1")
+				marks.with_1 = _flat_distance(v) - marks.with_w
 		"kick":
 			# Settle, then tap button 2 (the forward spring) to kick the crate.
 			if frame == 90:
@@ -300,6 +343,22 @@ func _check_expectations(v: Vehicle) -> void:
 	var upright_min := 0.5 if scenario == "fly" else 0.8
 	check(min_upright > upright_min, "stayed upright (min upright %.2f > %.1f)" % [min_upright, upright_min])
 	match scenario:
+		"hover":
+			print("climbed %.1f m, hover drift %.2f m, turned %.0f°" % [marks.climb, marks.hover_to - marks.hover_from, marks.turn])
+			check(marks.climb >= 3.0, "W lifted the drone at least 3 m (%.1f m)" % marks.climb)
+			check(absf(marks.hover_to - marks.hover_from) < 0.5, "let go of W and it hovered (moved %.2f m in 2 s)" % (marks.hover_to - marks.hover_from))
+			check(marks.turn >= 45.0, "A spun it at least 45° to the left (%.0f°)" % marks.turn)
+			check(min_upright > 0.95, "the flight computer kept it level (upright %.2f)" % min_upright)
+		"drone":
+			print("climbed %.1f m, flew %.1f m forwards, ended %.1f m up" % [marks.climb, marks.forward, v.global_position.y - start_pos.y])
+			check(marks.climb >= 2.0, "holding 1 lifted the drone at least 2 m (%.1f m)" % marks.climb)
+			check(marks.forward >= 5.0, "W flew it at least 5 m forwards (%.1f m)" % marks.forward)
+			check(min_upright > 0.9, "the flight computer kept it level (upright %.2f)" % min_upright)
+			check(v.global_position.y - start_pos.y < 1.0, "let go of 1 and it came back down (%.1f m up)" % (v.global_position.y - start_pos.y))
+		"hold":
+			print("moved %.2f m with W, %.1f m holding 1" % [marks.with_w, marks.with_1])
+			check(marks.with_w < 0.5, "W didn't run the propeller wired to button 1 (%.2f m)" % marks.with_w)
+			check(marks.with_1 >= 3.0, "holding 1 ran it (%.1f m)" % marks.with_1)
 		"fly":
 			var climb := v.global_position.y - start_pos.y
 			print("height: start %.1f m, highest %.1f m, end %.1f m" % [start_pos.y, max_height, v.global_position.y])

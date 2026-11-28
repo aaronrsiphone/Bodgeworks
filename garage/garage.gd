@@ -407,7 +407,7 @@ func build_at(cell: Vector3i) -> bool:
 	place(cell, selected, rot)
 	if mirror_on and mirror_cell(cell) != cell:
 		place(mirror_cell(cell), selected, mirror_rot(rot))
-	if PartCatalog.uses_button(PartCatalog.get_part(selected)):
+	if PartCatalog.needs_button(PartCatalog.get_part(selected)):
 		_say("Press B to wire it to a button")
 	_changed()
 	return true
@@ -605,7 +605,7 @@ func _update_info() -> void:
 		for behaviour in ["seat", "engine", "wheel", "thrust"]:
 			if def.has(behaviour):
 				count[behaviour] = count.get(behaviour, 0) + 1
-		if PartCatalog.uses_button(def) and parts[cell].button == 0:
+		if PartCatalog.needs_button(def) and parts[cell].button == 0:
 			count["unwired"] = count.get("unwired", 0) + 1
 
 	for c in _status.get_children():

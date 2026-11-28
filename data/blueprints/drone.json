@@ -1,0 +1,10 @@
+{
+  "_comment": "A drone: four air propellers pointing up (rot 5), all wired to button 1. The seat's flight computer keeps it level. Hold 1 to fly up; let go and it floats gently down. W/S tilt the rotors to fly forwards and backwards, and A/D spin it round.",
+  "name": "Drone",
+  "parts": [
+    { "part": "seat", "pos": [0, 0, 0] }, { "part": "engine", "pos": [0, 0, 1] },
+    { "part": "plate", "pos": [0, 0, -1] }, { "part": "plate", "pos": [-1, 0, 0] }, { "part": "plate", "pos": [1, 0, 0] },
+    { "part": "air_propeller", "pos": [-1, 0, -1], "rot": 5, "button": 1 }, { "part": "air_propeller", "pos": [1, 0, -1], "rot": 5, "button": 1 },
+    { "part": "air_propeller", "pos": [-1, 0, 1], "rot": 5, "button": 1 }, { "part": "air_propeller", "pos": [1, 0, 1], "rot": 5, "button": 1 }
+  ]
+}
