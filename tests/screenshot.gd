@@ -149,6 +149,15 @@ func _action(scene: Node, action: String, p: Dictionary) -> void:
 				_fail("%s: wire_mode needs the garage" % p.name)
 				return
 			scene.set_wiring(true)
+		"gamepad":
+			# Garage: act as if the pad was used last (cursor ring + pad hints).
+			# "wire": true also turns on wire mode, to show the pad wire hints.
+			if not scene.has_method("set_using_pad"):
+				_fail("%s: gamepad needs the garage" % p.name)
+				return
+			scene.set_using_pad(true)
+			if p.get("wire", false):
+				scene.set_wiring(true)
 		"press_button":
 			# Test map: press accessory button "button" after "after" seconds (to let the vehicle land first).
 			if scene.get("vehicle") == null:

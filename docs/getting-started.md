@@ -39,6 +39,20 @@ The game starts in the **garage**, with the Buggy ready to change.
 | Undo | Ctrl+Z, or the Undo button |
 | Drive it! | G, or the **Test Drive!** button. Press G again to come back. |
 
+**With a gamepad** (Xbox layout), you can build without touching the mouse. As soon as you press a pad button, a round cursor appears and the hints at the bottom switch to pad buttons. Touch the mouse or keyboard and they switch back.
+
+| Do this | Gamepad |
+|---|---|
+| Move the cursor | Left stick (tilt a little to aim carefully). The D-pad steps it about one cell. |
+| Add / remove a part | A / B |
+| Rotate | Y |
+| Pick the previous / next part | LB / RB |
+| Turn the camera / zoom | Right stick / triggers (right zooms in, left zooms out) |
+| Wire mode | X. Then A on a spring picks its button, B unwires it, X again when you're done. |
+| Mirror mode | Press the right stick in |
+| Undo | Back / View |
+| Drive it! | Start / Menu |
+
 Rules: parts must touch the vehicle (really touch: a block floating above a thin plate doesn't count), a vehicle can have at most 60 parts, and the yellow arrow on the floor points to the front. The panel at the top left warns you if something's missing, like no seat or no engine.
 
 ### Thin parts

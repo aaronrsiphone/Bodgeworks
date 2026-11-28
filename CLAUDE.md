@@ -28,9 +28,11 @@ vehicle/part_catalog.gd  PartCatalog: loads parts/blueprints JSON, saves to user
                          shape_boxes() (thin parts), rot_basis()/rot_count() (facings), BUTTON_BEHAVIOURS, uses_button()
 vehicle/part_visuals.gd  PartVisuals: meshes per part (shared by garage and test map), icon()
 garage/garage.gd         garage editor (parts = Array of placed parts; part_at()/parts_in() look up cells): ghost placement, remove (+ falling-off parts), rotate, mirror mode (M), undo, save/load, stats panel,
-                         wire mode (B: click parts to set button 1/2/3, Label3D badges), missions list;
+                         wire mode (B: click parts to set button 1/2/3, Label3D badges), missions list,
+                         gamepad (on-screen cursor pad_cursor goes through the same _pick() as the mouse; using_pad
+                         = last device, swaps hints/labels; garage_* actions in world/input_setup.gd);
                          UI is built in code (_build_ui)
-garage/garage_camera.gd  orbit camera (right-drag, scroll, middle-drag, Q/E and arrows)
+garage/garage_camera.gd  orbit camera (right-drag, scroll, middle-drag, Q/E and arrows; pad: right stick, triggers zoom)
 garage/garage.tscn       floor grid, light, FRONT arrow; parts go under the Build node
 world/test_map.tscn      driving level: CSG ground (pond pit + boat ramps, hills, walls), jump ramp,
                          Pond (Water), crate stacks, Spawn, ChaseCamera, HUD
@@ -129,7 +131,7 @@ Individual tests (run `godot --headless --path . --import` once first; it genera
 | Test | Command (from repo root) | Needs a display? |
 |---|---|---|
 | Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|forklift\|buggy_tank\|winged_buggy\|plane\|hopper\|plate_deck\|res://path.json> <straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|fuel\|jump\|fly\|hop\|kick>` | no |
-| Garage clicks (thin parts, wiring a spring, save/load, test drive, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, every blueprint attached) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
+| Garage clicks (thin parts, wiring a spring, save/load, test drive, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, every blueprint attached, gamepad: place/rotate/remove/undo, camera, hints, Start) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
 | Mission autopilot | `godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json [out_dir]` (expect gold, about 11.7 s; screenshots need Xvfb) | no |
 | Mission, carrying | same, with `-- res://tests/blueprints/carrier.json carry`: puts the crate in the trays at the start, fails if it isn't still in them at the finish (expect gold, about 9.9 s) | no |
 | Screenshots | `xvfb-run ... --script res://tests/screenshot.gd -- <scene\|all> <out_dir> [preset...]` (see Visual review) | yes |
@@ -166,10 +168,10 @@ Presets live in `tests/screenshot_presets.json`. Each one loads its scene fresh.
 | `mission` | Mission scene to play in the test map. |
 | `vehicle` | `{position, yaw}` (yaw in degrees): moves the spawned vehicle. |
 | `hold` | Input actions held down while simulating, e.g. `["accelerate"]`. |
-| `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `press_button` (test map: presses accessory `button` after `after` seconds). |
+| `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `gamepad` (garage: pad cursor and hints; `"wire": true` adds wire mode), `press_button` (test map: presses accessory `button` after `after` seconds). |
 | `seconds` | How long to simulate before the shot. |
 
-The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_wiring`, `plane_flying`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start` and `mission_result`. The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
+The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_wiring`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start` and `mission_result`. The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
 
 **Colours look flatter than on real hardware.** Under xvfb, Godot runs the Compatibility (OpenGL) renderer on llvmpipe (software rendering): no Forward+ lighting, weaker shading, and distant ground washes out in the fog. Judge layout, framing, UI and presence of objects, not exact colour or lighting quality.
 

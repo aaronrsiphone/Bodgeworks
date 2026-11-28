@@ -83,6 +83,21 @@
       "seconds": 0.5
     },
     {
+      "name": "garage_gamepad",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://data/blueprints/buggy.json",
+      "action": "gamepad",
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_gamepad_wiring",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://data/blueprints/hopper.json",
+      "action": "gamepad",
+      "wire": true,
+      "seconds": 0.5
+    },
+    {
       "name": "hopper_jump",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/hopper.json",
