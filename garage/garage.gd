@@ -11,6 +11,20 @@ extends Node3D
 ##   Ctrl+Z       undo                 G       test drive
 ##   M            mirror mode: every part you add or remove gets a twin on the other side
 ##   B            wire mode: click a part (like a spring) to give it button 1, 2, 3 or none
+##
+## Gamepad (Xbox layout; the actions are in world/input_setup.gd):
+##   Left stick   move the cursor      D-pad   step the cursor about one cell
+##   A            click: presses the on-screen button under the cursor, or does what a
+##                left click does (add, remove or wire, by mode)
+##   B            remove the part under the cursor (like right click)
+##   X            remove mode          Y       turn the part
+##   LB / RB      previous / next part Press right stick: mirror
+##   Right stick  turn the camera      Triggers zoom
+##   Back         undo                 Start   test drive
+## The cursor is a ring on the screen that works just like the mouse pointer, so it
+## snaps to faces the same way (onto plates, onto big parts, mirror mode and all).
+## When the pad was the last thing you touched, little pad-button badges show on
+## the buttons they work (X on remove, Y on turn, LB / RB on the parts either side...).
 
 # Loaded by path, not by class_name, so the garage still works when Godot's class
 # list (.godot/global_script_class_cache.cfg) is older than these files.
@@ -69,6 +83,21 @@ var _remove_material: StandardMaterial3D
 var _toast: Label
 var _toast_time := 0.0
 var _bad_material: StandardMaterial3D
+
+## --- Gamepad ---
+## How fast the stick moves the cursor, in screen heights per second at full tilt.
+@export var pad_cursor_speed := 0.7
+## Stick tilt smaller than this is ignored (worn sticks drift a little).
+@export var pad_deadzone := 0.2
+## True when the gamepad was used last: the cursor ring and pad badges show.
+var using_pad := false
+## Where the pad cursor is on the screen, in pixels.
+var pad_cursor := Vector2.ZERO
+var _ui: Control # everything on screen, so A can find the button under the cursor
+var _cursor: Control # the ring drawn at pad_cursor
+var _pad_badges: Array[Label] = [] # "X", "Y", "Start"... on the buttons; shown in pad mode
+var _lb_badge: Label # sits on the part LB would pick
+var _rb_badge: Label # sits on the part RB would pick
 
 
 func _ready() -> void:
@@ -407,7 +436,134 @@ func _tuck_thin_parts() -> void:
 
 # --- mouse and keys --------------------------------------------------------
 
+## Sees every event first, to tell whether the pad or the mouse/keyboard was used last.
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		set_using_pad(true)
+	elif event is InputEventKey or event is InputEventMouseButton:
+		set_using_pad(false)
+	elif event is InputEventMouseMotion and event.relative.length() > 3.0:
+		set_using_pad(false) # a real nudge of the mouse, not a tiny wobble
+
+
+## Show or hide the cursor ring and the pad-button badges.
+func set_using_pad(on: bool) -> void:
+	if on == using_pad:
+		return
+	using_pad = on
+	if on:
+		# Start the cursor in the middle of the build, where the camera looks.
+		pad_cursor = camera.unproject_position(camera.focus)
+	_cursor.visible = on
+	_cursor.position = pad_cursor
+	for b in _pad_badges:
+		b.visible = on
+	_update_part_badges()
+	_update_ghost()
+
+
+## Gamepad buttons. (Sticks and triggers are read every frame in _process.)
+func _pad_button(event: InputEvent) -> void:
+	if event.is_action_pressed("garage_place"):
+		pad_click()
+	elif event.is_action_pressed("garage_remove"):
+		if _gallery:
+			_close_gallery()
+		elif wiring:
+			_try_wire(0)
+		else:
+			_try_remove()
+	elif event.is_action_pressed("garage_rotate"):
+		rotate_part("turn")
+	elif event.is_action_pressed("garage_prev_part"):
+		_cycle_part(-1)
+	elif event.is_action_pressed("garage_next_part"):
+		_cycle_part(1)
+	elif event.is_action_pressed("garage_remove_mode"):
+		set_mode("build" if mode == "remove" else "remove")
+	elif event.is_action_pressed("garage_mirror"):
+		set_mirror(not mirror_on)
+	elif event.is_action_pressed("garage_undo"):
+		undo()
+	elif event.is_action_pressed("garage"): # Start
+		_test_drive()
+	else:
+		var step := Vector2(
+			int(event.is_action_pressed("garage_step_right")) - int(event.is_action_pressed("garage_step_left")),
+			int(event.is_action_pressed("garage_step_down")) - int(event.is_action_pressed("garage_step_up")))
+		if step != Vector2.ZERO:
+			move_pad_cursor(step * _cell_size_on_screen())
+
+
+## The A button: like a left click where the pad cursor is. Over an on-screen
+## button it presses that button; over the garage it adds, removes or wires.
+func pad_click() -> void:
+	var b := button_at(pad_cursor)
+	if b:
+		b.pressed.emit()
+	elif _gallery:
+		_close_gallery() # like clicking outside the picture box
+	else:
+		match mode:
+			"wire": _try_wire(1)
+			"remove": _try_remove()
+			_: _try_place()
+
+
+## The on-screen button at this point, or null. While the load gallery is open,
+## only its buttons count (it covers everything else).
+func button_at(point: Vector2) -> Button:
+	var root: Control = _gallery if _gallery else _ui
+	var found: Button = null
+	for b in root.find_children("*", "Button", true, false):
+		# Later buttons are drawn on top, so the last one that matches wins.
+		if b.is_visible_in_tree() and b.get_global_rect().has_point(point):
+			found = b
+	return found
+
+
+## Pick the next (+1) or previous (-1) part in the list, wrapping round.
+func _cycle_part(dir: int) -> void:
+	_select(part_ids[(part_ids.find(selected) + dir + part_ids.size()) % part_ids.size()])
+	_say(PartCatalog.get_part(selected).get("name", selected))
+
+
+## Put the LB and RB badges on the parts either side of the selected one.
+func _update_part_badges() -> void:
+	if _lb_badge == null or selected == "":
+		return
+	var i := part_ids.find(selected)
+	for pair in [[_lb_badge, -1], [_rb_badge, 1]]:
+		var badge: Label = pair[0]
+		var target: Button = _part_buttons[part_ids[(i + pair[1] + part_ids.size()) % part_ids.size()]]
+		if badge.get_parent() != target:
+			if badge.get_parent():
+				badge.get_parent().remove_child(badge)
+			target.add_child(badge)
+		badge.visible = using_pad
+
+
+## Move the pad cursor by this many pixels, keeping it on the screen.
+func move_pad_cursor(by: Vector2) -> void:
+	var screen := get_viewport().get_visible_rect().size
+	pad_cursor = (pad_cursor + by).clamp(Vector2.ZERO, screen)
+	_cursor.position = pad_cursor
+	_update_ghost()
+
+
+## About how many pixels one grid cell is on screen, near the ghost. The D-pad steps
+## this far, so one press is about one cell whatever the zoom.
+func _cell_size_on_screen() -> float:
+	var at := Vector3(_ghost_cell) if _ghost and _ghost.visible else camera.focus
+	var a := camera.unproject_position(at)
+	var b := camera.unproject_position(at + camera.global_basis.x)
+	return clampf(a.distance_to(b), 8.0, 200.0)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		_pad_button(event)
+		return
 	if event is InputEventMouseButton and event.pressed:
 		get_viewport().gui_release_focus() # stop typing in the name box when you click the world
 
@@ -583,7 +739,7 @@ func _fall_off(part: Dictionary) -> void:
 
 ## What's under the mouse: the part it's over (if any) and the cell a new part would go in.
 func _pick() -> Dictionary:
-	var mouse := get_viewport().get_mouse_position()
+	var mouse := pad_cursor if using_pad else get_viewport().get_mouse_position()
 	var from := camera.project_ray_origin(mouse)
 	var dir := camera.project_ray_normal(mouse)
 	var query := PhysicsRayQueryParameters3D.create(from, from + dir * 300.0)
@@ -609,7 +765,7 @@ func _pick() -> Dictionary:
 func _update_ghost() -> void:
 	if _ghost == null:
 		return
-	var over_ui := get_viewport().gui_get_hovered_control() != null
+	var over_ui := button_at(pad_cursor) != null if using_pad else get_viewport().gui_get_hovered_control() != null
 	var hit := {} if over_ui or mode == "wire" else _pick()
 	if mode == "remove":
 		# No ghost: instead the part under the mouse turns red, with its mirror twin
@@ -668,6 +824,7 @@ func _select(id: String) -> void:
 	_mirror_ghost = _make_ghost(id)
 	for pid in _part_buttons:
 		_part_buttons[pid].button_pressed = pid == id
+	_update_part_badges()
 	_update_ghost()
 
 
@@ -836,6 +993,25 @@ func _badge(text: String, color: Color) -> Label:
 	return l
 
 
+## A pad-button name ("X", "Start"...) in the bottom-right corner of a button, so
+## you can see which pad button does the same thing. Only shown in pad mode.
+func _add_pad_badge(button: Control, text: String, color: Color) -> Label:
+	var l := _badge(text, color)
+	l.add_theme_font_size_override("font_size", 15)
+	l.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	l.offset_left = -3
+	l.offset_right = -3
+	l.offset_top = 0
+	l.offset_bottom = 0
+	l.visible = false
+	if button:
+		button.add_child(l)
+	_pad_badges.append(l)
+	return l
+
+
 ## Empty garage: a block with a plus, pointing at the floor ("click to build").
 func _flash_hint() -> void:
 	var hint := Icon.make("build", 48)
@@ -855,8 +1031,17 @@ func _process(delta: float) -> void:
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
+	if using_pad:
+		var stick := Input.get_vector("garage_cursor_left", "garage_cursor_right", "garage_cursor_up", "garage_cursor_down", pad_deadzone)
+		# Squared: a small tilt moves slowly for fine aiming, full tilt moves fast.
+		var speed := pad_cursor_speed * get_viewport().get_visible_rect().size.y
+		if stick != Vector2.ZERO:
+			move_pad_cursor(stick * stick.length() * speed * delta)
+		else:
+			_update_ghost() # the camera may be turning under the cursor
 	if _cursor_icon and _cursor_icon.visible:
-		_cursor_icon.position = get_viewport().get_mouse_position() + Vector2(16, 12)
+		var at := pad_cursor if using_pad else get_viewport().get_mouse_position()
+		_cursor_icon.position = at + Vector2(16, 12)
 
 
 # --- on-screen buttons -----------------------------------------------------
@@ -874,6 +1059,7 @@ func _build_ui() -> void:
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.theme = _make_theme()
 	layer.add_child(ui)
+	_ui = ui
 
 	# Top left: how the vehicle is doing.
 	_status = HBoxContainer.new()
@@ -893,6 +1079,7 @@ func _build_ui() -> void:
 	ui.add_child(tools)
 	_mode_buttons["build"] = _tool(tools, "build", "Build: click to add parts  (Esc)", set_mode.bind("build"), true, TOOL)
 	_mode_buttons["remove"] = _tool(tools, "remove", "Remove: click a part to take it away  (X)", func(): set_mode("build" if mode == "remove" else "remove"), true, TOOL)
+	_add_pad_badge(_mode_buttons["remove"], "X", Color("#4fa3ff"))
 	_mode_buttons["wire"] = _tool(tools, "wire", "Wire buttons: click a spring to give it button 1, 2, 3 or none  (B)", func(): set_wiring(not wiring), true, TOOL)
 	_mode_buttons["build"].set_pressed_no_signal(true)
 	tools.add_child(_gap(6))
@@ -901,12 +1088,13 @@ func _build_ui() -> void:
 	spin_row.add_theme_constant_override("separation", 5)
 	spin_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tools.add_child(spin_row)
-	_tool(spin_row, "turn", "Turn the part round  (R)", rotate_part.bind("turn"), false, TOOL)
+	_add_pad_badge(_tool(spin_row, "turn", "Turn the part round  (R)", rotate_part.bind("turn"), false, TOOL), "Y", Color("#ffc93c"))
 	_tool(spin_row, "tip", "Tip the part over, away from you  (T)", rotate_part.bind("tip"), false, TOOL)
 	_tool(spin_row, "roll", "Roll the part sideways  (Y)", rotate_part.bind("roll"), false, TOOL)
 	_mirror_button = _tool(tools, "mirror", "Mirror: build both sides at once  (M)", func(): set_mirror(not mirror_on), true, TOOL)
+	_add_pad_badge(_mirror_button, "R3", Color.WHITE)
 	tools.add_child(_gap(6))
-	_tool(tools, "undo", "Undo  (Ctrl+Z)", undo, false, TOOL)
+	_add_pad_badge(_tool(tools, "undo", "Undo  (Ctrl+Z)", undo, false, TOOL), "Back", Color.WHITE)
 	_tool(tools, "clear", "Start again (Undo brings it back)", func():
 		_snapshot()
 		clear()
@@ -933,6 +1121,7 @@ func _build_ui() -> void:
 	_tool(top, "load", "Load a vehicle", _open_gallery)
 	var drive := _tool(top, "drive", "Test drive!  (G)", _test_drive)
 	drive.custom_minimum_size = Vector2(TILE * 1.6, TILE)
+	_add_pad_badge(drive, "Start", Color.WHITE)
 	drive.add_theme_stylebox_override("normal", _tile_style(Color("#2f7a3a"), Color("#5fd35f"), 3))
 	drive.add_theme_stylebox_override("hover", _tile_style(Color("#3a9447"), Color("#9dff9d"), 3))
 
@@ -1010,6 +1199,21 @@ func _build_ui() -> void:
 	_toast.add_theme_color_override("font_outline_color", Color.BLACK)
 	_toast.modulate.a = 0.0
 	ui.add_child(_toast)
+
+	_lb_badge = _add_pad_badge(null, "LB", Color.WHITE)
+	_rb_badge = _add_pad_badge(null, "RB", Color.WHITE)
+
+	# The gamepad cursor: a ring with a dot, white with a dark edge so it shows up on
+	# any background. Hidden until the pad is used. Added late so it's drawn on top.
+	_cursor = Control.new()
+	_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cursor.visible = false
+	_cursor.draw.connect(func():
+		_cursor.draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 40, Color.BLACK, 6.0, true)
+		_cursor.draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 40, Color.WHITE, 3.0, true)
+		_cursor.draw_circle(Vector2.ZERO, 4.0, Color.BLACK)
+		_cursor.draw_circle(Vector2.ZERO, 2.5, Color("#ffd070")))
+	ui.add_child(_cursor)
 
 	# A little bin (remove mode) or push button (wire mode) that follows the mouse.
 	_cursor_icon = Icon.make("remove", 34)

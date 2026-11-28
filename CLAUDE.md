@@ -29,11 +29,13 @@ vehicle/part_catalog.gd  PartCatalog: loads parts/blueprints JSON, saves to user
 vehicle/part_visuals.gd  PartVisuals: meshes per part (shared by garage and test map), icon()
 garage/garage.gd         garage editor (parts = Array of placed parts; part_at()/parts_in() look up cells): modes (build / remove (X) / wire (B): what a left click does), ghost placement,
                          red highlight in remove mode (with what would fall off), falling-off parts, rotate, mirror mode (M), undo, save, load gallery (photos),
-                         status pictures (_update_info), missions; UI is built in code (_build_ui). PICTURES NOT
+                         status pictures (_update_info), missions, gamepad (on-screen cursor pad_cursor goes through the same _pick() as the mouse;
+                         A = pad_click() presses the button under it (button_at()); using_pad = last device, shows pad badges;
+                         garage_* actions in world/input_setup.gd); UI is built in code (_build_ui). PICTURES NOT
                          WORDS: the main player is 6 and can't read yet; words go in tooltips only
 garage/ui_icon.gd        UiIcon: button pictures drawn with shapes in _draw() (build, remove, wire, rotate, ...)
 garage/thumbnails.gd     Thumbnails: renders a part or blueprint in its own SubViewport, for button photos
-garage/garage_camera.gd  orbit camera (right-drag, scroll, middle-drag, Q/E and arrows)
+garage/garage_camera.gd  orbit camera (right-drag, scroll, middle-drag, Q/E and arrows; pad: right stick, triggers zoom)
 garage/garage.tscn       floor grid, light, FRONT arrow; parts go under the Build node
 world/test_map.tscn      driving level: CSG ground (pond pit + boat ramps, hills, walls), jump ramp,
                          Pond (Water), crate stacks, Spawn, ChaseCamera, HUD
@@ -149,7 +151,7 @@ Individual tests (run `godot --headless --path . --import` once first; it genera
 | Test | Command (from repo root) | Needs a display? |
 |---|---|---|
 | Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|forklift\|buggy_battery\|winged_buggy\|plane\|hopper\|plate_deck\|drone\|drone_wd\|button_sled\|submarine\|helicopter\|tail_rotor_buggy\|tail_rotor_wired\|res://path.json> <straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|battery\|jump\|fly\|hop\|kick\|hover\|drone\|hold\|tail\|lift\|tailbutton>` | no |
-| Garage clicks (thin parts, wiring a spring, save/load, test drive, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, the Submarine Hull (cells, seat/motor, remove), every blueprint attached) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
+| Garage clicks (thin parts, wiring a spring, save/load, test drive, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, the Submarine Hull (cells, seat/motor, remove), every blueprint attached, gamepad: cursor, A/B/X/Y, LB/RB, A on a button, camera, badges, Start) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
 | Grid rules (unit test: thin faces, footprints, touching, slots, what stays attached, every blueprint in one piece, vehicle left-behind parts) | `godot --headless --path . --script res://tests/grid_test.gd` (under 1 s) | no |
 | Mission autopilot | `godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json [out_dir]` (expect gold, about 11.7 s; screenshots need Xvfb) | no |
 | Mission, carrying | same, with `-- res://tests/blueprints/carrier.json carry`: puts the crate in the trays at the start, fails if it isn't still in them at the finish (expect gold, about 9.9 s) | no |
@@ -188,10 +190,10 @@ Presets live in `tests/screenshot_presets.json`. Each one loads its scene fresh.
 | `mission` | Mission scene to play in the test map. |
 | `vehicle` | `{position, yaw}` (yaw in degrees): moves the spawned vehicle. |
 | `hold` | Input actions held down while simulating, e.g. `["accelerate"]`. |
-| `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `remove_mode` (garage: red highlight on the part at `cell`), `load_gallery` (garage: opens the load pictures), `press_button` (test map: presses accessory `button` after `after` seconds). |
+| `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `remove_mode` (garage: red highlight on the part at `cell`), `load_gallery` (garage: opens the load pictures), `gamepad` (garage: pad cursor and badges; `"wire": true` adds wire mode), `press_button` (test map: presses accessory `button` after `after` seconds). |
 | `seconds` | How long to simulate before the shot. |
 
-The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_wiring`, `garage_remove`, `garage_load`, `plane_flying`, `drone_flying`, `submarine_pond`, `helicopter_lift`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
+The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_wiring`, `garage_remove`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `submarine_pond`, `helicopter_lift`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
 
 **Colours look flatter than on real hardware.** Under xvfb, Godot runs the Compatibility (OpenGL) renderer on llvmpipe (software rendering): no Forward+ lighting, weaker shading, and distant ground washes out in the fog. Judge layout, framing, UI and presence of objects, not exact colour or lighting quality.
 

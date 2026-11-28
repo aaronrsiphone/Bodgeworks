@@ -19,6 +19,37 @@ static func ensure_actions() -> void:
 	_action("accessory_2", [_key(KEY_2), _button(JOY_BUTTON_X)])
 	_action("accessory_3", [_key(KEY_3), _button(JOY_BUTTON_B)])
 
+	# --- Garage (building with a gamepad) ---
+	# The mouse and keyboard keys for building are handled in garage.gd, so most of
+	# these are pad-only. The garage looks at whichever was used last.
+	# Left stick moves the on-screen cursor; the D-pad steps it about one cell.
+	_action("garage_cursor_left", [_axis(JOY_AXIS_LEFT_X, -1.0)])
+	_action("garage_cursor_right", [_axis(JOY_AXIS_LEFT_X, 1.0)])
+	_action("garage_cursor_up", [_axis(JOY_AXIS_LEFT_Y, -1.0)])
+	_action("garage_cursor_down", [_axis(JOY_AXIS_LEFT_Y, 1.0)])
+	_action("garage_step_left", [_button(JOY_BUTTON_DPAD_LEFT)])
+	_action("garage_step_right", [_button(JOY_BUTTON_DPAD_RIGHT)])
+	_action("garage_step_up", [_button(JOY_BUTTON_DPAD_UP)])
+	_action("garage_step_down", [_button(JOY_BUTTON_DPAD_DOWN)])
+	# Right stick (and the arrow keys) turn the camera; triggers zoom.
+	_action("garage_orbit_left", [_key(KEY_LEFT), _axis(JOY_AXIS_RIGHT_X, -1.0)])
+	_action("garage_orbit_right", [_key(KEY_RIGHT), _axis(JOY_AXIS_RIGHT_X, 1.0)])
+	_action("garage_orbit_up", [_key(KEY_UP), _axis(JOY_AXIS_RIGHT_Y, -1.0)])
+	_action("garage_orbit_down", [_key(KEY_DOWN), _axis(JOY_AXIS_RIGHT_Y, 1.0)])
+	_action("garage_zoom_in", [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)])
+	_action("garage_zoom_out", [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)])
+	# Buttons. Start (the "garage" action above) is Test Drive. A also presses
+	# whichever on-screen button the cursor is over, so tip, roll, wire, save and
+	# load need no button of their own.
+	_action("garage_place", [_button(JOY_BUTTON_A)])
+	_action("garage_remove", [_button(JOY_BUTTON_B)])
+	_action("garage_rotate", [_button(JOY_BUTTON_Y)])
+	_action("garage_remove_mode", [_button(JOY_BUTTON_X)]) # like the X key
+	_action("garage_prev_part", [_button(JOY_BUTTON_LEFT_SHOULDER)])
+	_action("garage_next_part", [_button(JOY_BUTTON_RIGHT_SHOULDER)])
+	_action("garage_mirror", [_button(JOY_BUTTON_RIGHT_STICK)]) # press the right stick in
+	_action("garage_undo", [_button(JOY_BUTTON_BACK)])
+
 
 static func _action(action: StringName, events: Array) -> void:
 	if InputMap.has_action(action):
