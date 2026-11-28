@@ -12,6 +12,10 @@ A father–son hackathon project: a physics sandbox where you bolt parts togethe
 | **The garage:** snap parts together like Lego | **Floats and propellers:** swim across the pond |
 | ![Pushing the crate in the Special Delivery mission](docs/images/mission-pushing.jpg) | ![Mission complete with a gold medal](docs/images/mission-delivered.jpg) |
 | **Special Delivery:** get the crate to the far side | **Beat the clock:** gold, silver or bronze |
+| ![The Crane lifting a crate with its winch](docs/images/crane-lifting.jpg) | ![The Grapple Buggy shooting its grappling hook](docs/images/grapple-hook.jpg) |
+| **Winch:** lower the hook, catch a crate, lift it | **Grappling hook:** shoot it, then reel yourself in |
+| ![The Helicopter in the garage, built on a Helicopter Cabin](docs/images/garage-helicopter.jpg) | ![The Helicopter flying over the test map](docs/images/helicopter-flying.jpg) |
+| **Big body parts:** seat, motor and battery built in | **Helicopters:** the flight computer keeps it level |
 
 *Screenshots are from Godot's basic Compatibility renderer, so the colours look flatter than they do on a normal graphics card.*
 
@@ -24,6 +28,8 @@ New here? **[Getting started](docs/getting-started.md)** takes you from nothing 
 - A first mission, **Special Delivery**, with gold, silver and bronze times.
 - A test map with a jump ramp, a pond, crates and hills.
 - Wheel suspension, floating, and propellers that steer (water propellers push only in water, air propellers mostly in air).
+- Planes, helicopters, drones and a submarine, built on big body parts that come with a seat, motor and battery inside.
+- Accessory buttons for springs, a **winch** that lifts crates, and a **grappling hook** that pulls you along.
 - New parts can be added by editing JSON.
 
 **Next up:** see what the playtesters (one dad, one son) ask for.

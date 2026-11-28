@@ -2,6 +2,21 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-28 — Winch, grappling hook, and body parts that come complete (#69)
+
+### Added
+- **Winch:** wire it to a button. Tap to lower the hook: it catches any crate it touches. Hold to lift, tap to drop, tap again to bring the hook home. (#68)
+- **Grappling Hook:** tap to shoot the hook forwards. It sticks to crates, the ground and walls. Hold to reel in and pull yourself (or the crate) along. (#68)
+- **New starters:** the **Crane** (a buggy with a winch on an arm) and the **Grapple Buggy**.
+
+### Changed
+- The **Submarine Hull**, **Plane Body** and **Helicopter Cabin** now have a seat, an electric motor and a battery built in, so you don't have to stick a motor on the outside. You can still add more for extra power or charge. (#57)
+- The starter **Plane** and **Helicopter** lost their stuck-on motor. The Helicopter has **four** lift rotors now, in a square over the middle of its weight.
+- Parked vehicles hold still: with no throttle, the wheels stop a slow creep (a front-heavy crane used to roll forwards on its own).
+
+### Under the hood
+- `winch` behaviour in `parts.json` (`force`, `rope`, `reel_speed`, `pay_speed`, `shoot_speed`, `grab_world`). The hook is its own rigid body; the rope is a capped, damped, pull-only spring force, not a joint. `_run_winches()` in `vehicle.gd`, `PARK_SPEED` for the parking hold. New drive scenarios `crane winch` and `grapple_buggy grapple`; screenshot presets `garage_crane`, `garage_grapple`, `crane_lifting`, `grapple_shot` and a `winch_lift` action. The flight computer loses lift when the rotors' middle is far from the weight's middle (to fix in #55).
+
 ## 2026-11-28 — Big body parts: submarine, plane body, helicopter cabin, tail boom (#46)
 
 ### Added
