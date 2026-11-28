@@ -1,23 +1,30 @@
 extends Node3D
 ## The garage: build vehicles out of parts like Lego.
 ##
-##   Left click   place the see-through "ghost" part
-##   Right click  remove the part under the mouse
+##   Left click   place the see-through "ghost" part (in remove mode: remove the part)
+##   Right click  remove the part under the mouse (in any mode)
+##   X            remove mode: left clicks take parts away (no right click needed)
+##   Esc          back to build mode
 ##   Right drag   turn the camera      Scroll  zoom      Middle drag  slide
-##   1-9          pick a part          R       rotate the part
+##   1-9          pick a part
+##   R / T / Y    turn the part round / tip it over / roll it (24 ways in all)
 ##   Ctrl+Z       undo                 G       test drive
 ##   M            mirror mode: every part you add or remove gets a twin on the other side
 ##   B            wire mode: click a part (like a spring) to give it button 1, 2, 3 or none
 ##
 ## Gamepad (Xbox layout; the actions are in world/input_setup.gd):
 ##   Left stick   move the cursor      D-pad   step the cursor about one cell
-##   A            add part             B       remove part      Y   rotate
-##   LB / RB      previous / next part X       wire mode        Press right stick: mirror
+##   A            click: presses the on-screen button under the cursor, or does what a
+##                left click does (add, remove or wire, by mode)
+##   B            remove the part under the cursor (like right click)
+##   X            remove mode          Y       turn the part
+##   LB / RB      previous / next part Press right stick: mirror
 ##   Right stick  turn the camera      Triggers zoom
 ##   Back         undo                 Start   test drive
 ## The cursor is a ring on the screen that works just like the mouse pointer, so it
 ## snaps to faces the same way (onto plates, onto big parts, mirror mode and all).
-## The screen shows pad hints when the pad was the last thing you touched.
+## When the pad was the last thing you touched, little pad-button badges show on
+## the buttons they work (X on remove, Y on turn, LB / RB on the parts either side...).
 
 const BUDGET := 60 # most parts a vehicle can have
 const LIMIT := 12 # how far from the middle you can build (in cells)
@@ -37,8 +44,13 @@ var parts: Array[Dictionary] = []
 var part_ids: Array[String] = []
 var selected := ""
 var rot := 0
-## Wire mode: clicks set a part's accessory button instead of adding parts.
-var wiring := false
+## What a left click does: "build" adds parts, "remove" takes them away,
+## "wire" sets a part's accessory button.
+var mode := "build"
+## Wire mode is on. (Tests and older code ask for this.)
+var wiring: bool:
+	get:
+		return mode == "wire"
 
 ## Mirror mode. The mirror line sits at x = mirror_x2 / 2. We store it doubled so it is
 ## always a whole number: even = through the middle of a cell, odd = on the edge between two.
@@ -55,12 +67,14 @@ var _ghost_ok := false
 var _ghost_reason := ""
 var _right_down := false
 
-var _info: RichTextLabel
-var _help: Label
-var _wire_button: Button
+var _status: HBoxContainer # top left: pictures that say how the vehicle is doing
+var _mode_buttons := {} # "build", "remove", "wire" -> Button
 var _name_edit: LineEdit
-var _load_menu: OptionButton
+var _gallery: Control # the "load a vehicle" picture grid, while it's open
 var _part_buttons := {}
+var _cursor_icon: UiIcon # a little bin or bolt next to the mouse in remove and wire mode
+var _highlighted: Array = [] # part nodes shown red because remove mode is pointing at them
+var _remove_material: StandardMaterial3D
 var _toast: Label
 var _toast_time := 0.0
 var _bad_material: StandardMaterial3D
@@ -70,19 +84,26 @@ var _bad_material: StandardMaterial3D
 @export var pad_cursor_speed := 0.7
 ## Stick tilt smaller than this is ignored (worn sticks drift a little).
 @export var pad_deadzone := 0.2
-## True when the gamepad was used last: the cursor ring and pad hints show.
+## True when the gamepad was used last: the cursor ring and pad badges show.
 var using_pad := false
 ## Where the pad cursor is on the screen, in pixels.
 var pad_cursor := Vector2.ZERO
+var _ui: Control # everything on screen, so A can find the button under the cursor
 var _cursor: Control # the ring drawn at pad_cursor
-var _undo_button: Button
-var _drive_button: Button
+var _pad_badges: Array[Label] = [] # "X", "Y", "Start"... on the buttons; shown in pad mode
+var _lb_badge: Label # sits on the part LB would pick
+var _rb_badge: Label # sits on the part RB would pick
 
 
 func _ready() -> void:
 	_bad_material = StandardMaterial3D.new()
 	_bad_material.albedo_color = Color(1, 0.2, 0.2, 0.45)
 	_bad_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_remove_material = StandardMaterial3D.new()
+	_remove_material.albedo_color = Color(1, 0.25, 0.2, 0.7)
+	_remove_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_remove_material.emission_enabled = true
+	_remove_material.emission = Color(0.6, 0.05, 0.0)
 
 	for id in PartCatalog.parts().keys():
 		part_ids.append(id)
@@ -190,33 +211,33 @@ func _update_badge(part: Dictionary) -> void:
 
 
 func set_wiring(on: bool) -> void:
-	wiring = on
-	if _wire_button:
-		_wire_button.set_pressed_no_signal(on)
+	set_mode("wire" if on else "build")
+
+
+## Switch what a left click does: "build", "remove" or "wire".
+func set_mode(new_mode: String) -> void:
+	mode = new_mode
+	for m in _mode_buttons:
+		_mode_buttons[m].set_pressed_no_signal(m == mode)
 	for part in parts:
-		_update_badge(part)
-	_help.text = _help_text()
-	_help.add_theme_color_override("font_color", Color("#ffd070") if on else Color.WHITE)
+		_update_badge(part) # wire mode shows "–" badges on parts that could be wired
+	if _cursor_icon:
+		_cursor_icon.visible = mode != "build"
+		_cursor_icon.kind = "remove" if mode == "remove" else "wire"
 	_update_ghost()
-
-
-func _help_text() -> String:
-	if using_pad:
-		if wiring:
-			return "WIRE MODE:  A on a spring picks its button (1, 2, 3, off)     B: unwire     X: done"
-		return "Left stick: cursor   D-pad: step   A: add   B: remove   Y: rotate   LB/RB: pick part   Right stick: camera   Triggers: zoom   X: wire   Press right stick: mirror   Back: undo"
-	if wiring:
-		return "WIRE MODE:  left click a spring to pick its button (1, 2, 3, off)     Right click: unwire     B: done"
-	return "Left click: add part     Right click: remove     Right drag: turn camera     Scroll: zoom     R: rotate     M: mirror     B: wire buttons     Ctrl+Z: undo"
 
 
 func remove(part: Dictionary) -> void:
 	if parts.has(part):
+		# queue_free() only happens at the end of the frame, so stop the mouse ray
+		# hitting it right now (or remove mode would light up a part that's gone).
+		part.node.collision_layer = 0
 		part.node.queue_free()
 		parts.erase(part)
 
 
 func clear() -> void:
+	_highlighted = []
 	for part in parts.duplicate():
 		remove(part)
 
@@ -298,13 +319,11 @@ func mirror_of(id: String, cell: Vector3i, r: int) -> Dictionary:
 	return {"cell": lowest - twin_lowest, "rot": twin_rot}
 
 
-## A mirror swaps left and right, so a part turned to face left (1) faces right (3) in
-## the mirror. Facing forward (0) or backward (2) stays the same.
-## Anything above 3 (e.g. pointing down or up) has no left or right, so it stays too.
+## A mirror swaps left and right, so a part turned to face left faces right in the
+## mirror. Forward, back, up and down stay the same. (Flip, turn, flip back.)
 static func mirror_rot(r: int) -> int:
-	if r < 0 or r > 3:
-		return r
-	return (4 - r) % 4
+	var flip := Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1))
+	return PartCatalog.rot_index(flip * PartCatalog.rot_basis(r) * flip)
 
 
 func set_mirror(on: bool) -> void:
@@ -390,6 +409,7 @@ func undo() -> void:
 	if _undo.is_empty():
 		_say("Nothing to undo")
 		return
+	_highlighted = [] # those part nodes are about to be replaced
 	_load_blueprint(_undo.pop_back())
 
 
@@ -421,7 +441,7 @@ func _input(event: InputEvent) -> void:
 		set_using_pad(false) # a real nudge of the mouse, not a tiny wobble
 
 
-## Switch the hints, button labels and cursor ring between pad and mouse/keyboard.
+## Show or hide the cursor ring and the pad-button badges.
 func set_using_pad(on: bool) -> void:
 	if on == using_pad:
 		return
@@ -431,34 +451,31 @@ func set_using_pad(on: bool) -> void:
 		pad_cursor = camera.unproject_position(camera.focus)
 	_cursor.visible = on
 	_cursor.position = pad_cursor
-	_help.text = _help_text()
-	_wire_button.text = "Wire (X)" if on else "Wire (B)"
-	_mirror_button.text = "Mirror (R3)" if on else "Mirror (M)"
-	_undo_button.text = "Undo (Back)" if on else "Undo"
-	_drive_button.text = "  Test Drive! (Start)  " if on else "  Test Drive! (G)  "
+	for b in _pad_badges:
+		b.visible = on
+	_update_part_badges()
 	_update_ghost()
 
 
 ## Gamepad buttons. (Sticks and triggers are read every frame in _process.)
 func _pad_button(event: InputEvent) -> void:
 	if event.is_action_pressed("garage_place"):
-		if wiring:
-			_try_wire(1)
-		else:
-			_try_place()
+		pad_click()
 	elif event.is_action_pressed("garage_remove"):
-		if wiring:
+		if _gallery:
+			_close_gallery()
+		elif wiring:
 			_try_wire(0)
 		else:
 			_try_remove()
 	elif event.is_action_pressed("garage_rotate"):
-		_rotate()
+		rotate_part("turn")
 	elif event.is_action_pressed("garage_prev_part"):
 		_cycle_part(-1)
 	elif event.is_action_pressed("garage_next_part"):
 		_cycle_part(1)
-	elif event.is_action_pressed("garage_wire"):
-		set_wiring(not wiring)
+	elif event.is_action_pressed("garage_remove_mode"):
+		set_mode("build" if mode == "remove" else "remove")
 	elif event.is_action_pressed("garage_mirror"):
 		set_mirror(not mirror_on)
 	elif event.is_action_pressed("garage_undo"):
@@ -473,16 +490,52 @@ func _pad_button(event: InputEvent) -> void:
 			move_pad_cursor(step * _cell_size_on_screen())
 
 
-func _rotate() -> void:
-	rot = (rot + 1) % PartCatalog.rot_count(PartCatalog.get_part(selected))
-	_update_ghost()
+## The A button: like a left click where the pad cursor is. Over an on-screen
+## button it presses that button; over the garage it adds, removes or wires.
+func pad_click() -> void:
+	var b := button_at(pad_cursor)
+	if b:
+		b.pressed.emit()
+	elif _gallery:
+		_close_gallery() # like clicking outside the picture box
+	else:
+		match mode:
+			"wire": _try_wire(1)
+			"remove": _try_remove()
+			_: _try_place()
+
+
+## The on-screen button at this point, or null. While the load gallery is open,
+## only its buttons count (it covers everything else).
+func button_at(point: Vector2) -> Button:
+	var root: Control = _gallery if _gallery else _ui
+	var found: Button = null
+	for b in root.find_children("*", "Button", true, false):
+		# Later buttons are drawn on top, so the last one that matches wins.
+		if b.is_visible_in_tree() and b.get_global_rect().has_point(point):
+			found = b
+	return found
 
 
 ## Pick the next (+1) or previous (-1) part in the list, wrapping round.
 func _cycle_part(dir: int) -> void:
-	var i := (part_ids.find(selected) + dir + part_ids.size()) % part_ids.size()
-	_select(part_ids[i])
+	_select(part_ids[(part_ids.find(selected) + dir + part_ids.size()) % part_ids.size()])
 	_say(PartCatalog.get_part(selected).get("name", selected))
+
+
+## Put the LB and RB badges on the parts either side of the selected one.
+func _update_part_badges() -> void:
+	if _lb_badge == null or selected == "":
+		return
+	var i := part_ids.find(selected)
+	for pair in [[_lb_badge, -1], [_rb_badge, 1]]:
+		var badge: Label = pair[0]
+		var target: Button = _part_buttons[part_ids[(i + pair[1] + part_ids.size()) % part_ids.size()]]
+		if badge.get_parent() != target:
+			if badge.get_parent():
+				badge.get_parent().remove_child(badge)
+			target.add_child(badge)
+		badge.visible = using_pad
 
 
 ## Move the pad cursor by this many pixels, keeping it on the screen.
@@ -515,10 +568,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			if wiring:
-				_try_wire(1)
-			else:
-				_try_place()
+			match mode:
+				"wire": _try_wire(1)
+				"remove": _try_remove()
+				_: _try_place()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			if event.pressed:
 				_right_down = true
@@ -536,11 +589,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_Z and event.ctrl_pressed:
 			undo()
 		elif event.keycode == KEY_R:
-			_rotate()
+			rotate_part("turn")
+		elif event.keycode == KEY_T:
+			rotate_part("tip")
+		elif event.keycode == KEY_Y:
+			rotate_part("roll")
 		elif event.keycode == KEY_M:
 			set_mirror(not mirror_on)
 		elif event.keycode == KEY_B:
 			set_wiring(not wiring)
+		elif event.keycode == KEY_X or event.keycode == KEY_DELETE:
+			set_mode("build" if mode == "remove" else "remove")
+		elif event.keycode == KEY_ESCAPE:
+			if _gallery:
+				_close_gallery()
+			else:
+				set_mode("build")
 		elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
 			var i: int = event.keycode - KEY_1
 			if i < part_ids.size():
@@ -598,7 +662,9 @@ func _try_wire(step: int) -> void:
 func _try_remove() -> void:
 	var hit := _pick()
 	if hit.has("part"):
+		_set_highlight([]) # the highlighted part is about to go
 		remove_part(hit.part)
+		_update_ghost() # highlight whatever is under the mouse now
 
 
 ## Remove whatever part fills this cell (see part_at).
@@ -614,33 +680,44 @@ func remove_part(part: Dictionary) -> void:
 	if not parts.has(part):
 		return
 	_snapshot()
-	var attached_before := _attached()
+	var goes := what_goes(part)
+	for p in goes.removed:
+		remove(p)
+	for p in goes.fell:
+		_fall_off(p)
+	var n: int = goes.fell.size()
+	if n > 0:
+		_say("%d part%s fell off: nothing was holding %s on" % [n, "" if n == 1 else "s", "it" if n == 1 else "them"])
+	_changed()
+
+
+## What removing this part would take away, without doing it:
+##   "removed": the part, and its mirror twin in mirror mode
+##   "fell":    parts that would lose their only link to the seat and fall off
+## Parts that were already loose (from an older save) aren't counted as falling.
+func what_goes(part: Dictionary) -> Dictionary:
+	var removed := [part]
 	var twin := mirror_of(part.part, part.cell, part.rot)
 	if mirror_on and twin.cell != part.cell:
 		for other in parts_in(twin.cell):
 			if other.part == part.part and other.cell == twin.cell:
-				remove(other)
+				removed.append(other)
 				break
-	remove(part)
-	# Parts that were attached before and aren't now have lost their support.
-	# (Parts that were already loose, from an older save, are left alone.)
-	var attached_after := _attached()
+	var attached_before := _attached(parts)
+	var rest := parts.filter(func(p): return not removed.has(p))
+	var attached_after := _attached(rest)
 	var fell := []
-	for p in parts:
+	for p in rest:
 		if attached_before.has(p.node) and not attached_after.has(p.node):
 			fell.append(p)
-	for p in fell:
-		_fall_off(p)
-	if not fell.is_empty():
-		_say("%d part%s fell off: nothing was holding %s on" % [fell.size(), "" if fell.size() == 1 else "s", "it" if fell.size() == 1 else "them"])
-	_changed()
+	return {"removed": removed, "fell": fell}
 
 
 ## The parts joined to the seat (see PartCatalog.main_group), as {part's node: true}.
-func _attached() -> Dictionary:
+func _attached(list: Array) -> Dictionary:
 	var out := {}
-	for i in PartCatalog.main_group(parts):
-		out[parts[i].node] = true
+	for i in PartCatalog.main_group(list):
+		out[list[i].node] = true
 	return out
 
 
@@ -662,7 +739,7 @@ func _pick() -> Dictionary:
 	var dir := camera.project_ray_normal(mouse)
 	var query := PhysicsRayQueryParameters3D.create(from, from + dir * 300.0)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty() and hit.collider.has_meta("part"):
+	if not hit.is_empty() and hit.collider.has_meta("part") and parts.has(hit.collider.get_meta("part")):
 		# The new part goes in the cell just outside the face you clicked. For a
 		# block that's the next cell; for the top of a plate it's the plate's own
 		# cell (the empty space above it), so a block sits right on the plate.
@@ -683,9 +760,21 @@ func _pick() -> Dictionary:
 func _update_ghost() -> void:
 	if _ghost == null:
 		return
-	# The pad cursor can't press on-screen buttons, so it never counts as "over the UI".
-	var over_ui := not using_pad and get_viewport().gui_get_hovered_control() != null
-	var hit := {} if over_ui or wiring else _pick()
+	var over_ui := button_at(pad_cursor) != null if using_pad else get_viewport().gui_get_hovered_control() != null
+	var hit := {} if over_ui or mode == "wire" else _pick()
+	if mode == "remove":
+		# No ghost: instead the part under the mouse turns red, with its mirror twin
+		# and anything that would fall off with it, so you can see before you click.
+		_ghost.visible = false
+		_mirror_ghost.visible = false
+		var going := []
+		if hit.has("part"):
+			var goes := what_goes(hit.part)
+			for p in goes.removed + goes.fell:
+				going.append(p.node)
+		_set_highlight(going)
+		return
+	_set_highlight([])
 	if not hit.has("place_cell"):
 		_ghost.visible = false
 		_mirror_ghost.visible = false
@@ -706,10 +795,23 @@ func _update_ghost() -> void:
 			mi.material_override = mi.get_meta("ghost_material") if _ghost_ok else _bad_material
 
 
+## Turn these parts red (and every other part back to normal). `nodes` are the
+## parts' StaticBody3D nodes.
+func _set_highlight(nodes: Array) -> void:
+	if nodes == _highlighted:
+		return
+	for node in _highlighted + nodes:
+		if not is_instance_valid(node):
+			continue # already removed
+		for mi in node.find_children("*", "MeshInstance3D", true, false):
+			mi.material_override = _remove_material if node in nodes else null
+	_highlighted = nodes
+
+
 func _select(id: String) -> void:
 	selected = id
-	if wiring:
-		set_wiring(false) # picking a part means you want to build again
+	if mode != "build":
+		set_mode("build") # picking a part means you want to build again
 	if _ghost:
 		_ghost.queue_free()
 		_mirror_ghost.queue_free()
@@ -717,6 +819,7 @@ func _select(id: String) -> void:
 	_mirror_ghost = _make_ghost(id)
 	for pid in _part_buttons:
 		_part_buttons[pid].button_pressed = pid == id
+	_update_part_badges()
 	_update_ghost()
 
 
@@ -755,23 +858,17 @@ func _test_drive() -> void:
 	Game.test_drive(to_blueprint())
 
 
-func _process(delta: float) -> void:
-	if using_pad:
-		var stick := Input.get_vector("garage_cursor_left", "garage_cursor_right", "garage_cursor_up", "garage_cursor_down", pad_deadzone)
-		# Squared: a small tilt moves slowly for fine aiming, full tilt moves fast.
-		var speed := pad_cursor_speed * get_viewport().get_visible_rect().size.y
-		if stick != Vector2.ZERO:
-			move_pad_cursor(stick * stick.length() * speed * delta)
-		else:
-			_update_ghost() # the camera may be turning under the cursor
-	if _toast_time > 0.0:
-		_toast_time -= delta
-		_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
+# --- how the vehicle is doing (top left) -------------------------------------
+# Pictures instead of sentences, so you can read them before you can read.
+# Hover over one to see the words (for grown-ups).
 
+## Part photos for the "you're missing this" warnings, taken once.
+var _missing_photos := {}
 
-# --- info panel ------------------------------------------------------------
 
 func _update_info() -> void:
+	if _status == null:
+		return
 	var mass := 0.0
 	var buoyancy := 0.0
 	var power := 0.0
@@ -791,32 +888,130 @@ func _update_info() -> void:
 		if PartCatalog.uses_button(def) and part.button == 0:
 			count["unwired"] = count.get("unwired", 0) + 1
 
-	var t := "[font_size=24][b]%s[/b][/font_size]\n" % _name_edit.text
-	t += "Parts: %d / %d     Weight: %d kg\n" % [parts.size(), BUDGET, roundi(mass)]
-	if parts.size() > 0:
-		t += ("[color=#7fd4ff]Floats in water[/color]\n" if buoyancy > mass else "[color=#b0b0b0]Sinks in water[/color]\n")
-		# Power-to-weight: how much engine power each kg of vehicle gets.
-		# Higher = faster. Extra engines add power AND weight.
-		t += "Power: %d per kg\n" % roundi(power / mass)
+	for c in _status.get_children():
+		c.queue_free()
+	# How many parts you've used: a bar that fills up.
+	_chip("parts", float(parts.size()) / BUDGET, Color("#e0b878"),
+		"%s\nParts: %d / %d     Weight: %d kg" % [_name_edit.text, parts.size(), BUDGET, roundi(mass)])
 	if parts.is_empty():
-		t += "[color=#ffd070]Click the floor to start building![/color]\n"
+		_flash_hint()
+		return
+	if buoyancy > mass:
+		_chip("float", -1, Color.WHITE, "Floats in water")
 	else:
-		if not count.has("seat"):
-			t += "[color=#ff8080]No seat: nobody can drive it![/color]\n"
-		if not count.has("engine"):
-			t += "[color=#ff8080]No engine: it won't go![/color]\n"
-		var f := Vehicle.fuel_for(defs)
+		_chip("sink", -1, Color.WHITE, "Sinks in water")
+	# Power-to-weight: how much engine power each kg of vehicle gets. Higher = faster.
+	# Extra engines add power AND weight. A full bar is 150 per kg.
+	var per_kg := power / mass
+	_chip("power", per_kg / 150.0, Color("#ff9a3c"), "Power: %d per kg (more = faster)" % roundi(per_kg))
+	var f := Vehicle.fuel_for(defs)
+	if f.use > 0.0:
+		# A full bar is 5 minutes of full throttle.
 		var secs := Vehicle.fuel_seconds(f.capacity, f.use)
-		if f.use > 0.0:
-			t += "Fuel: %d s at full throttle%s\n" % [roundi(secs), "" if f.tanks > 0 else " (seat reserve; a Fuel Tank adds more)"]
-		if not count.has("wheel") and not count.has("thrust"):
-			t += "[color=#ff8080]No wheels or propellers: it can't move![/color]\n"
-		var loose := parts.size() - PartCatalog.main_group(parts, true).size()
-		if loose > 0:
-			t += "[color=#ff8080]%d part(s) aren't touching the vehicle: they'll fall off[/color]\n" % loose
-		if count.has("unwired"):
-			t += "[color=#ffd070]%d part(s) not wired to a button: press B[/color]\n" % count.unwired
-	_info.text = t
+		_chip("fuel", secs / 300.0, Color("#3fa34d"), "Fuel: %d s at full throttle%s" % [roundi(secs), "" if f.tanks > 0 else " (seat reserve; a Fuel Tank adds more)"])
+
+	# Missing pieces: the part's photo with a big red cross on it.
+	if not count.has("seat"):
+		_missing("seat", "No seat: nobody can drive it!")
+	if not count.has("engine"):
+		_missing("engine", "No engine: it won't go!")
+	if not count.has("wheel") and not count.has("thrust"):
+		_missing("wheel", "No wheels or propellers: it can't move!")
+	# Parts not touching the rest of the vehicle (from an older save): they'd be left
+	# behind when you drive. The parts picture with a red number on it.
+	var loose := parts.size() - PartCatalog.main_group(parts, true).size()
+	if loose > 0:
+		var loose_chip := _chip("parts", -1, Color.WHITE, "%d part(s) aren't touching the vehicle: they'll fall off when you drive" % loose)
+		loose_chip.add_child(_badge(str(loose), Color("#ff5a4f")))
+	if count.has("unwired"):
+		var tip := "%d part(s) not wired to a button: use the lightning tool (B)" % count.unwired
+		var chip := _chip("wire", -1, Color.WHITE, tip)
+		chip.add_child(_badge("?", Color("#ff5a4f")))
+
+
+## One picture in the status row. `fill` 0..1 adds a bar under it (-1 = no bar).
+func _chip(kind: String, fill: float, bar_color: Color, tip: String) -> Control:
+	var box := VBoxContainer.new()
+	box.tooltip_text = tip
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_theme_constant_override("separation", 2)
+	box.add_child(UiIcon.make(kind, 48))
+	if fill >= 0.0:
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.max_value = 1.0
+		bar.value = clampf(fill, 0.04, 1.0)
+		bar.custom_minimum_size = Vector2(48, 10)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var fg := StyleBoxFlat.new()
+		fg.bg_color = bar_color
+		fg.set_corner_radius_all(4)
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(0, 0, 0, 0.5)
+		bg.set_corner_radius_all(4)
+		bar.add_theme_stylebox_override("fill", fg)
+		bar.add_theme_stylebox_override("background", bg)
+		box.add_child(bar)
+	_status.add_child(box)
+	return box
+
+
+## A warning: this part's photo, crossed out.
+func _missing(id: String, tip: String) -> void:
+	if not _missing_photos.has(id):
+		_missing_photos[id] = Thumbnails.part(self, id, 96)
+	var pic := TextureRect.new()
+	pic.texture = _missing_photos[id]
+	pic.custom_minimum_size = Vector2(60, 60)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.tooltip_text = tip
+	var cross := UiIcon.make("cross")
+	cross.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cross.modulate.a = 0.85
+	pic.add_child(cross)
+	_status.add_child(pic)
+
+
+## A small coloured circle with a letter or number, for the corner of a button.
+func _badge(text: String, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.position = Vector2(-4, -4)
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	return l
+
+
+## A pad-button name ("X", "Start"...) in the bottom-right corner of a button, so
+## you can see which pad button does the same thing. Only shown in pad mode.
+func _add_pad_badge(button: Control, text: String, color: Color) -> Label:
+	var l := _badge(text, color)
+	l.add_theme_font_size_override("font_size", 15)
+	l.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	l.offset_left = -3
+	l.offset_right = -3
+	l.offset_top = 0
+	l.offset_bottom = 0
+	l.visible = false
+	if button:
+		button.add_child(l)
+	_pad_badges.append(l)
+	return l
+
+
+## Empty garage: a block with a plus, pointing at the floor ("click to build").
+func _flash_hint() -> void:
+	var hint := UiIcon.make("build", 48)
+	hint.tooltip_text = "Click the floor to start building!"
+	_status.add_child(hint)
+	var tw := hint.create_tween().set_loops()
+	tw.tween_property(hint, "modulate:a", 0.3, 0.5)
+	tw.tween_property(hint, "modulate:a", 1.0, 0.5)
 
 
 func _say(text: String) -> void:
@@ -824,7 +1019,29 @@ func _say(text: String) -> void:
 	_toast_time = 2.5
 
 
+func _process(delta: float) -> void:
+	if _toast_time > 0.0:
+		_toast_time -= delta
+		_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
+	if using_pad:
+		var stick := Input.get_vector("garage_cursor_left", "garage_cursor_right", "garage_cursor_up", "garage_cursor_down", pad_deadzone)
+		# Squared: a small tilt moves slowly for fine aiming, full tilt moves fast.
+		var speed := pad_cursor_speed * get_viewport().get_visible_rect().size.y
+		if stick != Vector2.ZERO:
+			move_pad_cursor(stick * stick.length() * speed * delta)
+		else:
+			_update_ghost() # the camera may be turning under the cursor
+	if _cursor_icon and _cursor_icon.visible:
+		var at := pad_cursor if using_pad else get_viewport().get_mouse_position()
+		_cursor_icon.position = at + Vector2(16, 12)
+
+
 # --- on-screen buttons -----------------------------------------------------
+# Every button is a picture. Hovering shows its name and key, for grown-ups.
+
+const TILE := 64 # size of the part and top-right buttons, in pixels
+const TOOL := 54 # size of the tool buttons down the left side
+
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -832,137 +1049,133 @@ func _build_ui() -> void:
 	var ui := Control.new()
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var theme := Theme.new()
-	theme.default_font_size = 18
-	ui.theme = theme
+	ui.theme = _make_theme()
 	layer.add_child(ui)
+	_ui = ui
 
-	_info = RichTextLabel.new()
-	_info.bbcode_enabled = true
-	_info.fit_content = true
-	_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_info.position = Vector2(16, 12)
-	_info.size = Vector2(460, 200)
-	_info.add_theme_constant_override("outline_size", 6)
-	_info.add_theme_color_override("font_outline_color", Color.BLACK)
-	ui.add_child(_info)
+	# Top left: how the vehicle is doing.
+	_status = HBoxContainer.new()
+	_status.position = Vector2(16, 12)
+	_status.add_theme_constant_override("separation", 14)
+	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(_status)
 
-	# Top right: name, save, load, undo, clear, drive.
+	# Left edge: the tools. The first three pick what a click does; one is always lit.
+	# They start under the status pictures and are a bit smaller than the part buttons,
+	# so the whole column fits above the part bar.
+	var tools := VBoxContainer.new()
+	tools.offset_left = 12
+	tools.offset_top = 84
+	tools.add_theme_constant_override("separation", 5)
+	tools.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(tools)
+	_mode_buttons["build"] = _tool(tools, "build", "Build: click to add parts  (Esc)", set_mode.bind("build"), true, TOOL)
+	_mode_buttons["remove"] = _tool(tools, "remove", "Remove: click a part to take it away  (X)", func(): set_mode("build" if mode == "remove" else "remove"), true, TOOL)
+	_add_pad_badge(_mode_buttons["remove"], "X", Color("#4fa3ff"))
+	_mode_buttons["wire"] = _tool(tools, "wire", "Wire buttons: click a spring to give it button 1, 2, 3 or none  (B)", func(): set_wiring(not wiring), true, TOOL)
+	_mode_buttons["build"].set_pressed_no_signal(true)
+	tools.add_child(_gap(6))
+	# Turn, tip and roll side by side.
+	var spin_row := HBoxContainer.new()
+	spin_row.add_theme_constant_override("separation", 5)
+	spin_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tools.add_child(spin_row)
+	_add_pad_badge(_tool(spin_row, "turn", "Turn the part round  (R)", rotate_part.bind("turn"), false, TOOL), "Y", Color("#ffc93c"))
+	_tool(spin_row, "tip", "Tip the part over, away from you  (T)", rotate_part.bind("tip"), false, TOOL)
+	_tool(spin_row, "roll", "Roll the part sideways  (Y)", rotate_part.bind("roll"), false, TOOL)
+	_mirror_button = _tool(tools, "mirror", "Mirror: build both sides at once  (M)", func(): set_mirror(not mirror_on), true, TOOL)
+	_add_pad_badge(_mirror_button, "R3", Color.WHITE)
+	tools.add_child(_gap(6))
+	_add_pad_badge(_tool(tools, "undo", "Undo  (Ctrl+Z)", undo, false, TOOL), "Back", Color.WHITE)
+	_tool(tools, "clear", "Start again (Undo brings it back)", func():
+		_snapshot()
+		clear()
+		_changed(), false, TOOL)
+
+	# Top right: name, save, load, and a big green GO.
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.alignment = BoxContainer.ALIGNMENT_END
 	top.anchor_left = 1.0
 	top.anchor_right = 1.0
-	top.offset_left = -1000
+	top.offset_left = -700
 	top.offset_right = -16
 	top.offset_top = 12
-	top.offset_bottom = 52
+	top.add_theme_constant_override("separation", 6)
 	ui.add_child(top)
-
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Vehicle name"
-	_name_edit.custom_minimum_size.x = 180
+	_name_edit.custom_minimum_size = Vector2(170, TILE)
 	_name_edit.text_changed.connect(func(_t): _update_info())
 	_name_edit.text_submitted.connect(func(_t): _name_edit.release_focus())
 	top.add_child(_name_edit)
-	_button(top, "Save", _save)
-	_load_menu = OptionButton.new()
-	_load_menu.focus_mode = Control.FOCUS_NONE
-	_load_menu.item_selected.connect(_on_load_selected)
-	top.add_child(_load_menu)
-	_refresh_load_menu()
-	_wire_button = _button(top, "Wire (B)", func(): set_wiring(not wiring))
-	_wire_button.toggle_mode = true
-	_undo_button = _button(top, "Undo", undo)
-	_mirror_button = _button(top, "Mirror (M)", func(): set_mirror(not mirror_on))
-	_mirror_button.toggle_mode = true
-	_button(top, "Clear", func():
-		_snapshot()
-		clear()
-		_changed())
-	_drive_button = _button(top, "  Test Drive! (G)  ", _test_drive)
-	_drive_button.add_theme_color_override("font_color", Color("#7dff8a"))
+	_tool(top, "save", "Save this vehicle", _save)
+	_tool(top, "load", "Load a vehicle", _open_gallery)
+	var drive := _tool(top, "drive", "Test drive!  (G)", _test_drive)
+	drive.custom_minimum_size = Vector2(TILE * 1.6, TILE)
+	_add_pad_badge(drive, "Start", Color.WHITE)
+	drive.add_theme_stylebox_override("normal", _tile_style(Color("#2f7a3a"), Color("#5fd35f"), 3))
+	drive.add_theme_stylebox_override("hover", _tile_style(Color("#3a9447"), Color("#9dff9d"), 3))
 
-	# Right side: missions, with your best medal.
+	# Right side, under that: missions, each with your best medal and time.
 	var missions := VBoxContainer.new()
 	missions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	missions.anchor_left = 1.0
 	missions.anchor_right = 1.0
-	missions.offset_left = -300
+	missions.offset_left = -200
 	missions.offset_right = -16
-	missions.offset_top = 64
+	missions.offset_top = TILE + 24
+	missions.alignment = BoxContainer.ALIGNMENT_END
 	ui.add_child(missions)
-	var heading := Label.new()
-	heading.text = "Missions"
-	heading.add_theme_font_size_override("font_size", 20)
-	heading.add_theme_constant_override("outline_size", 6)
-	heading.add_theme_color_override("font_outline_color", Color.BLACK)
-	missions.add_child(heading)
 	for m in Game.MISSIONS:
-		var b := _button(missions, m.name, _start_mission.bind(m.id))
-		b.custom_minimum_size.y = 44
+		var b := _tool(missions, "mission", m.name, _start_mission.bind(m.id))
+		b.custom_minimum_size = Vector2(TILE * 2.2, TILE)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+		# The crate-and-flag picture sits on the left, leaving room for the medal and time.
+		var icon: UiIcon = b.get_child(0)
+		icon.anchor_right = 0.0
+		icon.offset_right = TILE - 6
+		icon.offset_top = 6
+		icon.offset_bottom = -6
 		var best := Game.best(m.id)
 		if not best.is_empty():
-			b.text += "   %s" % Game.format_time(float(best.time))
+			# The medal, and the time (numbers, which he can read).
+			b.text = "     " + Game.format_time(float(best.time))
 			if best.tier != "":
 				b.icon = _medal_icon(Game.TIER_COLORS[best.tier])
+				b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
-	# Bottom: one button per part.
-	# Bottom of the screen: the help line, then the part buttons. The buttons wrap
-	# onto more rows when there are too many for one, and the whole box grows
-	# upwards, so every part stays on screen however many parts.json has.
-	var bottom := VBoxContainer.new()
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.anchor_top = 1.0
-	bottom.anchor_bottom = 1.0
-	bottom.anchor_right = 1.0
-	bottom.offset_left = 8
-	bottom.offset_right = -8
-	bottom.offset_top = -12
-	bottom.offset_bottom = -12
-	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bottom.add_theme_constant_override("separation", 6)
-	ui.add_child(bottom)
+	# Bottom: one photo button per part. They wrap onto more rows when there are too
+	# many for one, and the box grows upwards, so every part stays on screen.
 	var bar := HFlowContainer.new()
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.alignment = FlowContainer.ALIGNMENT_CENTER
-	bar.add_theme_constant_override("h_separation", 4)
-	bar.add_theme_constant_override("v_separation", 4)
+	bar.anchor_top = 1.0
+	bar.anchor_bottom = 1.0
+	bar.anchor_right = 1.0
+	bar.offset_left = 8
+	bar.offset_right = -8
+	bar.offset_top = -10
+	bar.offset_bottom = -10
+	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bar.add_theme_constant_override("h_separation", 6)
+	bar.add_theme_constant_override("v_separation", 6)
+	ui.add_child(bar)
 	for i in part_ids.size():
 		var id := part_ids[i]
 		var def := PartCatalog.get_part(id)
-		# Keys 1-9 pick the first nine parts; the rest are click-only, so no number.
-		var label: String = def.get("name", id)
-		if i < 9:
-			label = "%d  %s" % [i + 1, label]
-		var b := _button(bar, label, _select.bind(id))
+		var b := _button(bar, "", _select.bind(id))
 		b.toggle_mode = true
-		b.icon = PartVisuals.icon(def)
-		b.custom_minimum_size.y = 40
+		b.icon = Thumbnails.part(self, id, 128)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(TILE + 8, TILE + 8)
+		b.tooltip_text = def.get("name", id)
+		# Keys 1-9 pick the first nine parts; the rest are click-only, so no number.
+		if i < 9:
+			b.tooltip_text += "  (%d)" % (i + 1)
+			b.add_child(_badge(str(i + 1), Color.WHITE))
 		_part_buttons[id] = b
-
-	var help := Label.new()
-	_help = help
-	help.text = _help_text()
-	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	help.add_theme_font_size_override("font_size", 15)
-	help.add_theme_constant_override("outline_size", 5)
-	help.add_theme_color_override("font_outline_color", Color.BLACK)
-	bottom.add_child(help)
-	bottom.add_child(bar) # after the help line, so the buttons sit at the very bottom
-
-	# The gamepad cursor: a ring with a dot, white with a dark edge so it shows up on
-	# any background. Hidden until the pad is used.
-	_cursor = Control.new()
-	_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cursor.visible = false
-	_cursor.draw.connect(func():
-		_cursor.draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 40, Color.BLACK, 6.0, true)
-		_cursor.draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 40, Color.WHITE, 3.0, true)
-		_cursor.draw_circle(Vector2.ZERO, 4.0, Color.BLACK)
-		_cursor.draw_circle(Vector2.ZERO, 2.5, Color("#ffd070")))
-	ui.add_child(_cursor)
 
 	_toast = Label.new()
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -979,6 +1192,50 @@ func _build_ui() -> void:
 	_toast.modulate.a = 0.0
 	ui.add_child(_toast)
 
+	_lb_badge = _add_pad_badge(null, "LB", Color.WHITE)
+	_rb_badge = _add_pad_badge(null, "RB", Color.WHITE)
+
+	# The gamepad cursor: a ring with a dot, white with a dark edge so it shows up on
+	# any background. Hidden until the pad is used. Added late so it's drawn on top.
+	_cursor = Control.new()
+	_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cursor.visible = false
+	_cursor.draw.connect(func():
+		_cursor.draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 40, Color.BLACK, 6.0, true)
+		_cursor.draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 40, Color.WHITE, 3.0, true)
+		_cursor.draw_circle(Vector2.ZERO, 4.0, Color.BLACK)
+		_cursor.draw_circle(Vector2.ZERO, 2.5, Color("#ffd070")))
+	ui.add_child(_cursor)
+
+	# A little bin (remove mode) or bolt (wire mode) that follows the mouse.
+	_cursor_icon = UiIcon.make("remove", 34)
+	_cursor_icon.visible = false
+	ui.add_child(_cursor_icon)
+
+
+## A square picture button. `toggle` buttons stay lit while they're on.
+func _tool(parent: Control, kind: String, tip: String, action: Callable, toggle := false, px := TILE) -> Button:
+	var b := _button(parent, "", action)
+	b.custom_minimum_size = Vector2(px, px)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN # stay square in a column
+	b.tooltip_text = tip
+	b.toggle_mode = toggle
+	var icon := UiIcon.make(kind)
+	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in [SIDE_LEFT, SIDE_TOP]:
+		icon.set_offset(side, 10)
+	for side in [SIDE_RIGHT, SIDE_BOTTOM]:
+		icon.set_offset(side, -10)
+	b.add_child(icon)
+	return b
+
+
+func _gap(px: int) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size.y = px
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
 
 func _button(parent: Control, text: String, action: Callable) -> Button:
 	var b := Button.new()
@@ -989,28 +1246,107 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
 	return b
 
 
+## Chunky rounded buttons; a lit one gets a thick yellow edge.
+func _make_theme() -> Theme:
+	var theme := Theme.new()
+	theme.default_font_size = 18
+	var dark := Color(0.16, 0.18, 0.22, 0.85)
+	theme.set_stylebox("normal", "Button", _tile_style(dark, Color(1, 1, 1, 0.15), 2))
+	theme.set_stylebox("hover", "Button", _tile_style(dark.lightened(0.15), Color(1, 1, 1, 0.5), 2))
+	for s in ["pressed", "hover_pressed"]:
+		theme.set_stylebox(s, "Button", _tile_style(Color(0.3, 0.27, 0.15, 0.95), Color("#ffc93c"), 4))
+	theme.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	return theme
+
+
+func _tile_style(bg: Color, edge: Color, width: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = edge
+	sb.set_border_width_all(width)
+	sb.set_corner_radius_all(12)
+	sb.set_content_margin_all(4)
+	return sb
+
+
+## Give the part a quarter turn. "turn" spins it round like a top, "tip" tips it
+## over away from the camera, "roll" rolls it sideways. Tip and roll go the way you're
+## looking, so they always match what you see on screen.
+func rotate_part(how := "turn") -> void:
+	if PartCatalog.rot_count(PartCatalog.get_part(selected)) == 1:
+		_say("Wheels always roll forwards")
+		return
+	var axis := Vector3.UP
+	if how != "turn":
+		# The camera's right (for tip) or its forward (for roll), snapped to the grid.
+		var v := camera.global_basis.x if how == "tip" else -camera.global_basis.z
+		axis = Vector3(signf(v.x), 0, 0) if absf(v.x) > absf(v.z) else Vector3(0, 0, signf(v.z))
+		if how == "tip":
+			axis = -axis # top of the part goes away from you
+	rot = PartCatalog.turned(rot, axis)
+	if mode != "build":
+		set_mode("build")
+	_update_ghost()
+
+
+# --- save and load -----------------------------------------------------------
+
 func _save() -> void:
 	var path := PartCatalog.save_blueprint(to_blueprint())
 	if path != "":
 		_say("Saved \"%s\"" % _name_edit.text)
-		_refresh_load_menu()
 
 
-func _refresh_load_menu() -> void:
-	_load_menu.clear()
-	_load_menu.add_item("Load...")
+## Load: a grid of photos of every vehicle (starters have a star). Click one to load it.
+func _open_gallery() -> void:
+	if _gallery:
+		_close_gallery()
+		return
+	_gallery = ColorRect.new()
+	_gallery.color = Color(0, 0, 0, 0.55)
+	_gallery.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_gallery.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			_close_gallery()) # click outside the box to close it
+	_status.get_parent().add_child(_gallery)
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var style := _tile_style(Color(0.13, 0.15, 0.19, 0.97), Color(1, 1, 1, 0.3), 2)
+	style.set_content_margin_all(16)
+	panel.add_theme_stylebox_override("panel", style)
+	_gallery.add_child(panel)
+	var col := VBoxContainer.new()
+	panel.add_child(col)
+	var close := _tool(col, "close", "Close  (Esc)", _close_gallery)
+	close.custom_minimum_size = Vector2(48, 48)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	col.add_child(grid)
 	for path in PartCatalog.blueprint_paths():
 		var bp := PartCatalog.load_blueprint(path)
-		var tag := "" if path.begins_with("user://") else "  (starter)"
-		_load_menu.add_item(str(bp.get("name", path.get_file())) + tag)
-		_load_menu.set_item_metadata(_load_menu.item_count - 1, path)
-	_load_menu.select(0)
+		var b := _button(grid, "", _load_from.bind(path))
+		b.custom_minimum_size = Vector2(150, 150)
+		b.icon = Thumbnails.blueprint(_gallery, bp, 192)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.tooltip_text = str(bp.get("name", path.get_file()))
+		if not path.begins_with("user://"):
+			b.add_child(_badge("★", Color("#ffc93c"))) # a starter vehicle
 
 
-func _on_load_selected(index: int) -> void:
-	if index == 0:
-		return
+func _close_gallery() -> void:
+	if _gallery:
+		_gallery.queue_free() # frees the photos too
+		_gallery = null
+
+
+func _load_from(path: String) -> void:
+	_close_gallery()
 	_snapshot()
-	_load_blueprint(PartCatalog.load_blueprint(_load_menu.get_item_metadata(index)))
-	_load_menu.select(0)
+	_load_blueprint(PartCatalog.load_blueprint(path))
 	_say("Loaded \"%s\"" % _name_edit.text)

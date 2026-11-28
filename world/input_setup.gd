@@ -38,11 +38,13 @@ static func ensure_actions() -> void:
 	_action("garage_orbit_down", [_key(KEY_DOWN), _axis(JOY_AXIS_RIGHT_Y, 1.0)])
 	_action("garage_zoom_in", [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)])
 	_action("garage_zoom_out", [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)])
-	# Buttons. Start (the "garage" action above) is Test Drive.
+	# Buttons. Start (the "garage" action above) is Test Drive. A also presses
+	# whichever on-screen button the cursor is over, so tip, roll, wire, save and
+	# load need no button of their own.
 	_action("garage_place", [_button(JOY_BUTTON_A)])
 	_action("garage_remove", [_button(JOY_BUTTON_B)])
 	_action("garage_rotate", [_button(JOY_BUTTON_Y)])
-	_action("garage_wire", [_button(JOY_BUTTON_X)])
+	_action("garage_remove_mode", [_button(JOY_BUTTON_X)]) # like the X key
 	_action("garage_prev_part", [_button(JOY_BUTTON_LEFT_SHOULDER)])
 	_action("garage_next_part", [_button(JOY_BUTTON_RIGHT_SHOULDER)])
 	_action("garage_mirror", [_button(JOY_BUTTON_RIGHT_STICK)]) # press the right stick in

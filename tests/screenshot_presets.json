@@ -1,5 +1,5 @@
 {
-  "_help": "Camera presets for tests/screenshot.gd. Fields: name, scene (required); camera {position, look_at, fov} (leave out to keep the scene's own camera); blueprint (spawn this vehicle); mission (play this mission scene in the test map); vehicle {position, yaw in degrees}; hold (input actions held down); action ('deliver_cargo' with optional mission_time, 'wire_mode' in the garage, or 'press_button' with button and after (seconds)); seconds (simulate this long before the shot).",
+  "_help": "Camera presets for tests/screenshot.gd. Fields: name, scene (required); camera {position, look_at, fov} (leave out to keep the scene's own camera); blueprint (spawn this vehicle); mission (play this mission scene in the test map); vehicle {position, yaw in degrees}; hold (input actions held down); action ('deliver_cargo' with optional mission_time, 'wire_mode', 'remove_mode' (with cell) or 'load_gallery' in the garage, or 'press_button' with button and after (seconds)); seconds (simulate this long before the shot).",
   "presets": [
     {
       "name": "garage_overview",
@@ -98,6 +98,20 @@
       "seconds": 0.5
     },
     {
+      "name": "garage_remove",
+      "scene": "res://garage/garage.tscn",
+      "action": "remove_mode",
+      "cell": [1, 1, 2],
+      "camera": {"position": [-2.5, 3.2, 5.5], "look_at": [0.5, 0.6, 1.0]},
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_load",
+      "scene": "res://garage/garage.tscn",
+      "action": "load_gallery",
+      "seconds": 0.5
+    },
+    {
       "name": "hopper_jump",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/hopper.json",
@@ -106,6 +120,60 @@
       "after": 1.5,
       "camera": {"position": [-9, 2.5, 14], "look_at": [0, 1.5, 10]},
       "seconds": 1.85
+    },
+    {
+      "name": "showcase_parts",
+      "scene": "res://showcase/showcase.tscn",
+      "camera": {"position": [0, 6.5, 14.5], "look_at": [0, 0.5, 3.2], "fov": 60},
+      "seconds": 0.3
+    },
+    {
+      "name": "showcase_parts_left",
+      "scene": "res://showcase/showcase.tscn",
+      "camera": {"position": [-5.2, 4.2, 10.5], "look_at": [-5.2, 0.6, 3.4], "fov": 55},
+      "seconds": 0.3
+    },
+    {
+      "name": "showcase_parts_right",
+      "scene": "res://showcase/showcase.tscn",
+      "camera": {"position": [5.2, 4.2, 10.5], "look_at": [5.2, 0.6, 3.4], "fov": 55},
+      "seconds": 0.3
+    },
+    {
+      "name": "showcase_platforms",
+      "scene": "res://showcase/showcase.tscn",
+      "camera": {"position": [0, 13, 12], "look_at": [0, 1, -8], "fov": 60},
+      "seconds": 0.3
+    },
+    {
+      "name": "showcase_rover",
+      "scene": "res://showcase/showcase.tscn",
+      "camera": {"position": [-12.5, 3.4, -2.2], "look_at": [-18, 0.9, -8], "fov": 55},
+      "seconds": 0.3
+    },
+    {
+      "name": "showcase_submarine",
+      "scene": "res://showcase/showcase.tscn",
+      "camera": {"position": [-3.5, 3.4, -2.2], "look_at": [-9, 0.9, -8], "fov": 55},
+      "seconds": 0.3
+    },
+    {
+      "name": "showcase_plane",
+      "scene": "res://showcase/showcase.tscn",
+      "camera": {"position": [5.5, 3.4, -2.2], "look_at": [0, 0.9, -8], "fov": 55},
+      "seconds": 0.3
+    },
+    {
+      "name": "showcase_helicopter",
+      "scene": "res://showcase/showcase.tscn",
+      "camera": {"position": [14.5, 3.4, -2.2], "look_at": [9, 0.9, -8], "fov": 55},
+      "seconds": 0.3
+    },
+    {
+      "name": "showcase_boat",
+      "scene": "res://showcase/showcase.tscn",
+      "camera": {"position": [23.5, 3.4, -2.2], "look_at": [18, 0.9, -8], "fov": 55},
+      "seconds": 0.3
     }
   ]
 }
