@@ -18,6 +18,14 @@ static func ensure_actions() -> void:
 	_action("accessory_1", [_key(KEY_1), _button(JOY_BUTTON_A)])
 	_action("accessory_2", [_key(KEY_2), _button(JOY_BUTTON_X)])
 	_action("accessory_3", [_key(KEY_3), _button(JOY_BUTTON_B)])
+	# Driving camera (camera/chase_camera.gd): Q/E or the right stick swing it round
+	# the vehicle; the right stick up/down raises or lowers it (Shift+W/S does too,
+	# handled in the camera). C or pressing the right stick in puts it back behind.
+	_action("camera_left", [_key(KEY_Q), _axis(JOY_AXIS_RIGHT_X, -1.0)])
+	_action("camera_right", [_key(KEY_E), _axis(JOY_AXIS_RIGHT_X, 1.0)])
+	_action("camera_up", [_axis(JOY_AXIS_RIGHT_Y, -1.0)])
+	_action("camera_down", [_axis(JOY_AXIS_RIGHT_Y, 1.0)])
+	_action("camera_reset", [_key(KEY_C), _button(JOY_BUTTON_RIGHT_STICK)])
 
 	# --- Garage (building with a gamepad) ---
 	# The mouse and keyboard keys for building are handled in garage.gd, so most of
