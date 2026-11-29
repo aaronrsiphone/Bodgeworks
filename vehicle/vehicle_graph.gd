@@ -108,6 +108,22 @@ func remove_part(id: int) -> void:
 	parts.erase(id)
 
 
+## Lets go of every joint through this part, without taking the part off. This is
+## the Detacher's press (and later, what damage does to a smashed part): the parts
+## on either side are no longer glued, so they become separate islands.
+func remove_edges_of(id: int) -> void:
+	for k in edges.keys():
+		if k.x == id or k.y == id:
+			edges.erase(k)
+			mount_edges.erase(k)
+
+
+## True if this part's joints are joints that MOVE (a Hinge): things joined through
+## it swing instead of being glued. See rigid_islands().
+static func is_hinge(p: Dictionary) -> bool:
+	return p.def.has("hinge")
+
+
 ## The parts joined straight to this one.
 func neighbours(id: int) -> Array[int]:
 	var out: Array[int] = []
@@ -123,10 +139,72 @@ func neighbours(id: int) -> Array[int]:
 ## Groups of parts joined together (through other parts). Each island is a list of
 ## ids, smallest first; islands come in the order of their smallest id.
 func connected_islands() -> Array:
+	return _islands(true)
+
+
+## Groups of parts that move as ONE PIECE. Joints through a Hinge part are joints,
+## not glue, so they split the groups: a tipper's tray and chassis are two rigid
+## islands joined by a hinge. Each hinge part itself belongs to the island it sits
+## on: the seat's island if it touches it (the chassis), else the biggest island it
+## touches. The AssemblyCompiler makes one body per island and a HingeJoint3D for
+## each hinge between two of them.
+func rigid_islands() -> Array:
+	var islands := _islands(false)
+	if islands.is_empty():
+		return islands
+	# Which island each part is in, so hinges can find the islands they touch.
+	var where := {}
+	for i in islands.size():
+		for id in islands[i]:
+			where[id] = i
+	# The seat's island (the same rule as main_island): a hinge sits on that one if
+	# it can, because that's the piece the driver is in. No seat anywhere: the biggest.
+	var main := -1
+	for i in islands.size():
+		if _has_seat(islands[i]) and (main < 0 or islands[i].size() > islands[main].size()):
+			main = i
+	if main < 0:
+		main = 0
+		for i in islands.size():
+			if islands[i].size() > islands[main].size():
+				main = i
+	# Every hinge part: glue it onto the island it sits on.
+	for id in parts:
+		if not is_hinge(parts[id]):
+			continue
+		var best: int = -1
+		for other in neighbours(id):
+			if is_hinge(parts[other]):
+				continue # a hinge on a hinge is a joint, not something to sit on
+			var o: int = where[other]
+			if o == main:
+				best = main # it touches the driver's island: it sits on that
+				break
+			if best < 0 or islands[o].size() > islands[best].size():
+				best = o
+		if best >= 0:
+			islands[best].append(id)
+			islands[best].sort()
+	return islands
+
+
+func _has_seat(island: Array) -> bool:
+	for id in island:
+		if parts[id].def.has("seat"):
+			return true
+	return false
+
+
+## The flood fill behind both island functions. all_edges = true counts every
+## joint as glue (connected_islands, what the garage shows); false leaves out the
+## joints through hinge parts (rigid_islands, what the compiler builds).
+func _islands(all_edges: bool) -> Array:
 	var near := {}
 	for id in parts:
 		near[id] = []
 	for k in edges:
+		if not all_edges and (is_hinge(parts[k.x]) or is_hinge(parts[k.y])):
+			continue
 		near[k.x].append(k.y)
 		near[k.y].append(k.x)
 	var seen := {}
@@ -134,6 +212,8 @@ func connected_islands() -> Array:
 	for start in parts:
 		if seen.has(start):
 			continue
+		if not all_edges and is_hinge(parts[start]):
+			continue # hinges get no island of their own: rigid_islands glues them onto one
 		# Flood fill: the part, everything joined to it, everything joined to those...
 		var island: Array[int] = [start]
 		seen[start] = true

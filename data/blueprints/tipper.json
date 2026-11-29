@@ -1,0 +1,33 @@
+{
+  "name": "Tipper",
+  "parts": [
+    { "part": "block", "pos": [0, 0, 0] },
+    { "part": "block", "pos": [1, 0, 0] },
+    { "part": "block", "pos": [0, 0, 1] },
+    { "part": "block", "pos": [1, 0, 1] },
+    { "part": "block", "pos": [0, 0, 2] },
+    { "part": "block", "pos": [1, 0, 2] },
+    { "part": "block", "pos": [0, 0, 3] },
+    { "part": "block", "pos": [1, 0, 3] },
+    { "part": "wheel", "pos": [-1, 0, 0] },
+    { "part": "wheel", "pos": [2, 0, 0] },
+    { "part": "wheel", "pos": [-1, 0, 3] },
+    { "part": "wheel", "pos": [2, 0, 3] },
+    { "part": "seat", "pos": [0, 1, 0] },
+    { "part": "engine", "pos": [1, 1, 0] },
+    { "part": "hinge", "pos": [0, 1, 3], "rot": 0, "button": 1 },
+    { "part": "hinge", "pos": [1, 1, 3], "rot": 0, "button": 1 },
+    { "part": "plate", "pos": [0, 2, 1] },
+    { "part": "plate", "pos": [1, 2, 1] },
+    { "part": "plate", "pos": [0, 2, 2] },
+    { "part": "plate", "pos": [1, 2, 2] },
+    { "part": "plate", "pos": [0, 2, 3] },
+    { "part": "plate", "pos": [1, 2, 3] },
+    { "part": "wall", "pos": [0, 2, 1], "rot": 3 },
+    { "part": "wall", "pos": [0, 2, 2], "rot": 3 },
+    { "part": "wall", "pos": [0, 2, 3], "rot": 3 },
+    { "part": "wall", "pos": [1, 2, 1], "rot": 1 },
+    { "part": "wall", "pos": [1, 2, 2], "rot": 1 },
+    { "part": "wall", "pos": [1, 2, 3], "rot": 1 }
+  ]
+}

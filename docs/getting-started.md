@@ -139,6 +139,14 @@ A big part starts at the cell you click and goes right, up and back from there (
 - The **Ballast Tank** (a blue tank with grey bands) does the same for anything else. Empty, it's a big float. Full of water, it holds nothing up. Put a few on a boat to make it sink and rise.
 - The Submarine Hull works fine without a button too: it just floats.
 
+**Hinge:** the orange pin along its top is what things swing round. Everything joined through a hinge is a separate piece that can swing instead of being stuck: a tipper tray, a drop-down ramp, a drawbridge.
+- The hinge joins things on its **front, top, bottom and sides** (its box fills the front half of its cell). Nothing can glue on behind it.
+- Build a tipper: two hinges on the back of a buggy (their pins pointing left-right), plates on top of them for a tray, walls round it. Then crates in the tray.
+- **Wire the hinges to a button and hold it:** the tray swings up (the motors use battery). Let go and it comes back down on its own.
+- Not wired: the hinge swings freely, and it stops where you built it and where its limit is. Turn a hinge with **R**/**T**/**Y** to point its pin a different way.
+
+**Detacher:** glue until you press its button. Everything joined through it lets go at once: drop a trailer, tip cargo off the back, let a rocket stage fall away. The detacher itself pops loose too, so you can see where it came apart. Like a spring, it does nothing until you wire it to a button.
+
 **Save** (the box with a green arrow going in) keeps your vehicle under the name in the box next to it. **Load** (the box with a yellow arrow coming out) shows photos of all your vehicles; starters have a star. Click one to build it, or click outside the box to close it. Saved vehicles also show up when you press Tab in the test map.
 
 If saving would **replace a different vehicle** with the same name (say you loaded "My Car", pressed the broom and built something new), the garage asks first. It shows the saved one crossed out, an arrow, and your new one, with three buttons: the **red save** button replaces it, the **green save** button keeps both (the new one gets a number: "My Car 2"), and the **red cross** doesn't save. Saving the same vehicle again after changing it never asks. Undo after the broom remembers where it came from.
@@ -200,6 +208,7 @@ It leans the way it's flying, like a real one, and when you let go of the arrows
 - Press **Tab** for the **Crane**. Drive up so the hook hangs over a crate, tap **1** to let the hook down onto it, hold **1** to lift, then drive off with it. Tap **1** to drop it.
 - Press **Tab** for the **Grapple Buggy**. Tap **1** to shoot the hook, then hold **1** to pull yourself along. Try hooking a crate and dragging it, or hooking the wall.
 - Press **Tab** for the **Helicopter**: one big Main Rotor on its roof and a tail rotor. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it steady by tilting the rotor a little, like a real helicopter (it hangs slightly tilted, so the rotor is right above its weight). **A/D** spin it round with the tail rotor. Hold **S** to come back down.
+- Press **Tab** for the **Tipper**. Park it next to the crate pyramid, put a crate in its tray, then **hold 1**: the tray swings up and dumps the crate out the back. Let go and the tray comes back down. Try building your own with hinges — or a trailer on a **Detacher** that lets go when you press its button.
 
 ## The island
 

@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive"]
+const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -12,7 +12,7 @@ const POWER_SWAP_FRAME := 300 # each one swims for 5 s
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy", "tipper", "tractor"]
 const BLUEPRINTS := {
 	"amphibian": "res://data/blueprints/amphibian.json",
 	"forklift": "res://tests/blueprints/forklift.json",
@@ -31,6 +31,8 @@ const BLUEPRINTS := {
 	"middle_prop_buggy": "res://tests/blueprints/middle_prop_buggy.json", # buggy + sideways propeller over its middle
 	"crane": "res://data/blueprints/crane.json", # buggy with a winch on an arm, button 1
 	"grapple_buggy": "res://data/blueprints/grapple_buggy.json", # buggy with a grappling hook, button 1
+	"tipper": "res://data/blueprints/tipper.json", # buggy with a hinged tray on two hinges, button 1
+	"tractor": "res://tests/blueprints/tractor.json", # buggy towing a trailer on a detacher, button 1
 }
 const FRAMES := 600
 const JUMP_FRAMES := 1500 # the jump scenario can do two jumps, then stops early
@@ -86,6 +88,11 @@ var _last_flat := Vector2.INF
 # hover / drone / hold: heights and distances at key moments.
 var marks := {}
 var driving_frames := 0 # frames with the throttle down and a wheel on the ground (in the air burns nothing)
+# tip: the tray's swing (degrees) and the vehicle's body count
+var tip_max := -360.0
+var tip_at_end := 0.0
+# detach: what the trailer did after the detacher let go
+var detached := {} # marks: bodies before/after, where the trailer and the vehicle were
 
 
 func _initialize() -> void:
@@ -386,6 +393,38 @@ func _physics_process(_delta: float) -> bool:
 				crate_start = crate.global_position
 				Input.action_press("accessory_2")
 			if frame == 94: Input.action_release("accessory_2")
+		"tip":
+			# Sit still for 1 s, then hold button 1: the two hinge motors lift the tray.
+			# Let go at frame 300 and it settles back down.
+			_hold("accessory_1", frame > 60 and frame <= 300)
+			if frame > 60:
+				tip_max = maxf(tip_max, v.hinge_angle(0))
+			tip_at_end = v.hinge_angle(0)
+		"detach":
+			# Drive forward, then tap button 1 at frame 150: the trailer lets go.
+			if frame > 30: Input.action_press("accelerate")
+			if frame == 150: Input.action_press("accessory_1")
+			if frame == 154: Input.action_release("accessory_1")
+			if frame == 149:
+				detached.before = v.bodies.size()
+				detached.drove = _flat_distance(v)
+			if frame == 240:
+				detached.after = v.bodies.size()
+				# The trailer is the heaviest body that isn't the vehicle itself.
+				var best: RigidBody3D = null
+				for b in v.bodies:
+					if b != v and (best == null or b.mass > best.mass):
+						best = b
+				detached.trailer = best
+				detached.trailer_from = best.global_position
+				detached.main_from = v.global_position
+			if detached.has("trailer") and frame > 240:
+				detached.trailer_speed = maxf(detached.get("trailer_speed", 0.0), (detached.trailer as RigidBody3D).linear_velocity.length())
+			if frame == FRAMES - 1:
+				detached.trailer_moved = (detached.trailer.global_position - detached.trailer_from).length()
+				detached.main_moved = (v.global_position - detached.main_from).length()
+				detached.trailer_end_speed = (detached.trailer as RigidBody3D).linear_velocity.length()
+				detached.main_end_speed = v.linear_velocity.length()
 	if scenario == "straight" and frame % 30 == 0:
 		speed_samples.append(Vector2(frame / 60.0, -(v.global_position.z - start_pos.z)))
 	if frame > 2:
@@ -422,6 +461,10 @@ func _physics_process(_delta: float) -> bool:
 			v.speed_kmh(), up.y, pitch, roll, grounded, heading])
 		if scenario == "battery":
 			print("        charge=%.2f / %.0f  engine load %.2f" % [v.charge, v.charge_capacity, v.engine_load])
+		if scenario == "tip":
+			print("        tray angle %.0f°, %d bodies" % [v.hinge_angle(0), v.bodies.size()])
+		if scenario == "detach":
+			print("        bodies %d" % v.bodies.size())
 		if crate:
 			print("        crate=(%6.1f %5.2f %6.1f) %.1f m ahead" % [crate.position.x, crate.position.y, crate.position.z, (crate.position - v.global_position).dot(-v.global_basis.z)])
 	if scenario == "jump" and frame >= JUMP_FRAMES:
@@ -669,6 +712,21 @@ func _check_expectations(v: Vehicle) -> void:
 			var kicked := Vector2(crate.global_position.x - crate_start.x, crate.global_position.z - crate_start.z)
 			check(kicked.length() > 3.0, "the spring kicked the crate more than 3 m (%.1f m)" % kicked.length())
 			check(kicked.x < 0.0, "the crate went forwards (west), not backwards")
+		"tip":
+			print("tray swung up to %.0f°, ended at %.0f°, %d bodies, %.0f of %.0f charge" % [tip_max, tip_at_end, v.bodies.size(), v.charge, v.charge_capacity])
+			check(v.bodies.size() == 2, "the tipper is two bodies: chassis and tray (%d)" % v.bodies.size())
+			check(tip_max > 30.0, "holding the button lifted the tray past 30° (%.0f°)" % tip_max)
+			check(tip_max < 90.0, "the hinge's limit stopped it before 90° (%.0f°)" % tip_max)
+			check(tip_at_end < 20.0, "letting go brought the tray back down (%.0f°)" % tip_at_end)
+			check(v.charge < v.charge_capacity, "the hinge motors used battery (%.0f of %.0f left)" % [v.charge, v.charge_capacity])
+		"detach":
+			print("bodies %d -> %d; the trailer rolled %.1f m and ended at %.1f m/s, the tractor went %.1f m and %.1f m/s" % [detached.before, detached.after, detached.trailer_moved, detached.trailer_end_speed, detached.main_moved, detached.main_end_speed])
+			check(detached.before == 1, "before the press, the tractor and trailer were one body (%d)" % detached.before)
+			check(detached.drove > 3.0, "...and it was driving along (%.1f m in 2 s)" % detached.drove)
+			check(detached.after == 3, "pressing the button split it into tractor, trailer and the detacher itself (%d bodies)" % detached.after)
+			check(detached.main_moved > 5.0, "the tractor drove away (%.1f m)" % detached.main_moved)
+			check(detached.trailer_end_speed < 1.5, "the trailer stopped being driven (%.1f m/s at the end)" % detached.trailer_end_speed)
+			check(detached.main_end_speed > 3.0, "...while the tractor kept going (%.1f m/s)" % detached.main_end_speed)
 		"push":
 			if vehicle_arg == "forklift":
 				check(crate_closest_ahead > 0.0 and crate_worst_ahead <= 3.0,
