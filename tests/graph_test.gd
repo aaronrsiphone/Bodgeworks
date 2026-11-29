@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_round_trip()
 	_test_main_island_matches_garage()
 	_test_compiler()
+	_test_mounts()
 	print("RESULT graph: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -148,4 +149,30 @@ func _test_compiler() -> void:
 	var shapes := body.get_children().filter(func(n): return n is CollisionShape3D)
 	check(shapes.size() == 3, "one collider per box (3)")
 	check(body.inertia.x > 0.0 and body.inertia.y > body.inertia.x, "a long row spins round y harder than round x")
+	body.free()
+
+
+## A part on a body's mount: joined by a mount edge (not by touching), placed at
+## the mount, and left behind if its body isn't there.
+func _test_mounts() -> void:
+	print("mounts")
+	var g: VehicleGraph = VehicleGraph.from_blueprint(PartCatalog.load_blueprint("res://data/blueprints/submarine.json"))
+	check(g.parts.size() == 2 and g.parts[1].mount == "screw", "the Submarine has a hull and a screw on its \"screw\" mount")
+	check(g.has_edge(0, 1) and g.mount_edges.has(Vector2i(0, 1)), "the screw is joined to the hull by a mount edge")
+	var want := PartCatalog.mount_transform(g.parts[0], "screw")
+	var got := g.transform_of(1)
+	check(got.origin.is_equal_approx(want.origin) and absf(got.origin.x - 0.5) < 1e-4, "the screw sits on the mount, on the hull's middle line (x %.2f)" % got.origin.x)
+	check(got.origin.z > 2.5, "...behind the hull's tail (z %.2f)" % got.origin.z)
+	check(g.to_blueprint().parts[1].get("mount") == "screw", "to_blueprint keeps the mount")
+	# The body listed after its screw still joins it.
+	var flipped: VehicleGraph = VehicleGraph.from_blueprint({"parts": [{"part": "ducted_screw", "pos": [0, 0, -2], "mount": "screw"}, {"part": "sub_hull", "pos": [0, 0, -2]}]})
+	check(flipped.mount_edges.has(Vector2i(0, 1)), "the order in the blueprint doesn't matter")
+	# A screw with no hull under it isn't attached to anything.
+	var stray: VehicleGraph = VehicleGraph.from_blueprint({"parts": [{"part": "seat", "pos": [0, 0, 0]}, {"part": "ducted_screw", "pos": [0, 0, 0], "mount": "screw"}]})
+	check(stray.edges.is_empty() and Array(stray.main_island()) == [0], "a screw on a seat (no such mount) is left behind")
+	# Compiled, the screw's push is where the mount is.
+	var body := RigidBody3D.new()
+	var out := AssemblyCompiler.compile(g, body)
+	var screw: Dictionary = out.parts[1]
+	check(out.parts.size() == 2 and screw.def.has("thrust"), "both parts compile onto the body")
 	body.free()

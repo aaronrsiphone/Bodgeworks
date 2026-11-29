@@ -23,8 +23,7 @@ static func create(id: String, def: Dictionary) -> Node3D:
 	# node sits on the part's own (front-left-bottom) cell, so shift it over.
 	if Platforms.BODY_SIZES.has(id):
 		var model := Platforms.body(id)
-		var f := Vector3(PartCatalog.footprint(def))
-		model.position = Vector3((f.x - 1.0) / 2.0, -0.5, (f.z - 1.0) / 2.0)
+		model.position = PartCatalog.model_origin(def)
 		root.add_child(model)
 		return root
 
@@ -35,6 +34,18 @@ static func create(id: String, def: Dictionary) -> Node3D:
 		Kit.rbox(root, Vector3(0.34, 0.34, 0.5), Kit.GREY, Vector3(0, 0, 0.12), 0.08)
 		Kit.hardpoint(root, Vector3(0, 0, 0.37), Vector3.BACK, 0.3)
 		Platforms.place(root, Kit.propeller(radius, 3, Kit.BLUE), Vector3(0, 0, -0.2))
+		return root
+
+	# The Ducted Screw: a water propeller inside a blue ring, on a grey shaft that
+	# reaches forwards to the hardpoint it bolts onto (a mount on a hull's tail).
+	if id == "ducted_screw":
+		var r := float(def.thrust.get("blade", 1.0)) / 2.0
+		Kit.turned(root, KitMesh.ring_profile(r + 0.06, 0.12, 0.5, 0.05), Kit.BLUE, Vector3.ZERO, Vector3.BACK, 32)
+		Platforms.place(root, Kit.propeller(r - 0.04, 5, Kit.BLUE.lightened(0.15), Kit.GREY), Vector3(0, 0, 0.05))
+		for s: float in [-1.0, 1.0]: # stator arms holding the hub
+			Kit.rbox(root, Vector3(0.05, r * 2, 0.06), Kit.GREY, Vector3(0, 0, 0.17), 0.02, Basis(Vector3.BACK, s * PI / 4))
+		Kit.turned(root, KitMesh.cylinder_profile(0.09, 0.4, 0.02), Kit.GREY, Vector3(0, 0, -0.42), Vector3.BACK)
+		Kit.hardpoint(root, Vector3(0, 0, -0.42), Vector3.FORWARD, 0.3)
 		return root
 
 	# Thin parts (plates, walls, trays) look exactly like their collision boxes.

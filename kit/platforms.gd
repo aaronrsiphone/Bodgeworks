@@ -126,9 +126,10 @@ static func sub_hull() -> Node3D:
 		var turn := Basis(Vector3.BACK, i * PI / 2)
 		var f := Kit.fin(0.5, 0.8, 0.45, 0.35, [Kit.ORANGE, Kit.ORANGE.lightened(0.25), Kit.ORANGE])
 		place(v, f, Vector3(0, y, 1.85) + turn * Vector3(0, 0.3, 0), turn)
-	# Hardpoints on the tail, where propellers go.
-	for x: float in [-0.5, 0.5]:
-		Kit.hardpoint(v, Vector3(x * 0.5, y, 2.45), Vector3.BACK, 0.22)
+	# One hardpoint in the middle of the tail, a little below the hull's centre line
+	# so a propeller there stays under water when the sub is up at the surface. It's
+	# the Submarine Hull's "screw" mount in parts.json: keep the two in the same place.
+	Kit.hardpoint(v, Vector3(0, 0.6, 2.45), Vector3.BACK, 0.26)
 	# Headlights on the nose, and a grey keel to sit on.
 	for x: float in [-0.3, 0.3]:
 		place(v, Kit.lamp(0.12), Vector3(x, y - 0.3, -2.05))

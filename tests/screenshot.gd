@@ -166,6 +166,19 @@ func _action(scene: Node, action: String, p: Dictionary) -> void:
 			scene.set_mode("remove")
 			var c: Array = p.get("cell", [0, 0, 0])
 			scene._set_highlight([Vector3i(int(c[0]), int(c[1]), int(c[2]))])
+		"pick_part":
+			# Garage: pick part "part" (as if its button was clicked). For a part that
+			# goes on a mount, the free sockets light up; "mouse" (in 3D) moves the
+			# mouse over that point too, so the ghost snaps there.
+			if not scene.has_method("_select"):
+				_fail("%s: pick_part needs the garage" % p.name)
+				return
+			scene._select(String(p.get("part", "block")))
+			if p.has("mouse"):
+				var m: Array = p.mouse
+				var at: Vector2 = scene.camera.unproject_position(Vector3(m[0], m[1], m[2]))
+				root.warp_mouse(at)
+				scene._update_ghost()
 		"part_card":
 			# Garage: the info card for part "part", as if the mouse were over its button.
 			if not scene.has_method("show_part_card"):

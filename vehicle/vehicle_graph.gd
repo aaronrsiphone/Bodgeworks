@@ -2,11 +2,14 @@ extends RefCounted
 ## VehicleGraph: a vehicle as plain data. Which parts it has, and which of them are
 ## stuck together. No nodes, no physics, so it can be tested on its own (tests/graph_test.gd).
 ##
-##   parts  id -> {"id", "part", "cell", "rot", "button", "def"}
+##   parts  id -> {"id", "part", "cell", "rot", "button", "def", "mount"}
+##          "mount" is "" for parts on the grid, or the name of the mount it sits on
+##          (on the body part in the same cell; see PartCatalog "mounts").
 ##          id is a number that never changes, even when other parts are removed.
 ##          "part" is the part's name in parts.json ("block", "wheel", ...).
 ##   edges  Vector2i(a, b) with a < b -> how strong the joint between parts a and b is.
-##          Two parts get an edge when they touch (PartCatalog.parts_touch).
+##          Two parts get an edge when they touch (PartCatalog.parts_touch), or when
+##          one sits on the other's mount (that edge is in `mount_edges` too).
 ##
 ## The AssemblyCompiler turns a graph into rigid bodies. Later, damage (#14) will
 ## break edges with remove_edge() and moving joints (#15) will give edges a kind.
@@ -21,6 +24,7 @@ const DEFAULT_STRENGTH := 20000.0
 var name := "Vehicle"
 var parts := {} # id -> part (see above). Keeps the order parts were added in.
 var edges := {} # Vector2i(lo, hi) -> strength
+var mount_edges := {} # Vector2i(lo, hi) -> true, for edges that are a mount (later: a joint)
 ## true: parts in neighbouring cells count as touching even if their real shapes
 ## don't meet (how older garages built things). See PartCatalog.main_group.
 var loose := true
@@ -45,6 +49,8 @@ func to_blueprint() -> Dictionary:
 	for id in parts:
 		var p: Dictionary = parts[id]
 		var entry := {"part": p.part, "pos": [p.cell.x, p.cell.y, p.cell.z], "rot": p.rot}
+		if p.mount != "":
+			entry["mount"] = p.mount
 		if p.button > 0:
 			entry["button"] = p.button
 		out.append(entry)
@@ -64,10 +70,14 @@ func add_part(entry: Dictionary) -> int:
 		"rot": placed.rot,
 		"button": int(entry.get("button", 0)), # 0 = not wired to a button
 		"def": PartCatalog.get_part(placed.part),
+		"mount": placed.get("mount", ""),
 	}
 	for other in parts:
-		if PartCatalog.parts_touch(parts[other], p, loose):
-			edges[_key(other, id)] = minf(strength_of(parts[other].def), strength_of(p.def))
+		var o: Dictionary = parts[other]
+		if PartCatalog.parts_linked(o, p, loose):
+			edges[_key(other, id)] = minf(strength_of(o.def), strength_of(p.def))
+			if PartCatalog.mounted_on(o, p) or PartCatalog.mounted_on(p, o):
+				mount_edges[_key(other, id)] = true
 	parts[id] = p
 	return id
 
@@ -84,6 +94,7 @@ func has_edge(a: int, b: int) -> bool:
 ## Breaks the joint between two parts (they may still be joined through others).
 func remove_edge(a: int, b: int) -> void:
 	edges.erase(_key(a, b))
+	mount_edges.erase(_key(a, b))
 
 
 ## Takes a part off, with all its joints.
@@ -93,6 +104,7 @@ func remove_part(id: int) -> void:
 	for k in edges.keys():
 		if k.x == id or k.y == id:
 			edges.erase(k)
+			mount_edges.erase(k)
 	parts.erase(id)
 
 
@@ -152,6 +164,17 @@ func main_island() -> Array[int]:
 			best = island
 			best_has_seat = has_seat
 	return best
+
+
+## Where a part is on the grid (cell middles at whole numbers) and how it's turned.
+## A part on a mount gets its place from its body (PartCatalog.mount_transform).
+func transform_of(id: int) -> Transform3D:
+	var p: Dictionary = parts[id]
+	if p.mount != "":
+		for other in neighbours(id):
+			if mount_edges.has(_key(id, other)) and PartCatalog.mounted_on(p, parts[other]):
+				return PartCatalog.mount_transform(parts[other], p.mount)
+	return Transform3D(PartCatalog.rot_basis(p.rot), Vector3(p.cell))
 
 
 ## Thin parts that share a cell with a full part (a plate under a block), so their

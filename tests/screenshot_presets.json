@@ -41,6 +41,15 @@
       "seconds": 0.5
     },
     {
+      "name": "garage_screw_socket",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://tests/blueprints/bare_sub.json",
+      "action": "pick_part",
+      "part": "ducted_screw",
+      "camera": {"position": [-5, 4.5, 6], "look_at": [0.5, 0.8, 0.5]},
+      "seconds": 0.5
+    },
+    {
       "name": "garage_helicopter",
       "scene": "res://garage/garage.tscn",
       "blueprint": "res://data/blueprints/helicopter.json",
