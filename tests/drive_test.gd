@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach"]
+const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -35,6 +35,16 @@ const BLUEPRINTS := {
 	"tractor": "res://tests/blueprints/tractor.json", # buggy towing a trailer on a detacher, button 1
 }
 const FRAMES := 600
+# Scenarios that need longer than FRAMES (a plane has to take off first).
+const LONG_FRAMES := {"bank": 1200, "climb": 1200, "steady": 900}
+# "bank" (plane): A held from BANK_PHASES[0] to [1], measured from [2]; let go and
+# check the wings are level by the end.
+const BANK_PHASES := [600, 840, 660]
+# "climb" (plane): down arrow (nose up) [0]-[1], hold height [1]-[2], up arrow (nose down) [3]-[4].
+const CLIMB_PHASES := [600, 720, 900, 960, 1080]
+# "steady" (helicopter): climb, hold A in a hover [0]-[1] (tail push measured from
+# [2]), fly forwards from [1], and also hold A from [3] (skid measured from [4]).
+const STEADY_PHASES := [210, 450, 330, 630, 690]
 const JUMP_FRAMES := 1500 # the jump scenario can do two jumps, then stops early
 const RAMP_TOP_Z := -42.0 # past here on the jump ramp, losing the ground means we jumped
 
@@ -183,7 +193,7 @@ func _physics_process(_delta: float) -> bool:
 		if scenario in ["hover", "drone", "hold"]:
 			# Open flat grass, heading north.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
-		if scenario == "fly":
+		if scenario in ["fly", "bank", "climb"]:
 			# The long open runway along the east side of the map, heading north.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(100, 1, 110))
 		if scenario == "jump" and vehicle_arg != "buggy":
@@ -239,6 +249,57 @@ func _physics_process(_delta: float) -> bool:
 				driving_frames += 1
 		"fly":
 			if frame > 30: Input.action_press("accelerate")
+			if frame == FRAMES - 60:
+				marks.fly_y = v.global_position.y
+		"bank":
+			# Plane: take off with W, then hold A for 4 s and let go.
+			_hold("accelerate", frame > 30)
+			_hold("steer_left", frame > BANK_PHASES[0] and frame <= BANK_PHASES[1])
+			if frame == BANK_PHASES[0]:
+				marks.bank_y = v.global_position.y
+				marks.bank_heading = turned
+				marks.bank_flying = v.flying
+				marks.bank_slip = 0.0
+				marks.bank_most = 0.0
+				marks.bank_dy = 0.0
+			if frame > BANK_PHASES[2] and frame <= BANK_PHASES[1]:
+				var vel := v.linear_velocity
+				var slip := rad_to_deg(atan2(vel.dot(v.global_basis.x), vel.dot(-v.global_basis.z)))
+				marks.bank_slip = maxf(marks.bank_slip, absf(slip))
+				marks.bank_most = maxf(marks.bank_most, rad_to_deg(asin(clampf(v.global_basis.x.y, -1.0, 1.0))))
+				marks.bank_dy = maxf(marks.bank_dy, absf(v.global_position.y - marks.bank_y))
+			if frame == BANK_PHASES[1]:
+				marks.bank_turned = turned - marks.bank_heading
+		"climb":
+			# Plane: take off with W, then the down arrow (nose up), let go, the up arrow (nose down).
+			_hold("accelerate", frame > 30)
+			_hold("fly_back", frame > CLIMB_PHASES[0] and frame <= CLIMB_PHASES[1])
+			_hold("fly_forward", frame > CLIMB_PHASES[3] and frame <= CLIMB_PHASES[4])
+			for i in CLIMB_PHASES.size():
+				if frame == CLIMB_PHASES[i]:
+					marks["climb_y%d" % i] = v.global_position.y
+			if frame == CLIMB_PHASES[0]:
+				marks.climb_flying = v.flying
+		"steady":
+			# Helicopter: climb, turn on the spot, fly forwards, turn while flying forwards.
+			_hold("accelerate", frame > 30 and frame <= 180)
+			_hold("steer_left", (frame > STEADY_PHASES[0] and frame <= STEADY_PHASES[1]) or frame > STEADY_PHASES[3])
+			_hold("fly_forward", frame > STEADY_PHASES[1])
+			if frame == STEADY_PHASES[2]:
+				marks.tail_least = INF
+				marks.skid = 0.0
+				marks.fast = 0.0
+			if frame > STEADY_PHASES[2] and frame <= STEADY_PHASES[1]:
+				for t in v.thrusters:
+					if t.dir.y < 0.5: # the tail rotor
+						marks.tail_least = minf(marks.tail_least, absf(t.push))
+			if frame > STEADY_PHASES[4]:
+				var vel := Vector3(v.linear_velocity.x, 0, v.linear_velocity.z)
+				var ahead := -v.global_basis.z
+				ahead.y = 0.0
+				marks.fast = maxf(marks.fast, vel.length())
+				if vel.length() > 1.0:
+					marks.skid = maxf(marks.skid, rad_to_deg(vel.angle_to(ahead)))
 		"tail":
 			# Standing still: steer left for 2.5 s, then right for 2.5 s (no throttle), then
 			# throttle only. A tail rotor turns it with A/D, and W alone mustn't spin it.
@@ -470,7 +531,7 @@ func _physics_process(_delta: float) -> bool:
 	if scenario == "jump" and frame >= JUMP_FRAMES:
 		check(false, "finished both jumps within %d frames" % JUMP_FRAMES)
 		return _finish()
-	if frame == FRAMES and scenario != "jump":
+	if frame == LONG_FRAMES.get(scenario, FRAMES) and scenario != "jump":
 		print("min upright: %.2f  %s" % [min_upright, "FLIPPED" if min_upright < 0.3 else "stayed upright"])
 		_check_expectations(v)
 		return _finish()
@@ -585,6 +646,34 @@ func _check_expectations(v: Vehicle) -> void:
 			var climb := v.global_position.y - start_pos.y
 			print("height: start %.1f m, highest %.1f m, end %.1f m" % [start_pos.y, max_height, v.global_position.y])
 			check(climb >= 5.0, "took off and climbed at least 5 m by itself (%.1f m)" % climb)
+			# The flight computer levels off after take-off (it used to zoom up into a loop).
+			check(max_height - start_pos.y < 20.0, "...then levelled off instead of zooming up (highest %.1f m above the start)" % (max_height - start_pos.y))
+			check(v.flying, "the flight computer is flying it")
+			var rate: float = (v.global_position.y - marks.fly_y) / 1.0
+			check(absf(rate) < 1.5, "flying level at the end (climbing %.1f m/s)" % rate)
+		"bank":
+			var bank_end := rad_to_deg(asin(clampf(v.global_basis.x.y, -1.0, 1.0)))
+			print("bank: flying %s, banked up to %.0f deg, sideslip at most %.1f deg, height off by up to %.1f m, turned %.0f deg; %.0f deg bank at the end" % [marks.bank_flying, marks.bank_most, marks.bank_slip, marks.bank_dy, marks.bank_turned, bank_end])
+			check(marks.bank_flying, "it was flying when A was pressed")
+			check(marks.bank_most > 20.0 and marks.bank_most < 45.0, "holding A banked it left (%.0f deg)" % marks.bank_most)
+			check(marks.bank_turned > 30.0, "...and turned it left (%.0f deg)" % marks.bank_turned)
+			check(marks.bank_slip < 10.0, "...in a smooth turn: sideslip under 10 deg (%.1f)" % marks.bank_slip)
+			check(marks.bank_dy < 4.0, "...keeping its height within 4 m (%.1f m)" % marks.bank_dy)
+			check(absf(bank_end) < 5.0, "letting go of A levelled the wings (%.1f deg)" % bank_end)
+		"climb":
+			var up: float = marks.climb_y1 - marks.climb_y0
+			var held: float = marks.climb_y2 - marks.climb_y1
+			var down: float = marks.climb_y4 - marks.climb_y3
+			print("climb: flying %s; down arrow %+.1f m, let go %+.1f m, up arrow %+.1f m" % [marks.climb_flying, up, held, down])
+			check(marks.climb_flying, "it was flying when the arrows were pressed")
+			check(up > 3.0, "the down arrow (nose up) climbed (%+.1f m)" % up)
+			check(absf(held) < 2.5, "letting go held its height with W still held (%+.1f m in 3 s)" % held)
+			check(down < -3.0, "the up arrow (nose down) dived (%+.1f m)" % down)
+		"steady":
+			print("steady: tail rotor pushed at least %.0f N through the hover turn; flying forwards (up to %.1f m/s) while turning it skidded at most %.0f deg" % [marks.tail_least, marks.fast, marks.skid])
+			check(marks.tail_least > 100.0, "the tail rotor kept pushing all through a steady turn (at least %.0f N)" % marks.tail_least)
+			check(marks.fast > 2.0, "it was flying forwards (%.1f m/s)" % marks.fast)
+			check(marks.skid < 30.0, "turning while flying forwards, it went where its nose pointed (skid at most %.0f deg < 30)" % marks.skid)
 		"straight":
 			check(moved >= 60.0, "travelled at least 60 m (%.1f m)" % moved)
 			if vehicle_arg == "buggy":
