@@ -1,0 +1,51 @@
+{
+	"_about": "The island (world/island.tscn). Its ground comes from a greyscale picture: dark = low, light = high. Repaint the picture in any paint program, or change the numbers here. Keys starting with _ are comments.",
+
+	"heightmap": "res://world/island/heightmap.png",
+	"_heightmap": "512 x 512 pixels. Each pixel is one spot on the ground.",
+
+	"metres_per_pixel": 2.5,
+	"_metres_per_pixel": "How far apart the pixels are. 2.5 makes the island about 1.3 km across. Bigger = a bigger island (and longer drives).",
+
+	"lowest": -30.0,
+	"highest": 90.0,
+	"_lowest_highest": "Height in metres of a black pixel (lowest) and a white one (highest). Sea level is 0 m, which is a grey of 64 (out of 255).",
+
+	"smoothing": 2,
+	"_smoothing": "How many times to blur the ground. A picture only has 256 greys, so without this the slopes come out as little steps.",
+
+	"colors": [
+		{"below": -4.0, "color": "#a08c64", "_": "deep sea floor"},
+		{"below": 1.2, "color": "#e3cf96", "_": "sand (beaches and shallow water)"},
+		{"below": 14.0, "color": "#6dbb4a", "_": "grass"},
+		{"below": 40.0, "color": "#4f9a3c", "_": "hills"},
+		{"below": 66.0, "color": "#8a8577", "_": "mountain rock"},
+		{"below": 999.0, "color": "#f2f4f6", "_": "snow"}
+	],
+	"_colors": "The ground's colour by height: each colour is used up to its 'below' height (in metres).",
+	"rock_color": "#7d7468",
+	"steep": 0.75,
+	"_steep": "Slopes steeper than this (rise over run: 0.75 is about 37 degrees) are drawn as rock: cliffs and quarry walls.",
+
+	"patches": [
+		{"center": [290, -50], "radius": [172, 130], "color": "#b48c5c", "_": "the Scrapyard's dirt"},
+		{"center": [400, -285], "radius": [112, 26], "color": "#8e8b84", "_": "the airstrip shelf"},
+		{"from": [105, -160], "to": [320, -190], "width": 9, "color": "#a58a62", "_": "the steep climb road"},
+		{"from": [320, -190], "to": [190, -230], "width": 9, "color": "#a58a62"},
+		{"from": [190, -230], "to": [330, -268], "width": 9, "color": "#a58a62"},
+		{"center": [320, -190], "radius": [13, 13], "color": "#a58a62", "_": "the road's hairpin bends"},
+		{"center": [190, -230], "radius": [13, 13], "color": "#a58a62"},
+		{"center": [-400, 55], "radius": [85, 30], "color": "#b9b2a4", "_": "the harbour's stone apron"}
+	],
+	"_patches": "Colour some places differently (on dry land): an oval (center [x, z] and radius [x, z]) or a strip (from [x, z], to [x, z], width), all in metres. Steep slopes still turn to rock.",
+
+	"waters": [
+		{"name": "Sea", "center": [0, 0], "size": [8000, 8000], "level": 0.0},
+		{"name": "RiverTop", "center": [15, -355], "size": [14, 90], "level": 30.0, "depth": 3.0, "bank": 1.5},
+		{"name": "RiverFalls", "center": [20, -234], "size": [16, 148], "level": 9.0, "depth": 3.0, "bank": 1.5},
+		{"name": "RiverGarage", "center": [30, -95], "size": [16, 130], "level": 5.0, "depth": 3.0, "bank": 1.5},
+		{"name": "RiverMouth", "center": [74, 50], "size": [18, 183], "yaw": 28.8, "level": 2.0, "depth": 3.0, "bank": 1.5},
+		{"name": "FarmPond", "center": [-300, -140], "size": [50, 36], "level": 8.5, "depth": 2.5, "bank": 1.0}
+	],
+	"_waters": "Flat rectangles of water. center = [x, z] in metres (north is -z), size = [width, length], level = height of the surface, yaw = turned that many degrees. depth and bank tell tools/make_island.py how deep to dig the bed and how high to build the banks."
+}

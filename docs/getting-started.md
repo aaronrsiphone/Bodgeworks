@@ -179,6 +179,44 @@ The camera stays where you put it, even when you press Tab, until you press C.
 - Press **Tab** for the **Grapple Buggy**. Tap **1** to shoot the hook, then hold **1** to pull yourself along. Try hooking a crate and dragging it, or hooking the wall.
 - Press **Tab** for the **Helicopter**. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it level. **A/D** spin it round with the tail rotor. Hold **S** to come back down.
 
+## The island
+
+The **blue button with an island on it** (next to the green Test Drive button in the garage) takes your build to the **island**: a big open world, about 1.3 km across. It's a first version (a *blockout*): the ground, the sea and the river are there, but no houses, trees or roads yet.
+
+You start by the Garage, facing south, with the beach straight ahead. Boats and the Submarine start in the sea just off that beach. Tab, G and R work like on the test map.
+
+| Place | Where | Try |
+|---|---|---|
+| **South beach** | straight ahead from the start | Drive into the sea, or drive a boat out of it |
+| **The Basin** | the deep sea to the south-east, with small islands | Dive the Submarine (it's 28 m deep). Land on the big flat island. |
+| **The Harbor** | south-west: a bay with a stone quay, a wooden jetty and a boat ramp | Sail in through the gap, or drive down the ramp into the bay |
+| **The river** | from the Peaks, down a waterfall, past the Garage to the Basin | Cross it on the wooden bridge north-east of the start |
+| **The Scrapyard** | east: a sunken quarry with steps round its sides | Drive down one of the three dirt ramps |
+| **The Peaks** | north-east mountains with snow on top | Find the brown switchback road up to the flat shelf (a future airstrip) |
+| **The Farm** | north-west: a big flat field and a pond | Space to build things later |
+
+The edges of the world are cliffs (too steep to drive up) or invisible walls out at sea.
+
+### Change the island
+
+The island's shape is a **picture**: `world/island/heightmap.png`. It's 512 × 512 pixels and grey: **black is low, white is high**, and a grey of about 64 (out of 255) is sea level. Open it in any paint program (Paint, GIMP, Krita, even an online one), paint, save it as a PNG, and run the game again:
+
+- **Paint lighter** to make a hill. Lighter still for a mountain.
+- **Paint darker than sea level** to dig the sea in, a new lake bed, or a deep hole for the Submarine.
+- **Soft brushes** make gentle slopes you can drive up. A **hard edge** makes a cliff.
+- The top of the picture is north. The middle of the picture is the middle of the world.
+
+The numbers are in `data/island.json`:
+
+- `metres_per_pixel` (2.5) sets how big the island is. Try 4 for a much bigger island.
+- `lowest` and `highest` are the heights of black and white.
+- `colors` sets the ground's colour by height (sand, grass, hills, rock, snow), and `patches` paint some places a different colour (the Scrapyard's dirt, the mountain road).
+- `waters` lists the flat rectangles of water: the sea, the four steps of the river and the Farm pond. Each one has a middle (`center`), a `size`, a height (`level`) and a turn (`yaw`). If you paint a new lake, add a rectangle here at the right height, or it stays dry.
+
+The quay, the jetty and the bridge are boxes in `world/island.tscn`. Move them in the editor like on the test map.
+
+`tools/make_island.py` is how the first picture was made (in Python). You don't need it to change the island, and running it again paints over your picture.
+
 ## Make a vehicle by hand (the JSON way)
 
 The garage is the easy way, but vehicles are just **blueprints**: JSON files in `data/blueprints/`. Each part has a grid position `[x, y, z]`:
@@ -235,7 +273,7 @@ Try a monster-grip wheel, or a float that makes things fly out of the water.
 
 ## Change the map
 
-Open `world/test_map.tscn`. The ground, ramps and pond are **CSG** boxes and spheres. Select one, then drag it, resize it, or duplicate it (Ctrl+D). Anything under the `Ground` node is merged into one solid floor, and setting a box's *Operation* to **Subtraction** digs a hole. To move the pond, move the `PondPit` box and the `Pond` water node together.
+To change the island, see **Change the island** above. For the test map, open `world/test_map.tscn`. The ground, ramps and pond are **CSG** boxes and spheres. Select one, then drag it, resize it, or duplicate it (Ctrl+D). Anything under the `Ground` node is merged into one solid floor, and setting a box's *Operation* to **Subtraction** digs a hole. To move the pond, move the `PondPit` box and the `Pond` water node together.
 
 ## The design kit
 
@@ -257,6 +295,9 @@ garage/                the garage editor (garage.gd), its orbit camera, the pict
 game.gd                global state: your build, the mission list, and the save file (best times)
 missions/              delivery missions, the crate and its floating
 world/test_map.tscn    the test level
+world/island.tscn      the island (open world); its ground is world/island/heightmap.png,
+                       its numbers are in data/island.json, built by world/terrain.gd
+tools/make_island.py   made the island's first heightmap (you don't need it to repaint it)
 world/main.gd          spawns the vehicle and reads your controls
 world/input_setup.gd   the key and gamepad bindings
 world/water.gd         the pond (anything inside it gets buoyancy)
@@ -275,7 +316,7 @@ Run them all with one command. It prints PASS or FAIL for each test, and exits w
 GODOT=/path/to/godot tests/run_all.sh
 ```
 
-It takes about 30 seconds, because the driving tests run at the same time. The garage test needs a window, so on a computer without a screen it runs under `xvfb-run` (and is skipped if that isn't installed). Each test's full log is saved; the script prints where.
+It takes about a minute, because the driving tests run at the same time. The garage test needs a window, so on a computer without a screen it runs under `xvfb-run` (and is skipped if that isn't installed). Each test's full log is saved; the script prints where.
 
 You can also run one test on its own. This drives the car without opening a window, prints what happens, then checks it (for example, `straight` must cover at least 60 m without tipping over):
 
@@ -285,6 +326,13 @@ godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 ```
 
 The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held), `middle` (a sideways propeller over the middle stays idle when you steer), `lift` (the helicopter's lift rotors take it up) and `launch` (a boat with only water propellers starts in the pond and sails off; the buggy still starts on land) and `dive` (press 1: the submarine floods its tanks and goes right under; press 1 again: it comes back up). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired`, `middle_prop_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
+
+The island test drives each starter vehicle on the island. `reach` drives from the start to the beach, `swim` then swims out to sea, `move` checks it gets moving (for ones that fly or sail), `dive` sends the Submarine down in the deep Basin, and `climb` drives the Buggy up the mountain road. (If you've repainted the island, run `godot --headless --path . --import` first, so the tests see your new picture.)
+
+```
+godot --headless --path . --script res://tests/island_test.gd -- buggy reach
+godot --headless --path . --script res://tests/island_test.gd -- submarine dive
+```
 
 An autopilot can play the delivery mission and report the time. It fails if it doesn't finish, or is slower than silver:
 

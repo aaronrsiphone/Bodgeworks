@@ -8,7 +8,7 @@ extends Control
 ## then stretched to the control's size, so they look the same at any size.
 
 ## Which picture: build, remove, wire, turn, tip, roll, mirror, undo, clear, save, load,
-## drive, mission, float, sink, power, battery, parts, close, cross.
+## drive, island, mission, float, sink, power, battery, parts, close, cross.
 @export var kind := "build":
 	set(v):
 		kind = v
@@ -104,6 +104,12 @@ func _draw() -> void:
 		"drive":
 			# A big "go" triangle.
 			_poly([Vector2(0.22, 0.1), Vector2(0.9, 0.5), Vector2(0.22, 0.9)], GREEN)
+		"island":
+			# An island in the sea: green land with a snowy mountain, waves in front.
+			_poly([Vector2(0.06, 0.72), Vector2(0.2, 0.5), Vector2(0.45, 0.44), Vector2(0.8, 0.48), Vector2(0.94, 0.72)], GREEN)
+			_poly([Vector2(0.34, 0.6), Vector2(0.58, 0.14), Vector2(0.86, 0.6)], GREY)
+			_poly([Vector2(0.5, 0.3), Vector2(0.58, 0.14), Vector2(0.66, 0.3), Vector2(0.58, 0.34)], WHITE)
+			_waves(0.76)
 		"mission":
 			# A crate and a finish flag.
 			_block(Vector2(0.06, 0.42), 0.48, WOOD)

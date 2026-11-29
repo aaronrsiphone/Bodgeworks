@@ -1,0 +1,119 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/main.gd" id="main"]
+[ext_resource type="Script" path="res://world/terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://camera/chase_camera.gd" id="cam"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.32, 0.55, 0.85, 1)
+sky_horizon_color = Color(0.72, 0.82, 0.92, 1)
+ground_horizon_color = Color(0.72, 0.82, 0.92, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.72, 0.82, 0.92, 1)
+fog_density = 0.0001
+
+[sub_resource type="StandardMaterial3D" id="stone"]
+albedo_color = Color(0.45, 0.44, 0.42, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="wood"]
+albedo_color = Color(0.72, 0.5, 0.28, 1)
+roughness = 0.8
+
+[node name="Island" type="Node3D"]
+script = ExtResource("main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.9, 0.6, 0)
+light_energy = 1.1
+shadow_enabled = true
+directional_shadow_max_distance = 150.0
+
+[node name="Terrain" type="Node3D" parent="."]
+script = ExtResource("terrain")
+on_ground = [NodePath("../Spawn")]
+
+[node name="Dock" type="CSGCombiner3D" parent="."]
+use_collision = true
+
+[node name="Quay" type="CSGBox3D" parent="Dock"]
+position = Vector3(-405, -2.7, 77)
+size = Vector3(150, 8.6, 18)
+material = SubResource("stone")
+
+[node name="Jetty" type="CSGBox3D" parent="Dock"]
+position = Vector3(-418, 1.35, 108)
+size = Vector3(5, 0.5, 44)
+material = SubResource("wood")
+
+[node name="JettyPost1" type="CSGBox3D" parent="Dock"]
+position = Vector3(-420, -2.5, 100)
+size = Vector3(0.6, 7.5, 0.6)
+material = SubResource("wood")
+
+[node name="JettyPost2" type="CSGBox3D" parent="Dock"]
+position = Vector3(-416, -2.5, 100)
+size = Vector3(0.6, 7.5, 0.6)
+material = SubResource("wood")
+
+[node name="JettyPost3" type="CSGBox3D" parent="Dock"]
+position = Vector3(-420, -2.5, 115)
+size = Vector3(0.6, 7.5, 0.6)
+material = SubResource("wood")
+
+[node name="JettyPost4" type="CSGBox3D" parent="Dock"]
+position = Vector3(-416, -2.5, 115)
+size = Vector3(0.6, 7.5, 0.6)
+material = SubResource("wood")
+
+[node name="JettyPost5" type="CSGBox3D" parent="Dock"]
+position = Vector3(-420, -2.5, 129)
+size = Vector3(0.6, 7.5, 0.6)
+material = SubResource("wood")
+
+[node name="JettyPost6" type="CSGBox3D" parent="Dock"]
+position = Vector3(-416, -2.5, 129)
+size = Vector3(0.6, 7.5, 0.6)
+material = SubResource("wood")
+
+[node name="Bridge" type="CSGBox3D" parent="."]
+position = Vector3(30, 6.5, -91)
+use_collision = true
+size = Vector3(38, 0.6, 8)
+material = SubResource("wood")
+
+[node name="Spawn" type="Marker3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -80, 7.5, 60)
+
+[node name="PondSpawn" type="Marker3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -100, -0.3, 270)
+
+[node name="ChaseCamera" type="Camera3D" parent="."]
+position = Vector3(-80, 12, 50)
+fov = 70.0
+far = 4000.0
+script = ExtResource("cam")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Info" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 700.0
+offset_bottom = 120.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18

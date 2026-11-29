@@ -5,6 +5,8 @@ extends Node
 
 const GARAGE_SCENE := "res://garage/garage.tscn"
 const TEST_MAP_SCENE := "res://world/test_map.tscn"
+## The big open world (#74): sea, beaches, hills, the Peaks, the Scrapyard bowl, the Harbor.
+const ISLAND_SCENE := "res://world/island.tscn"
 const SAVE_PATH := "user://save.json"
 
 const MISSIONS := [
@@ -29,10 +31,11 @@ func _ready() -> void:
 		save = data
 
 
-func test_drive(bp: Dictionary) -> void:
+## Free driving with this build: on the test map, or pass ISLAND_SCENE for the island.
+func test_drive(bp: Dictionary, scene := TEST_MAP_SCENE) -> void:
 	blueprint = bp
 	mission_scene = ""
-	get_tree().change_scene_to_file(TEST_MAP_SCENE)
+	get_tree().change_scene_to_file(scene)
 
 
 func start_mission(bp: Dictionary, id: String) -> void:

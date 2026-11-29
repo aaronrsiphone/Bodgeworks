@@ -332,6 +332,51 @@
       "seconds": 0.3
     },
     {
+      "name": "island_overview",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [0, 620, 700], "look_at": [0, 0, -20], "fov": 60},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_spawn",
+      "scene": "res://world/island.tscn",
+      "blueprint": "res://data/blueprints/buggy.json",
+      "seconds": 1.0
+    },
+    {
+      "name": "island_beach",
+      "scene": "res://world/island.tscn",
+      "blueprint": "res://data/blueprints/amphibian.json",
+      "vehicle": {"position": [-80, 3, 175], "yaw": 180},
+      "hold": ["accelerate"],
+      "camera": {"position": [-62, 7, 222], "look_at": [-80, 1.5, 185]},
+      "seconds": 2.5
+    },
+    {
+      "name": "island_dock",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-320, 45, 215], "look_at": [-410, 0, 105]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_scrapyard",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [300, 70, 120], "look_at": [290, 0, -60]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_peaks",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [120, 70, -60], "look_at": [260, 45, -300]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_river",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-60, 40, -40], "look_at": [20, 15, -260]},
+      "seconds": 0.3
+    },
+    {
       "name": "showcase_boat",
       "scene": "res://showcase/showcase.tscn",
       "camera": {"position": [23.5, 3.4, -2.2], "look_at": [18, 0.9, -8], "fov": 55},
