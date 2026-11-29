@@ -153,6 +153,11 @@ To make your own delivery mission, duplicate `missions/special_delivery.tscn`, t
 | Back to the garage | G | Start / Menu |
 | Restart mission | T | D-pad down |
 | Accessory buttons | 1 / 2 / 3 | A / X / B |
+| Swing the camera round | Q / E | Right stick left / right |
+| Camera higher / lower | Shift + W / S | Right stick up / down |
+| Camera back behind | C | Press the right stick in |
+
+The camera stays where you put it, even when you press Tab, until you press C.
 
 ## Things to try
 

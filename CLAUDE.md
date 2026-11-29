@@ -43,7 +43,8 @@ world/main.gd            test-map controller: spawns the vehicle(s), reads input
 world/water.gd           Water: group "water", depth_at(point); node sits AT the surface
 world/input_setup.gd     all input actions, defined in code (keyboard + gamepad)
 world/crate*.{tscn,gd}   pushable crates (layer props) and the pyramid builder
-camera/chase_camera.gd   follow camera (uses get_global_transform_interpolated)
+camera/chase_camera.gd   follow camera (uses get_global_transform_interpolated); player orbit (Q/E, right stick X)
+                         and tilt (Shift+W/S, right stick Y; main.gd zeroes throttle while Shift is held), C resets
 missions/delivery_mission.gd  DeliveryMission: needs Start (Marker3D), Cargo (RigidBody3D), Goal (Area3D)
                               children; timer starts on first throttle; medals; T restarts
 missions/special_delivery.tscn  the first mission (route around or across the pond)
@@ -196,7 +197,7 @@ Presets live in `tests/screenshot_presets.json`. Each one loads its scene fresh.
 | `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `remove_mode` (garage: red highlight on the part at `cell`), `load_gallery` (garage: opens the load pictures), `gamepad` (garage: pad cursor and badges; `"wire": true` adds wire mode), `press_button` (test map: presses accessory `button` after `after` seconds), `winch_lift` (test map: a crate under the first winch's hook, tap its button, then hold it from `hold_after` s). |
 | `seconds` | How long to simulate before the shot. |
 
-The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_crane`, `garage_grapple`, `garage_wiring`, `garage_remove`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `submarine_pond`, `helicopter_lift`, `crane_lifting`, `grapple_shot`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
+The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_crane`, `garage_grapple`, `garage_wiring`, `garage_remove`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `submarine_pond`, `helicopter_lift`, `crane_lifting`, `grapple_shot`, `camera_orbit`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
 
 **Colours look flatter than on real hardware.** Under xvfb, Godot runs the Compatibility (OpenGL) renderer on llvmpipe (software rendering): no Forward+ lighting, weaker shading, and distant ground washes out in the fog. Judge layout, framing, UI and presence of objects, not exact colour or lighting quality.
 
