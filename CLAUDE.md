@@ -70,10 +70,17 @@ data/town.json           town layout: roads (points or loop), lamp spacing, buil
                          trees (count, seed, palms), no_trees ovals
 world/island/heightmap.png  512x512 greyscale, black = lowest, white = highest (sea level = grey 64); a kid can repaint it
 data/island.json         island numbers: heightmap, metres_per_pixel (2.5 = 1.28 km), lowest/highest, smoothing passes,
-                         colours by height, colour patches, waters (sea 8 km, 4 river steps, farm pond: center, size, level, yaw)
+                         colours by height, colour patches, waters (sea 8 km, 11 river pieces written by make_island_eroded.py,
+                         farm pond: center, size, level, yaw)
 tools/make_island.py     Python (numpy, Pillow) that made the first heightmap from the World v1 map: coastline polygon
                          (cliff/beach edges), peaks, switchback road, quarry, harbour, Basin, islands; digs river beds under
-                         the JSON's waters. Re-running overwrites the PNG. tools/ has a .gdignore
+                         the JSON's waters (those with a depth). Re-running overwrites the PNG. tools/ has a .gdignore
+tools/make_island_eroded.py  makes the CURRENT heightmap (numpy, scipy, Pillow, numba; ~2 min): make_island.py's shapes
+                         as the target, plus noise carved by a landscape-evolution model (stream-power erosion + hillslope
+                         diffusion at 1024 px), detail kept off roads, buildings and beaches, then make_island.py's features
+                         put back. Its RIVER list (tarn -> cascades -> falls pool -> meanders -> estuary) carves the channel
+                         and writes the river's water rectangles into island.json (River* lines). Same --seed = same
+                         picture (seed 1 is the committed one). Plain make_island.py would now lose the winding river
 world/main.gd            test-map (and island) controller: spawns the vehicle(s), reads input, HUD, adds the mission
 world/water.gd           Water: group "water", depth_at(point); node sits AT the surface
 world/input_setup.gd     all input actions, defined in code (keyboard + gamepad). Keys are bound by physical position, so
@@ -208,7 +215,7 @@ Individual tests (run `godot --headless --path . --import` once first; it genera
 | Vehicle graph (unit test: edges, strength, islands, mounts, remove_edge/remove_part, to_blueprint, main island = garage's main_group for every blueprint, compiler mass/COM/colliders) | `godot --headless --path . --script res://tests/graph_test.gd` (under 1 s) | no |
 | Key bindings (unit test: the arrow keys and the number pad's 8/2/4/6, with Num Lock on or off, reach the fly_* and garage_orbit_* actions; W/S/A/D) | `godot --headless --path . --script res://tests/input_test.gd` (under 1 s) | no |
 | Grid rules (unit test: thin faces, footprints, touching, slots, what stays attached, every blueprint in one piece, vehicle left-behind parts) | `godot --headless --path . --script res://tests/grid_test.gd` (under 1 s) | no |
-| Island | `godot --headless --path . --script res://tests/island_test.gd -- <starter\|res://path.json> <reach\|move\|swim\|dive\|climb>`: `reach` = drive from Spawn to the beach (ground below 1 m) within 30 s; `move` = 5 m in 8 s, holding W (and 1 if a propeller is wired); `swim` = reach, then float in water 2 m deep; `dive` = the Submarine in the Basin sinks > 5 m, then blows back up; `climb` = an autopilot drives the switchback road (`CLIMB_ROUTE`, same corners as `tools/make_island.py`) to the airstrip shelf. After changing the PNG, re-import (`--import`) before a single run, or it uses the old heights. `run_all.sh` runs every starter (`ISLAND_SCENARIOS`) | no |
+| Island | `godot --headless --path . --script res://tests/island_test.gd -- <starter\|res://path.json> <reach\|move\|swim\|dive\|climb>`: `reach` = drive from Spawn to the beach (ground below 1 m) within 30 s; `move` = 5 m in 8 s, holding W (and 1 if a propeller is wired); `swim` = reach, then float in water 2 m deep; `dive` = the Submarine in the Basin sinks > 5 m, then blows back up; `climb` = an autopilot drives the switchback road (`CLIMB_ROUTE`, same corners as `tools/make_island.py`) to the airstrip shelf. `terrain.gd` reads the PNG file itself (the imported texture is only the fallback for exports), so a repainted or freshly pulled picture works without re-importing. `run_all.sh` runs every starter (`ISLAND_SCENARIOS`) | no |
 | Mission autopilot | `godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json [out_dir]` (expect gold, about 11.7 s; screenshots need Xvfb) | no |
 | Mission, carrying | same, with `-- res://tests/blueprints/carrier.json carry`: puts the crate in the trays at the start, fails if it isn't still in them at the finish (expect gold, about 9.9 s) | no |
 | Screenshots | `xvfb-run ... --script res://tests/screenshot.gd -- <scene\|all> <out_dir> [preset...]` (see Visual review) | yes |

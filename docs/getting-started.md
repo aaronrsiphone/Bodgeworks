@@ -233,7 +233,7 @@ The numbers are in `data/island.json`:
 - `metres_per_pixel` (2.5) sets how big the island is. Try 4 for a much bigger island.
 - `lowest` and `highest` are the heights of black and white.
 - `colors` sets the ground's colour by height (sand, grass, hills, rock, snow), and `patches` paint some places a different colour (the Scrapyard's dirt, the mountain road).
-- `waters` lists the flat rectangles of water: the sea, the four steps of the river and the Farm pond. Each one has a middle (`center`), a `size`, a height (`level`) and a turn (`yaw`). If you paint a new lake, add a rectangle here at the right height, or it stays dry.
+- `waters` lists the flat rectangles of water: the sea, the pieces of the river (each piece is flat, so the river steps down in little waterfalls) and the Farm pond. Each one has a middle (`center`), a `size`, a height (`level`) and a turn (`yaw`). If you paint a new lake, add a rectangle here at the right height, or it stays dry.
 
 ### Change the town
 
@@ -243,7 +243,7 @@ Roads are lists of points; the ring road is a `loop` with a middle and a radius.
 
 The quay, the jetty and the bridge are boxes in `world/island.tscn`. Move them in the editor like on the test map.
 
-`tools/make_island.py` is how the first picture was made (in Python). You don't need it to change the island, and running it again paints over your picture.
+`tools/make_island_eroded.py` is how the picture was made (in Python): it starts from the shapes in `tools/make_island.py` (the first, smoother island), then lets pretend rain wear valleys and ridges into it, and lays the winding river and its water pieces. You don't need it to change the island, and running it again paints over your picture and the river lines in `data/island.json`. Try `--seed 2` for different mountains.
 
 ## Make a vehicle by hand (the JSON way)
 
@@ -335,7 +335,7 @@ world/test_map.tscn    the test level
 world/island.tscn      the island (open world); its ground is world/island/heightmap.png,
                        its numbers are in data/island.json, built by world/terrain.gd;
                        its town is data/town.json, built by world/town.gd
-tools/make_island.py   made the island's first heightmap (you don't need it to repaint it)
+tools/make_island*.py  made the island's heightmap and river (you don't need them to repaint it)
 world/main.gd          spawns the vehicle and reads your controls
 world/input_setup.gd   the key and gamepad bindings
 world/water.gd         the pond (anything inside it gets buoyancy)
