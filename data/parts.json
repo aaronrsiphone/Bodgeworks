@@ -194,7 +194,8 @@
     ],
     "seat": { "reserve_battery": 120 },
     "engine": { "force": 6000, "power": 38000, "battery_use": 1 },
-    "battery": { "capacity": 60 }
+    "battery": { "capacity": 60 },
+    "mounts": [{"name": "rotor", "at": [0, 2.66, 0.5], "rot": 5, "accepts": ["main_rotor"]}]
   },
   "tail_boom": {
     "name": "Tail Boom",
@@ -213,5 +214,15 @@
     "mount_only": true,
     "shape": [{"size": [1.1, 1.1, 0.9], "offset": [0, 0, -0.15]}],
     "thrust": {"force": 3600, "steer": 30, "air": 0, "water": 1, "blade": 1.0}
+  },
+  "main_rotor": {
+    "name": "Main Rotor",
+    "description": "One big helicopter rotor. It only fits on a mount: the round socket on top of a Helicopter Cabin. It tilts to keep the helicopter level.",
+    "mass": 60,
+    "buoyancy": 20,
+    "color": "#3d8bd9",
+    "mount_only": true,
+    "shape": [{"size": [0.4, 0.4, 0.7], "offset": [0, 0, 0.33]}],
+    "thrust": {"force": 7200, "steer": 0, "air": 1, "water": 0.3, "blade": 4.4, "cyclic": 12}
   }
 }

@@ -50,6 +50,9 @@ const W_FORWARD := 1.0 # push forwards as W asks (driving)
 const ALLOC_LAMBDA := 0.001 # a tiny nudge so a propeller that can't help stays still
 ## A vehicle counts as able to hover when its propellers can lift this many times its weight.
 const HOVER_MARGIN := 1.0
+## A helicopter on one tilting rotor (cyclic) brakes any drift while hovering this
+## hard (per second): about how fast it stops sliding sideways.
+const DRIFT_GAIN := 1.0
 
 const Allocator := preload("res://vehicle/control_allocator.gd")
 
@@ -61,6 +64,12 @@ var engine_power := 0.0 # how much push they can keep up as you go faster (W = N
 var has_seat := false
 var hovering := false # true while the propellers are flying the vehicle (see _run_propellers)
 
+## From the centre of mass to the cyclic rotors (vehicle frame), or ZERO if it has
+## none. Hovering, it keeps THIS line upright instead of keeping the body flat: then
+## the rotor is straight above the weight, as on a real helicopter, which hangs a
+## little tilted when its rotor isn't exactly over the middle. (Keeping the body flat
+## would need the rotor to tilt all the time to balance, and it would drift away.)
+var _cyclic_arm := Vector3.ZERO
 var _steer_angle := 0.0
 var _lift_armed := false # hovering starts the first time you press W (or a wired propeller's button)
 var _spring := 0.0
@@ -112,6 +121,10 @@ func setup(parts: Array[Dictionary], com: Vector3, total_mass: float) -> void:
 			p["grip"] = 0.0 # how well it can push right now, set every tick
 			p["push"] = 0.0 # newtons this tick, decided by _run_propellers
 			p["budget_weight"] = 0.0 # its share of the power budget this tick
+			# Cyclic: how far (degrees) it can tilt its push, like a helicopter's main rotor
+			# tilting to keep level. Stored as the sine: the most sideways push per newton.
+			p["cyclic"] = sin(deg_to_rad(float(def.thrust.get("cyclic", 0))))
+			p["side"] = Vector3.ZERO # the tilted (sideways) part of its push this tick (N)
 			thrusters.append(p)
 		if def.has("wing"):
 			p["area"] = float(def.wing.get("area", 1.0))
@@ -119,6 +132,12 @@ func setup(parts: Array[Dictionary], com: Vector3, total_mass: float) -> void:
 			p["stall"] = deg_to_rad(float(def.wing.get("stall", 15)))
 			p["camber"] = float(def.wing.get("camber", 0.0))
 			wings.append(p)
+
+	for t in thrusters:
+		if t.cyclic > 0.0:
+			_cyclic_arm += (t.pos - com) * t.thrust
+	if _cyclic_arm.length() < 0.1:
+		_cyclic_arm = Vector3.ZERO # no tilting rotor, or one right at the middle: keep the body flat
 
 	# Self-tuning suspension: soft enough to soak up bumps, stiff enough to carry the weight.
 	if not wheels.is_empty():
@@ -302,17 +321,32 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 		want[Allocator.FY] = maxf(mass * (GRAVITY + (target - linear_velocity.y) * CLIMB_GAIN) / maxf(up.y, 0.5), 0.0)
 		weight[Allocator.FY] = W_HEIGHT
 		# Level: a turn back towards upright, minus any wobble already going on.
-		var lean := up.cross(Vector3.UP) # the hinge it needs to turn round
-		var wobble := angular_velocity - up * angular_velocity.dot(up)
+		# Upright means the body's up, or for a helicopter on a tilting rotor, the
+		# line from its centre of mass to the rotor (see _cyclic_arm).
+		var upright := up if _cyclic_arm == Vector3.ZERO else (body.global_basis * _cyclic_arm).normalized()
+		var lean := upright.cross(Vector3.UP) # the hinge it needs to turn round
+		var wobble := angular_velocity - upright * angular_velocity.dot(upright)
 		var heft := (inertia.x + inertia.z) * 0.5
 		var level := body.global_basis.inverse() * ((lean * LEVEL_GAIN - wobble * LEVEL_DAMPING) * heft)
 		want[Allocator.TX] = level.x
 		want[Allocator.TZ] = level.z
 		weight[Allocator.TX] = W_LEVEL
 		weight[Allocator.TZ] = W_LEVEL
+		if _cyclic_arm != Vector3.ZERO:
+			# One tilting rotor can push sideways and forwards: use that to stop drifting.
+			var drift := body.global_basis.inverse() * Vector3(linear_velocity.x, 0.0, linear_velocity.z)
+			want[Allocator.FX] = -mass * drift.x * DRIFT_GAIN
+			want[Allocator.FZ] = -mass * drift.z * DRIFT_GAIN
+			weight[Allocator.FZ] = W_SIDE
 
 	# --- Each propeller: aim it, then its column, limits and preferred push ---
+	# A propeller with "cyclic" (a main rotor) also gets two TILT columns: a push at
+	# right angles to its own, up to cyclic x its strength. It sits above the centre of
+	# mass, so tilting its push turns the vehicle: that's how ONE rotor keeps level,
+	# where a drone pushes harder on one side instead. Propellers without cyclic get
+	# no extra columns, so they work exactly as before.
 	var free: Array[Dictionary] = [] # the ones the allocator decides
+	var tilts := [] # [{"t", "e" (the tilt direction), "col"}]
 	var cols := []
 	var lo := PackedFloat64Array()
 	var hi := PackedFloat64Array()
@@ -333,6 +367,7 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 			want[Allocator.TY] -= Allocator.column(t.dir, t.pos - center_of_mass)[Allocator.TY] * t.push
 			continue
 		t.in_solve = true
+		t["col"] = cols.size()
 		free.append(t)
 		cols.append(Allocator.column(t.dir, t.pos - center_of_mass))
 		lo.append(-cap)
@@ -345,6 +380,17 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 			forward_wanted += p * -t.dir.z
 			side_wanted += p * t.dir.x
 		prefer.append(p)
+		if t.cyclic > 0.0:
+			var across: Vector3 = t.dir.cross(Vector3.FORWARD if absf(t.dir.z) < 0.9 else Vector3.RIGHT).normalized()
+			for e: Vector3 in [across, t.dir.cross(across).normalized()]:
+				tilts.append({"t": t, "e": e, "col": cols.size()})
+				cols.append(Allocator.column(e, t.pos - center_of_mass))
+				# As far as it can really tilt while holding the vehicle up (see the limit below).
+				var most: float = tan(asin(t.cyclic)) * minf(cap, mass * GRAVITY)
+				lo.append(-most)
+				hi.append(most)
+				scale.append(maxf(cap, 1.0))
+				prefer.append(0.0)
 	if not hovering:
 		# Driving: keep the forwards push W asks for, and the sideways push the
 		# steering swivel makes anyway (that's how a boat's propellers steer). Only
@@ -365,17 +411,29 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 	for t in thrusters:
 		if not t.in_solve:
 			total += absf(t.push)
-	for i in free.size():
-		total += absf(u[i])
+	for t in free:
+		total += absf(u[t.col])
 	var cut := minf(1.0, allowed / total) if total > 0.0 else 0.0
-	for i in free.size():
-		free[i].push = u[i] * cut
+	for t in free:
+		t.push = u[t.col] * cut
+		t.side = Vector3.ZERO
+	for k in tilts:
+		k.t.side += k.e * u[k.col] * cut
+	for t in free:
+		if t.cyclic > 0.0:
+			# It can only tilt so far: the sideways part is at most tan(cyclic) x its push.
+			t.side = t.side.limit_length(absf(t.push) * tan(asin(t.cyclic)))
 
 	var delivered := 0.0
 	for t in thrusters:
 		if not t.in_solve:
 			t.push *= cut
-		body.apply_force(body.global_basis * t.dir * t.push, body.to_global(t.pos) - body.global_position)
+		if t.cyclic > 0.0 and t.side != Vector3.ZERO and t.push > 0.0:
+			# Tilt the rotor's look the way it's pushing, so you can see it work.
+			t.root.basis = Basis(Quaternion(t.dir, (t.dir * t.push + t.side).normalized())) * t.root.basis
+			body.apply_force(body.global_basis * (t.dir * t.push + t.side), body.to_global(t.pos) - body.global_position)
+		else:
+			body.apply_force(body.global_basis * t.dir * t.push, body.to_global(t.pos) - body.global_position)
 		delivered += absf(t.push)
 		if t.has("spinner"):
 			t.spinner.rotate_z(t.push / maxf(t.thrust, 1.0) * delta * 25.0)

@@ -573,6 +573,13 @@ func _check_mounts() -> void:
 	v.build(garage.to_blueprint())
 	check(v.thrusters.size() == 1 and v.thrusters[0].id == "ducted_screw", "the built vehicle pushes with the screw")
 	v.free()
+	# The Helicopter: one Main Rotor on the cabin roof's mount, where four cells meet.
+	garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/helicopter.json"))
+	var cabin: Dictionary = garage.body_at(Vector3i(0, 0, -1))
+	var rotor: Dictionary = garage.part_on_mount(cabin, "rotor")
+	var hub: Vector3 = rotor.get("node").position if not rotor.is_empty() else Vector3.ZERO
+	check(rotor.get("part") == "main_rotor" and absf(hub.x - 0.5) < 0.01 and absf(hub.z - 0.5) < 0.01, "the Helicopter's Main Rotor sits where four cells meet (%s)" % hub)
+	check(o.info.arrows == 2, "...with a thrust arrow, and one on the tail rotor (%d)" % o.info.arrows)
 	# A mount-only part can't go on the grid.
 	garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/buggy.json"))
 	garage._select("ducted_screw")

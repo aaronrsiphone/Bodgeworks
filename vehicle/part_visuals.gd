@@ -48,6 +48,18 @@ static func create(id: String, def: Dictionary) -> Node3D:
 		Kit.hardpoint(root, Vector3(0, 0, -0.42), Vector3.FORWARD, 0.3)
 		return root
 
+	# The Main Rotor: two long blue blades on a hub, and a grey mast reaching back
+	# (+Z) down to the hardpoint it bolts onto: a mount on a helicopter cabin's roof,
+	# which turns it to point up. Its middle is the hub, so it pushes where the
+	# blades are, well above the helicopter's weight.
+	if id == "main_rotor":
+		var r := float(def.thrust.get("blade", 4.4)) / 2.0
+		Platforms.place(root, Kit.propeller(r, 2, Kit.BLUE, Kit.GREY, 0.32, 0.2), Vector3.ZERO)
+		Kit.turned(root, KitMesh.cylinder_profile(0.2, 0.14, 0.04), Kit.GREY, Vector3(0, 0, 0.02), Vector3.BACK)
+		Kit.turned(root, KitMesh.cylinder_profile(0.1, 0.62, 0.03), Kit.GREY, Vector3(0, 0, 0.04), Vector3.BACK)
+		Kit.hardpoint(root, Vector3(0, 0, 0.66), Vector3.BACK, 0.34)
+		return root
+
 	# Thin parts (plates, walls, trays) look exactly like their collision boxes.
 	# The first box is the main piece; the rest (like a tray's rim) are a bit darker.
 	if def.has("shape"):

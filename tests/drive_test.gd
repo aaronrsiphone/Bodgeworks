@@ -25,7 +25,7 @@ const BLUEPRINTS := {
 	"button_sled": "res://tests/blueprints/button_sled.json",
 	"plate_deck": "res://tests/blueprints/plate_deck.json", # seat, motor and a block sitting on plates
 	"submarine": "res://data/blueprints/submarine.json", # one big hull part (seat inside) + a Ducted Screw on its tail mount
-	"helicopter": "res://data/blueprints/helicopter.json",
+	"helicopter": "res://data/blueprints/helicopter.json", # cabin + one Main Rotor on its roof mount + a tail rotor
 	"tail_rotor_buggy": "res://tests/blueprints/tail_rotor_buggy.json", # buggy + tail boom + sideways propeller
 	"tail_rotor_wired": "res://tests/blueprints/tail_rotor_wired.json", # ...with that propeller on button 1
 	"middle_prop_buggy": "res://tests/blueprints/middle_prop_buggy.json", # buggy + sideways propeller over its middle
@@ -577,6 +577,9 @@ func _check_expectations(v: Vehicle) -> void:
 			var right := turned - lift_heading - lift_left
 			print("hover: moved %.2f m up, %.2f m sideways in 2.5 s; turned %.0f deg holding A, then %.0f deg holding D" % [drift.y, Vector2(drift.x, drift.z).length(), lift_left, right])
 			check(absf(drift.y) < 1.0 and lift_hover_to.y > start_pos.y + 3.0, "letting go of W hovers: height changed %.2f m in 2.5 s" % drift.y)
+			# ...and stays put. (A helicopter on one tilting main rotor drifted away when it
+			# kept its body flat: it has to hang a little tilted, rotor over its weight.)
+			check(Vector2(drift.x, drift.z).length() < 1.5, "...without drifting away (%.2f m sideways in 2.5 s)" % Vector2(drift.x, drift.z).length())
 			check(lift_left > 30.0, "holding A turned it left in the air (%.0f deg > 30)" % lift_left)
 			check(right < -30.0, "holding D turned it right (%.0f deg < -30)" % right)
 		"battery":
