@@ -1,0 +1,7 @@
+{
+  "_comment": "A Submarine Hull with nothing on its tail mount: for the garage test and the screenshot of the glowing socket.",
+  "name": "Bare Sub",
+  "parts": [
+    { "part": "sub_hull", "pos": [0, 0, -2], "button": 1 }
+  ]
+}

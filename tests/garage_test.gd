@@ -435,6 +435,7 @@ func _step(n: int) -> void:
 			_saved_bp = garage.to_blueprint()
 			_check_helpers()
 			_check_save_warning()
+			_check_mounts()
 			# Point the mouse at the engine: a right click there would remove it.
 			garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/buggy.json"))
 			_hover(Vector3(1, 1.5, 2))
@@ -540,6 +541,52 @@ func _check_save_warning() -> void:
 	check(garage._gallery == null and parts_in_file.call(path) == 1, "don't save leaves the file alone")
 	for p in [path, path2]:
 		DirAccess.remove_absolute(p)
+
+
+## Mounts (#77): fixed attach points on body parts, like the Ducted Screw socket
+## in the middle of the Submarine Hull's tail.
+func _check_mounts() -> void:
+	var o: Node3D = garage.overlay
+	garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/submarine.json"))
+	var hull: Dictionary = garage.body_at(Vector3i(0, 0, -2))
+	var screw: Dictionary = garage.part_on_mount(hull, "screw")
+	check(garage.parts.size() == 2 and not screw.is_empty(), "the Submarine loads with its screw on the hull's mount")
+	check(screw.node.transform.is_equal_approx(PartCatalog.mount_transform(hull, "screw")), "...sitting exactly on the mount")
+	check(garage.part_at(Vector3i(0, 0, -2)) == hull, "the mount doesn't take a grid cell (the cell lookup finds the hull)")
+	check(garage.to_blueprint().parts.any(func(e): return e.get("mount") == "screw"), "saving keeps the mount")
+	garage.place(Vector3i(2, 0, -2), "seat") # a seat beside the hull, so it stays the vehicle
+	var goes: Dictionary = garage.what_goes(hull)
+	check(goes.fell.has(screw), "removing the hull would drop the screw (nothing else holds it)")
+	# A bare hull: pick the screw and its socket glows; click near it and the screw goes on.
+	garage._load_blueprint(PartCatalog.load_blueprint("res://tests/blueprints/bare_sub.json"))
+	hull = garage.body_at(Vector3i(0, 0, -2))
+	garage._select("ducted_screw")
+	check(o.socket_count() == 1, "picking the Ducted Screw lights up the hull's free socket")
+	var spot: Vector3 = PartCatalog.mount_transform(hull, "screw").origin
+	_hover(spot + Vector3(0.2, 0.2, 0))
+	garage._update_ghost()
+	check(garage._ghost_mount.get("name") == "screw" and garage._ghost.visible, "the ghost snaps onto the socket near the mouse")
+	garage._try_place()
+	check(garage.parts.size() == 2 and not garage.part_on_mount(hull, "screw").is_empty(), "clicking puts the screw on the mount")
+	check(o.socket_count() == 0 and not garage.build_on_mount(hull, "screw"), "the socket is taken now: no glow, and a second screw won't go on")
+	var v := Vehicle.new()
+	v.build(garage.to_blueprint())
+	check(v.thrusters.size() == 1 and v.thrusters[0].id == "ducted_screw", "the built vehicle pushes with the screw")
+	v.free()
+	# The Helicopter: one Main Rotor on the cabin roof's mount, where four cells meet.
+	garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/helicopter.json"))
+	var cabin: Dictionary = garage.body_at(Vector3i(0, 0, -1))
+	var rotor: Dictionary = garage.part_on_mount(cabin, "rotor")
+	var hub: Vector3 = rotor.get("node").position if not rotor.is_empty() else Vector3.ZERO
+	check(rotor.get("part") == "main_rotor" and absf(hub.x - 0.5) < 0.01 and absf(hub.z - 0.5) < 0.01, "the Helicopter's Main Rotor sits where four cells meet (%s)" % hub)
+	check(o.info.arrows == 2, "...with a thrust arrow, and one on the tail rotor (%d)" % o.info.arrows)
+	# A mount-only part can't go on the grid.
+	garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/buggy.json"))
+	garage._select("ducted_screw")
+	_hover(Vector3(0, 1.5, 1))
+	garage._update_ghost()
+	check(not garage._ghost.visible and garage._ghost_reason.contains("mount"), "the Ducted Screw won't go on the grid (it only fits a socket)")
+	garage._select("block")
 
 
 ## Every cell with a part in it, for failure messages.

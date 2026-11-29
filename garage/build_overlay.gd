@@ -5,6 +5,7 @@ extends Node3D
 ##     the floor and a red ring where it lands
 ##   - an orange arrow on every propeller: the way it pushes, longer = stronger
 ##   - an outline round the part the mouse is over: the part a right click removes
+##   - glowing sockets on free mounts, while a part that goes on a mount is picked
 ## Also works out whether the vehicle is tippy: weight up high, or wheels too
 ## close together for how high it is.
 ##
@@ -19,6 +20,7 @@ const COM_COLOR := Color("#ff3b30")
 const ARROW_COLOR := Color("#ff9a3c")
 const OUTLINE_COLOR := Color("#ff5a4f")
 const OUTLINE_EDGE := Color("#2c3038")
+const SOCKET_COLOR := Color("#5fd3ff") # a free mount you can put the picked part on
 ## The arrow for the strongest propeller is this long (m); weaker ones are shorter.
 const ARROW_LONGEST := 1.6
 ## A propeller this strong (N) gets the longest arrow.
@@ -47,6 +49,8 @@ var _ring: MeshInstance3D
 var _arrows: Node3D
 var _outline: Node3D
 var _outlined: Array = []
+var _sockets: Node3D
+var _socket_spots: Array = [] # the Transform3Ds showing now
 
 
 func _ready() -> void:
@@ -96,6 +100,9 @@ func _ready() -> void:
 	_outline = Node3D.new()
 	_outline.name = "HoverOutline"
 	add_child(_outline)
+	_sockets = Node3D.new()
+	_sockets.name = "Sockets"
+	add_child(_sockets)
 
 
 ## Work everything out again for this build. `parts` are the garage's placed parts
@@ -104,7 +111,10 @@ func update_build(parts: Array) -> void:
 	var entries := []
 	for part in parts:
 		var c: Vector3i = part.cell
-		entries.append({"part": part.part, "pos": [c.x, c.y, c.z], "rot": part.rot})
+		var entry := {"part": part.part, "pos": [c.x, c.y, c.z], "rot": part.rot}
+		if PartCatalog.is_mounted(part):
+			entry["mount"] = part.mount
+		entries.append(entry)
 	var graph: VehicleGraph = VehicleGraph.from_blueprint({"parts": entries})
 	var m := AssemblyCompiler.centre_of_mass(graph)
 	var compiled: Array = m.parts
@@ -179,6 +189,39 @@ func outline(nodes: Array) -> void:
 							stick.material_override = mat
 							stick.position = at
 							frame.add_child(stick)
+
+
+## Glowing rings where a picked part could go on a mount: one per Transform3D
+## (where the part would sit, and which way it would face). [] hides them.
+func show_sockets(spots: Array) -> void:
+	if spots == _socket_spots:
+		return
+	_socket_spots = spots
+	for c in _sockets.get_children():
+		c.queue_free()
+	for spot: Transform3D in spots:
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.32
+		torus.outer_radius = 0.42
+		ring.mesh = torus
+		ring.material_override = _paint(SOCKET_COLOR, true, 0.85)
+		# Facing the way the part would push: the ring lies across its forward (-Z).
+		ring.transform = Transform3D(spot.basis * Basis(Vector3.RIGHT, PI / 2), spot.origin)
+		_sockets.add_child(ring)
+		var dot := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = 0.09
+		ball.height = 0.18
+		dot.mesh = ball
+		dot.material_override = _paint(SOCKET_COLOR, true, 1.0)
+		dot.position = spot.origin
+		_sockets.add_child(dot)
+
+
+## How many sockets are glowing (for tests).
+func socket_count() -> int:
+	return _socket_spots.size()
 
 
 ## The outlined part nodes (for tests).

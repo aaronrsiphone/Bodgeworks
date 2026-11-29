@@ -97,12 +97,13 @@ static func _collect(graph: VehicleGraph) -> Dictionary:
 			continue
 		var g: Dictionary = graph.parts[id]
 		var def: Dictionary = g.def
+		var place := graph.transform_of(id) # the grid, or its body's mount
 		var p := {
 			"id": g.part,
 			"gid": id,
 			"def": def,
-			"pos": Vector3(g.cell) * CELL,
-			"basis": PartCatalog.rot_basis(g.rot),
+			"pos": place.origin * CELL,
+			"basis": place.basis,
 			"rot": g.rot,
 			"button": g.button, # 0 = not wired to a button
 			"mass": float(def.get("mass", 10)),

@@ -1,12 +1,9 @@
 {
-  "_comment": "A helicopter: a Helicopter Cabin (seat, motor and battery inside), four air propellers on top pointing up (rot 5) as lift rotors, in a square right over the middle of its weight (so they share the lifting evenly), and a tail boom with a sideways air propeller (rot 1) as the tail rotor. The seat's flight computer keeps it level: W climbs, S goes down, let go and it hovers. A and D spin it round (the tail rotor and the lift rotors both help).",
+  "_comment": "A helicopter: a Helicopter Cabin (seat, motor and battery inside) with one Main Rotor on the socket on its roof, and a tail boom with a sideways air propeller (rot 1) as the tail rotor. The main rotor holds it up and tilts a little (its cyclic) to keep it level: W climbs, S goes down, let go and it hovers. A and D spin it round with the tail rotor.",
   "name": "Helicopter",
   "parts": [
     { "part": "heli_cabin", "pos": [0, 0, -1] },
-    { "part": "air_propeller", "pos": [0, 2, 0], "rot": 5 },
-    { "part": "air_propeller", "pos": [1, 2, 0], "rot": 5 },
-    { "part": "air_propeller", "pos": [0, 2, 1], "rot": 5 },
-    { "part": "air_propeller", "pos": [1, 2, 1], "rot": 5 },
+    { "part": "main_rotor", "pos": [0, 0, -1], "mount": "rotor" },
     { "part": "tail_boom", "pos": [1, 1, 2] },
     { "part": "air_propeller", "pos": [0, 1, 4], "rot": 1 }
   ]

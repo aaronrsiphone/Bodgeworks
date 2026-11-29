@@ -71,6 +71,10 @@ var _mirror_button: Button
 var _ghost_cell := Vector3i.ZERO
 var _ghost_ok := false
 var _ghost_reason := ""
+## The mount the ghost is on ({"body", "name"}), or {} when it's on the grid.
+var _ghost_mount := {}
+## How close (pixels) the mouse must be to a socket for a mount part to snap to it.
+const SOCKET_SNAP_PX := 70.0
 var _right_down := false
 
 var _status: HBoxContainer # top left: pictures that say how the vehicle is doing
@@ -139,13 +143,19 @@ func _ready() -> void:
 
 # --- building --------------------------------------------------------------
 
-func place(cell: Vector3i, id: String, r := 0, button := 0) -> Dictionary:
+## `mount` = the name of a mount on the body part in `cell` (see PartCatalog
+## "mounts"): the part goes there instead of on the grid. The body must be placed first.
+func place(cell: Vector3i, id: String, r := 0, button := 0, mount := "") -> Dictionary:
 	var def := PartCatalog.get_part(id)
-	r = _fix_rot(def, r)
+	r = 0 if mount != "" else _fix_rot(def, r)
 	# The whole body turns with the part, so its boxes and its look turn together.
 	var body := StaticBody3D.new()
 	body.position = Vector3(cell)
 	body.basis = PartCatalog.rot_basis(r)
+	if mount != "":
+		var holder := body_at(cell)
+		if not holder.is_empty():
+			body.transform = PartCatalog.mount_transform(holder, mount)
 	# The mouse ray hits the part's real boxes, so you point at what you can see
 	# (a plate is thin, so the space above it is empty). Placing still snaps to cells.
 	for b in PartCatalog.shape_boxes(def):
@@ -160,6 +170,8 @@ func place(cell: Vector3i, id: String, r := 0, button := 0) -> Dictionary:
 	body.add_child(visual)
 	build_root.add_child(body)
 	var part := {"part": id, "cell": cell, "rot": r, "button": 0, "node": body}
+	if mount != "":
+		part["mount"] = mount
 	body.set_meta("part", part) # so the mouse ray can tell which part it hit
 	parts.append(part)
 	set_button(part, button)
@@ -186,9 +198,48 @@ func part_at(cell: Vector3i) -> Dictionary:
 func parts_in(cell: Vector3i) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for part in parts:
+		if PartCatalog.is_mounted(part):
+			continue # it sits on its body's mount, not in a cell
 		if PartCatalog.cells(PartCatalog.get_part(part.part), part.cell, part.rot).has(cell):
 			out.append(part)
 	return out
+
+
+## The part whose own (anchor) cell is this one: the body a mount belongs to.
+func body_at(cell: Vector3i) -> Dictionary:
+	for part in parts:
+		if part.cell == cell and not PartCatalog.is_mounted(part):
+			return part
+	return {}
+
+
+## The part sitting on this body's mount, or {}.
+func part_on_mount(body: Dictionary, mount: String) -> Dictionary:
+	for part in parts:
+		if PartCatalog.is_mounted(part) and part.mount == mount and part.cell == body.cell:
+			return part
+	return {}
+
+
+## Every free mount the part `id` fits: [{"body": part, "name": mount name}].
+func free_mounts(id: String) -> Array:
+	var out := []
+	for part in parts:
+		if PartCatalog.is_mounted(part):
+			continue
+		for m in PartCatalog.mounts(PartCatalog.get_part(part.part)):
+			if PartCatalog.mount_fits(m, id) and part_on_mount(part, m.name).is_empty():
+				out.append({"body": part, "name": m.name})
+	return out
+
+
+## True if some part in the catalog has a mount this part fits.
+func goes_on_mounts(id: String) -> bool:
+	for def in PartCatalog.parts().values():
+		for m in PartCatalog.mounts(def):
+			if PartCatalog.mount_fits(m, id):
+				return true
+	return false
 
 
 ## Wire a part to accessory button 1-3, or 0 to unwire it. Only parts that do
@@ -305,6 +356,57 @@ func why_not_pair(cell: Vector3i) -> String:
 	return ""
 
 
+## Why the part `id` can't go on this body's mount, or "" if it can.
+func why_not_mount(body: Dictionary, mount: String, id := "", pending: int = 0) -> String:
+	if id == "":
+		id = selected
+	var m := PartCatalog.get_mount(PartCatalog.get_part(body.get("part", "")), mount)
+	if body.is_empty() or m.is_empty():
+		return "That goes on a mount: look for a glowing socket"
+	if not PartCatalog.mount_fits(m, id):
+		return "That doesn't fit this socket"
+	if not part_on_mount(body, mount).is_empty():
+		return "There's already a part on that socket"
+	if parts.size() + pending >= BUDGET:
+		return "Part budget is full (%d)" % BUDGET
+	return ""
+
+
+## The same mount on the body's mirror twin: {"body": part or {}, "name"}. A body
+## on the mirror line is its own twin. (Every mount so far is on its body's middle
+## line; a left/right pair of mounts would need matching here.)
+func mount_twin(body: Dictionary, mount: String) -> Dictionary:
+	if body.is_empty():
+		return {"body": {}, "name": mount}
+	var t := mirror_of(body.part, body.cell, body.rot)
+	var other := body_at(t.cell)
+	if other.is_empty() or other.part != body.part:
+		return {"body": {}, "name": mount}
+	return {"body": other, "name": mount}
+
+
+## Put the selected part on this body's mount (and on its twin's in mirror mode).
+func build_on_mount(body: Dictionary, mount: String) -> bool:
+	var reason := why_not_mount(body, mount)
+	var twin := mount_twin(body, mount)
+	var two: bool = mirror_on and not twin.body.is_empty() and twin.body != body
+	if reason == "" and two:
+		reason = why_not_mount(twin.body, mount, "", 1)
+		if reason != "":
+			reason = "Mirror side: " + reason
+	if reason != "":
+		_say(reason)
+		return false
+	_snapshot()
+	place(body.cell, selected, 0, 0, mount)
+	if two:
+		place(twin.body.cell, selected, 0, 0, mount)
+	if PartCatalog.needs_button(PartCatalog.get_part(selected)):
+		_say("Press B to wire it to a button")
+	_changed()
+	return true
+
+
 ## True if the part really touches one of the others: their shapes meet face to
 ## face (or overlap, like a block on a plate). Being in the next cell isn't enough:
 ## a plate is thin, so a block in the cell above it is floating.
@@ -401,6 +503,8 @@ func to_blueprint() -> Dictionary:
 	for part in parts:
 		var cell: Vector3i = part.cell
 		var entry := {"part": part.part, "pos": [cell.x, cell.y, cell.z], "rot": part.rot}
+		if PartCatalog.is_mounted(part):
+			entry["mount"] = part.mount # on the mount of the body part in that cell
 		if part.button > 0:
 			entry["button"] = part.button # only saved when wired
 		list.append(entry)
@@ -410,9 +514,13 @@ func to_blueprint() -> Dictionary:
 
 func _load_blueprint(bp: Dictionary) -> void:
 	clear()
-	for entry in bp.get("parts", []):
+	# Parts on mounts go last, so the body they sit on is already there.
+	var entries: Array = bp.get("parts", [])
+	var ordered := entries.filter(func(e): return str(e.get("mount", "")) == "")
+	ordered.append_array(entries.filter(func(e): return str(e.get("mount", "")) != ""))
+	for entry in ordered:
 		var p: Array = entry.get("pos", [0, 0, 0])
-		place(Vector3i(int(p[0]), int(p[1]), int(p[2])), entry.get("part", "block"), int(entry.get("rot", 0)), int(entry.get("button", 0)))
+		place(Vector3i(int(p[0]), int(p[1]), int(p[2])), entry.get("part", "block"), int(entry.get("rot", 0)), int(entry.get("button", 0)), str(entry.get("mount", "")))
 	_name_edit.text = bp.get("name", "My Vehicle")
 	_changed()
 
@@ -638,7 +746,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _try_place() -> void:
 	_update_ghost()
+	if not _ghost_mount.is_empty():
+		build_on_mount(_ghost_mount.body, _ghost_mount.name)
+		return
 	if _ghost == null or not _ghost.visible:
+		if PartCatalog.mount_only(PartCatalog.get_part(selected)):
+			_say(_ghost_reason)
 		return
 	if not _ghost_ok:
 		_say(_ghost_reason)
@@ -721,7 +834,13 @@ func remove_part(part: Dictionary) -> void:
 func what_goes(part: Dictionary) -> Dictionary:
 	var removed := [part]
 	var twin := mirror_of(part.part, part.cell, part.rot)
-	if mirror_on and twin.cell != part.cell:
+	if PartCatalog.is_mounted(part):
+		# Its twin is on the same mount of the twin body (if that's a different body).
+		var twin_mount := mount_twin(body_at(part.cell), part.mount)
+		var other := part_on_mount(twin_mount.body, part.mount) if mirror_on and not twin_mount.body.is_empty() else {}
+		if not other.is_empty() and other != part and other.part == part.part:
+			removed.append(other)
+	elif mirror_on and twin.cell != part.cell:
 		for other in parts_in(twin.cell):
 			if other.part == part.part and other.cell == twin.cell:
 				removed.append(other)
@@ -796,6 +915,7 @@ func _update_ghost() -> void:
 		# and anything that would fall off with it, so you can see before you click.
 		_ghost.visible = false
 		_mirror_ghost.visible = false
+		overlay.show_sockets([])
 		var going := []
 		if hit.has("part"):
 			var goes := what_goes(hit.part)
@@ -804,6 +924,36 @@ func _update_ghost() -> void:
 		_set_highlight(going)
 		return
 	_set_highlight([])
+	# Parts that go on mounts (the Ducted Screw): the free sockets glow, and the
+	# ghost snaps onto the one nearest the mouse.
+	_ghost_mount = {}
+	var sockets := mode == "build" and goes_on_mounts(selected)
+	overlay.show_sockets(free_mounts(selected).map(func(m): return PartCatalog.mount_transform(m.body, m.name)) if sockets else [])
+	var mountable := sockets and not over_ui
+	if mountable:
+		var target := _socket_near_mouse()
+		if not target.is_empty():
+			_ghost_mount = target
+			_ghost.visible = true
+			_ghost.transform = PartCatalog.mount_transform(target.body, target.name)
+			_ghost_reason = why_not_mount(target.body, target.name)
+			var twin_mount := mount_twin(target.body, target.name)
+			var two: bool = mirror_on and not twin_mount.body.is_empty() and twin_mount.body != target.body
+			if _ghost_reason == "" and two:
+				var why := why_not_mount(twin_mount.body, target.name, "", 1)
+				_ghost_reason = "" if why == "" else "Mirror side: " + why
+			_ghost_ok = _ghost_reason == ""
+			_mirror_ghost.visible = two
+			if two:
+				_mirror_ghost.transform = PartCatalog.mount_transform(twin_mount.body, target.name)
+			_paint_ghosts()
+			return
+		if PartCatalog.mount_only(PartCatalog.get_part(selected)):
+			_ghost.visible = false
+			_mirror_ghost.visible = false
+			_ghost_ok = false
+			_ghost_reason = "That goes on a mount: point at a glowing socket"
+			return
 	if not hit.has("place_cell"):
 		_ghost.visible = false
 		_mirror_ghost.visible = false
@@ -819,9 +969,31 @@ func _update_ghost() -> void:
 	_mirror_ghost.visible = mirror_on and twin.cell != _ghost_cell
 	_mirror_ghost.position = Vector3(twin.cell)
 	_mirror_ghost.basis = PartCatalog.rot_basis(twin.rot)
+	_paint_ghosts()
+
+
+## See-through in the part's colours if it can go there, red if it can't.
+func _paint_ghosts() -> void:
 	for g in [_ghost, _mirror_ghost]:
 		for mi in g.find_children("*", "MeshInstance3D", true, false):
 			mi.material_override = mi.get_meta("ghost_material") if _ghost_ok else _bad_material
+
+
+## The free socket for the selected part nearest the mouse (or pad cursor) on
+## screen, if it's within SOCKET_SNAP_PX: {"body", "name"}, or {}.
+func _socket_near_mouse() -> Dictionary:
+	var mouse := pad_cursor if using_pad else get_viewport().get_mouse_position()
+	var best := {}
+	var best_d := SOCKET_SNAP_PX
+	for m in free_mounts(selected):
+		var at := build_root.to_global(PartCatalog.mount_transform(m.body, m.name).origin)
+		if camera.is_position_behind(at):
+			continue
+		var d := camera.unproject_position(at).distance_to(mouse)
+		if d < best_d:
+			best_d = d
+			best = m
+	return best
 
 
 ## Turn these parts red (and every other part back to normal). `nodes` are the

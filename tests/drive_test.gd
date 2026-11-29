@@ -24,8 +24,8 @@ const BLUEPRINTS := {
 	"drone_wd": "res://tests/blueprints/drone_wd.json", # rotors not wired: W lifts
 	"button_sled": "res://tests/blueprints/button_sled.json",
 	"plate_deck": "res://tests/blueprints/plate_deck.json", # seat, motor and a block sitting on plates
-	"submarine": "res://data/blueprints/submarine.json", # one big hull part (seat inside) + 2 propellers
-	"helicopter": "res://data/blueprints/helicopter.json",
+	"submarine": "res://data/blueprints/submarine.json", # one big hull part (seat inside) + a Ducted Screw on its tail mount
+	"helicopter": "res://data/blueprints/helicopter.json", # cabin + one Main Rotor on its roof mount + a tail rotor
 	"tail_rotor_buggy": "res://tests/blueprints/tail_rotor_buggy.json", # buggy + tail boom + sideways propeller
 	"tail_rotor_wired": "res://tests/blueprints/tail_rotor_wired.json", # ...with that propeller on button 1
 	"middle_prop_buggy": "res://tests/blueprints/middle_prop_buggy.json", # buggy + sideways propeller over its middle
@@ -78,6 +78,8 @@ var lift_heading := 0.0
 var lift_left := 0.0 # degrees turned while A was held
 var middle_push := 0.0 # middle: the hardest the middle propeller pushed while steering (N)
 var lowest := INF # swim: the lowest the vehicle got (did it sink?)
+var swum := 0.0 # swim: how far it went along its path (m), circles and all
+var _last_flat := Vector2.INF
 # hover / drone / hold: heights and distances at key moments.
 var marks := {}
 var driving_frames := 0 # frames with the throttle down and a wheel on the ground (in the air burns nothing)
@@ -364,6 +366,10 @@ func _physics_process(_delta: float) -> bool:
 			if frame > TAIL_PHASES[i][0] and frame <= TAIL_PHASES[i][1]:
 				tail_turn[i] += dh
 		lowest = minf(lowest, v.global_position.y)
+		var flat := Vector2(v.global_position.x, v.global_position.z)
+		if _last_flat != Vector2.INF:
+			swum += flat.distance_to(_last_flat)
+		_last_flat = flat
 	if crate and frame >= 120 and scenario == "push":
 		var to_crate := crate.global_position - v.global_position
 		var ahead := to_crate.dot(-v.global_basis.z)
@@ -543,8 +549,10 @@ func _check_expectations(v: Vehicle) -> void:
 		"swim":
 			check(absf(turned) > 60.0, "heading changed by more than 60 deg in the water (%.0f deg)" % turned)
 			if vehicle_arg == "submarine":
-				# One big hull part: it has to float (buoyancy per cell) and move.
-				check(moved >= 15.0, "the submarine moved at least 15 m (%.1f m)" % moved)
+				# One big hull part: it has to float (buoyancy per cell) and move. It swims in
+				# a circle (A is held), so measure along its path, not start to finish:
+				# a tighter turn ends nearer the start without being any slower.
+				check(swum >= 20.0, "the submarine swam at least 20 m along its path (%.1f m)" % swum)
 				# Its origin is the middle of the hull's bottom row of cells, so the top of the hull is 1.5 m above it.
 				check(lowest > -1.5, "it floated: the top of the hull stayed above the water (lowest %.2f m > -1.5)" % lowest)
 		"tail":
@@ -569,6 +577,9 @@ func _check_expectations(v: Vehicle) -> void:
 			var right := turned - lift_heading - lift_left
 			print("hover: moved %.2f m up, %.2f m sideways in 2.5 s; turned %.0f deg holding A, then %.0f deg holding D" % [drift.y, Vector2(drift.x, drift.z).length(), lift_left, right])
 			check(absf(drift.y) < 1.0 and lift_hover_to.y > start_pos.y + 3.0, "letting go of W hovers: height changed %.2f m in 2.5 s" % drift.y)
+			# ...and stays put. (A helicopter on one tilting main rotor drifted away when it
+			# kept its body flat: it has to hang a little tilted, rotor over its weight.)
+			check(Vector2(drift.x, drift.z).length() < 1.5, "...without drifting away (%.2f m sideways in 2.5 s)" % Vector2(drift.x, drift.z).length())
 			check(lift_left > 30.0, "holding A turned it left in the air (%.0f deg > 30)" % lift_left)
 			check(right < -30.0, "holding D turned it right (%.0f deg < -30)" % right)
 		"battery":

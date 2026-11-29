@@ -116,12 +116,14 @@ Four big parts take up several cells each. They're bodies to build on:
 
 | Part | Size (cells, wide × high × long) | What's special |
 |---|---|---|
-| **Submarine Hull** | 2 × 2 × 5 | Floats, with a seat, an electric motor, a battery and ballast tanks inside. Stick propellers on its tail and it's a submarine. Wire it to a button to dive (see **Ballast** below). |
+| **Submarine Hull** | 2 × 2 × 5 | Floats, with a seat, an electric motor, a battery and ballast tanks inside. Put a **Ducted Screw** on the socket in the middle of its tail and it's a submarine. Wire it to a button to dive (see **Ballast** below). |
 | **Plane Body** | 1 × 1 × 5 | Light, with a seat, an electric motor and a battery inside. Add wings, wheels and propellers. |
-| **Helicopter Cabin** | 2 × 2 × 3 | A seat, an electric motor and a battery inside. Add air propellers pointing up. |
+| **Helicopter Cabin** | 2 × 2 × 3 | A seat, an electric motor and a battery inside. Put a **Main Rotor** on the socket in the middle of its roof, or air propellers pointing up. |
 | **Tail Boom** | 1 × 1 × 3 | A light girder to reach out the back, for a tail rotor or a tail. |
 
 A big part starts at the cell you click and goes right, up and back from there (R turns it). Right-click any bit of it to remove the whole thing.
+
+**Sockets (mounts):** some places a part belongs aren't on the grid. The middle of the Submarine Hull's tail is between two cells, so nothing could go there. So the hull has a **socket** there. Pick the **Ducted Screw** (a big water propeller in a blue ring) and the free sockets glow light blue; move the mouse near one and the screw snaps onto it; click to put it on. The Ducted Screw only goes on a socket. The Helicopter Cabin has one too, in the middle of its roof (where four cells meet), for the **Main Rotor**: one big rotor that tilts to keep the helicopter level. Remove it with a right click like any part, and if you take the hull away the screw falls off with it.
 
 **Tail rotors:** turn an **Air Propeller** sideways (R) and put it on the end of a Tail Boom, far from the middle. When you steer with **A** and **D**, the flight computer pushes it left or right to spin the vehicle round, at a steady speed, and W doesn't push it. You don't have to tell it that it's a tail rotor: it works out which propellers can turn you from **where they are and which way they point**. One far out on a boom turns you easily, so it does the work. One right in the middle of the vehicle can't turn it at all (it would only shove it sideways), so it's left alone. (Wire one to a button and it's yours instead: it pushes while you hold the button.) Try it on the Buggy!
 
@@ -183,10 +185,10 @@ The camera stays where you put it, even when you press Tab, until you press C.
 - Press **Tab** again for the **Plane**. Point it down a long, clear stretch (the east side of the map is best) and hold **W**. It takes off by itself at about 55 km/h and keeps climbing. Steer gently!
 - Put **Flat Wings** on the sides of the Buggy, and a couple at the back as a tail, then hit the jump ramp. You glide much further.
 - Press **Tab** again for the **Hopper**. Press 1 to jump, and 2 to kick a crate.
-- Press **Tab** for the **Submarine**: one Submarine Hull and two water propellers. It starts in the corner of the pond, because water propellers can't push on land. Press **1** to dive, and **1** again to come back up.
+- Press **Tab** for the **Submarine**: one Submarine Hull with a Ducted Screw on its tail socket. It starts in the corner of the pond, because water propellers can't push on land. Press **1** to dive, and **1** again to come back up.
 - Press **Tab** for the **Crane**. Drive up so the hook hangs over a crate, tap **1** to let the hook down onto it, hold **1** to lift, then drive off with it. Tap **1** to drop it.
 - Press **Tab** for the **Grapple Buggy**. Tap **1** to shoot the hook, then hold **1** to pull yourself along. Try hooking a crate and dragging it, or hooking the wall.
-- Press **Tab** for the **Helicopter**. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it level. **A/D** spin it round with the tail rotor. Hold **S** to come back down.
+- Press **Tab** for the **Helicopter**: one big Main Rotor on its roof and a tail rotor. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it steady by tilting the rotor a little, like a real helicopter (it hangs slightly tilted, so the rotor is right above its weight). **A/D** spin it round with the tail rotor. Hold **S** to come back down.
 
 ## Make a vehicle by hand (the JSON way)
 
@@ -225,6 +227,8 @@ Rules the physics enforces:
 ## Make a new part (still no code)
 
 Open `data/parts.json` and copy an entry. The numbers you can change:
+
+- `mounts` (on a body part): its sockets. Each has a `name`, where it is (`at`: metres in the body's model, which is centred on its footprint with its bottom at 0), how the part on it is turned (`rot`) and which parts fit (`accepts`). `mount_only: true` on a part means it only goes on a socket.
 
 - `description`: the sentence on the part's card when you hover its photo in the garage.
 - `strength`: how strong its joints to its neighbours are (20000 if you leave it out). Nothing breaks yet; this is for damage later.

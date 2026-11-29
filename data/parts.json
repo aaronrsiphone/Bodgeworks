@@ -1,6 +1,7 @@
 {
   "_comment": "The part catalog. Every part the game knows about lives here. mass is in kg. buoyancy is how many kg of weight the part can hold up when fully under water (more than its mass = it floats). The \"engine\" part is an electric motor. Its power (watts) is shared by every wheel on the ground and every propeller: more motors = more power, but more weight. Its force is the most push it gives when you're standing still. A propeller's force is the most it can push by itself, its steer is how many degrees it swivels when you steer, air is how much of its push it keeps out of the water and water how much it keeps under water (1 = all of it, 0.3 = about a third, 0 = none). blade is how long its blades look, in metres. An electric motor's battery_use is how much charge it uses per second at full power: it uses less when only part of its power is being used. A battery's capacity is how much charge it holds. The seat's reserve_battery is a small battery under the seat that every vehicle gets; Battery parts add to it. A wing's area is its size in square metres (more area = more lift and drag), lift multiplies how strongly it lifts, stall is the angle in degrees where it stops lifting, and camber is how much it lifts when it's perfectly level (a curved wing lifts even when flat; a flat tail wing doesn't, which is what keeps a plane's nose steady). A spring's impulse is how hard it kicks (in newton-seconds: 4000 throws a 500 kg car about 8 m/s), kick_speed is the fastest it can fling a light crate (m/s), reach is how far past its cell the foot stretches (m), and cooldown is the seconds before it can kick again. Add a new part by copying one and changing the numbers. shape (optional) makes a part thinner than a whole cell: a list of boxes, each with a size [x, y, z] in metres and an offset [x, y, z] from the middle of the cell (y -0.4 = sitting on the bottom, z +0.4 = at the back). The boxes are both what you see and what things bump into, and the part's weight is spread over them. Turning the part in the garage turns the boxes too. thin: true means the part sticks onto one side of a cell (a plate on the bottom, a wall on the back) instead of filling it, so a block can go in the same cell and sit right on the plate. footprint (optional) makes a part bigger than one cell: [x, y, z] cells, starting at its own cell and going right, up and back (turned with the part). Without a shape, a big part is one box that fills its whole footprint.",
   "_strength_comment": "strength (optional) is how strong a part's joints to its neighbours are. Two touching parts are joined as strongly as the weaker of the two. Without it a part gets 20000. Nothing breaks yet: damage will use this later.",
+  "_mount_comment": "mounts (on body parts): fixed attach points that aren't on the grid, like the middle of a submarine's tail. Each has a name, where it is (at: metres in the body's model, which is centred on its footprint with its bottom at 0), how the part on it is turned (rot, like any part) and which parts fit (accepts). mount_only: true means a part only goes on a mount (the Ducted Screw). In the garage, pick the part and the free sockets light up.",
 
   "block": {
     "name": "Wooden Block",
@@ -166,7 +167,8 @@
     "seat": { "reserve_battery": 120 },
     "engine": { "force": 6000, "power": 38000, "battery_use": 1 },
     "battery": { "capacity": 60 },
-    "ballast": { "flooded_buoyancy": 100, "fill_time": 2 }
+    "ballast": { "flooded_buoyancy": 100, "fill_time": 2 },
+    "mounts": [{"name": "screw", "at": [0, 0.6, 2.87], "rot": 0, "accepts": ["ducted_screw"]}]
   },
   "fuselage": {
     "name": "Plane Body",
@@ -192,7 +194,8 @@
     ],
     "seat": { "reserve_battery": 120 },
     "engine": { "force": 6000, "power": 38000, "battery_use": 1 },
-    "battery": { "capacity": 60 }
+    "battery": { "capacity": 60 },
+    "mounts": [{"name": "rotor", "at": [0, 2.66, 0.5], "rot": 5, "accepts": ["main_rotor"]}]
   },
   "tail_boom": {
     "name": "Tail Boom",
@@ -201,5 +204,25 @@
     "buoyancy": 30,
     "color": "#e8762b",
     "footprint": [1, 1, 3]
+  },
+  "ducted_screw": {
+    "name": "Ducted Screw",
+    "description": "A big water propeller in a ring. It only fits on a mount: the round socket on a Submarine Hull's tail.",
+    "mass": 40,
+    "buoyancy": 20,
+    "color": "#3d8bd9",
+    "mount_only": true,
+    "shape": [{"size": [1.1, 1.1, 0.9], "offset": [0, 0, -0.15]}],
+    "thrust": {"force": 3600, "steer": 30, "air": 0, "water": 1, "blade": 1.0}
+  },
+  "main_rotor": {
+    "name": "Main Rotor",
+    "description": "One big helicopter rotor. It only fits on a mount: the round socket on top of a Helicopter Cabin. It tilts to keep the helicopter level.",
+    "mass": 60,
+    "buoyancy": 20,
+    "color": "#3d8bd9",
+    "mount_only": true,
+    "shape": [{"size": [0.4, 0.4, 0.7], "offset": [0, 0, 0.33]}],
+    "thrust": {"force": 7200, "steer": 0, "air": 1, "water": 0.3, "blade": 4.4, "cyclic": 12}
   }
 }
