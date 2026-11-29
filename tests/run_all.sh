@@ -44,6 +44,7 @@ DRIVE_SCENARIOS=(
 	"submarine swim"
 	"submarine launch"
 	"submarine dive"
+	"submarine reverse"
 	"helicopter lift"
 	"helicopter move"
 	"tail_rotor_buggy tail"

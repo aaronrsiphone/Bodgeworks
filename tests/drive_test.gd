@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive"]
+const SCENARIOS := ["reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -142,7 +142,7 @@ func _physics_process(_delta: float) -> bool:
 			marks.started_at_pond = v.global_position.distance_to(main.pond_spawn.global_position) < 0.5
 		if scenario == "dive":
 			v.global_position = Vector3(40, 0, 2) # open water, clear of the boat ramps
-		if scenario == "swim":
+		if scenario == "swim" or scenario == "reverse":
 			# Middle of the pond, facing north along its length.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(40, 0, 5))
 		if scenario == "kick":
@@ -265,6 +265,18 @@ func _physics_process(_delta: float) -> bool:
 			if frame == LIFT_PHASES[2]:
 				lift_hover_to = v.global_position
 				lift_heading = turned
+		"reverse":
+			# In the pond: back up for 1.5 s, then keep backing up while holding A.
+			_hold("reverse", frame > 30)
+			_hold("steer_left", frame > 120)
+			if frame == 120:
+				marks.rev_from = v.global_position
+				marks.rev_back = v.global_basis.z # backwards, when it starts steering
+				marks.rev_heading = turned
+				marks.rev_most_forward = -INF
+			if frame > 120: # the screw's push: + is forwards (it mustn't flip round)
+				for t in v.thrusters:
+					marks.rev_most_forward = maxf(marks.rev_most_forward, t.push)
 		"move":
 			# Hovering helicopter: the arrows fly it about (it leans the way it goes).
 			_hold("accelerate", frame > 30 and frame <= 180)
@@ -587,6 +599,15 @@ func _check_expectations(v: Vehicle) -> void:
 		"tailbutton":
 			print("turned %.0f deg while button 1 was held" % tail_turn[0])
 			check(absf(tail_turn[0]) > 20.0, "holding button 1 made the wired sideways propeller spin it round (%.0f deg)" % tail_turn[0])
+		"reverse":
+			var from: Vector3 = marks.rev_from
+			var back: Vector3 = marks.rev_back # (it circles, so this is just for the print)
+			var backing := v.linear_velocity.dot(v.global_basis.z) # + = going backwards
+			var turn: float = turned - marks.rev_heading
+			print("reverse: went %.1f m back while steering, still %.2f m/s backwards, turned %.0f deg" % [(v.global_position - from).dot(back), backing, turn])
+			check(backing > 0.5, "steering while reversing, it keeps going backwards (%.2f m/s)" % backing)
+			check(marks.rev_most_forward <= 0.0, "...and the screw never flipped round to push forwards (most forward push %.0f N)" % marks.rev_most_forward)
+			check(turn < -30.0, "holding A while backing up swings the nose right, like a car (%.0f deg)" % turn)
 		"move":
 			var start: Vector3 = marks.move_start
 			var mid: Vector3 = marks.move_mid

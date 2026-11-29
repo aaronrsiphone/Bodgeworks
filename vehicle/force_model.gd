@@ -305,8 +305,14 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 	# let go. Driving, letting go leaves the turning to the wheels and the water.
 	var spin_now := angular_velocity.dot(up)
 	var turning := hovering or steer != 0.0
-	var spin_error := steer * TURN_RATE - spin_now if turning else 0.0
-	var tilt_amount := clampf(spin_error * TURN_GAIN, -1.0, 1.0)
+	# Reversing (S held, not hovering) steers like a car or a boat backing up: hold A
+	# and the nose swings right. That's what a swivelled propeller does when it pushes
+	# backwards. So the wanted turn flips, and so does the tilt that makes it. (Asking
+	# for a left turn while backing up made the solve flip the propeller to push
+	# FORWARDS, because that turned it left: the sub drove forwards instead.)
+	var backwards := -1.0 if not hovering and throttle < 0.0 else 1.0
+	var spin_error := steer * backwards * TURN_RATE - spin_now if turning else 0.0
+	var tilt_amount := clampf(spin_error * TURN_GAIN, -1.0, 1.0) * backwards
 
 	# --- What we want: forces and torques, in the vehicle's own directions ---
 	var want := PackedFloat64Array([0, 0, 0, 0, 0, 0])
