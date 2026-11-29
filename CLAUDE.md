@@ -70,10 +70,17 @@ data/town.json           town layout: roads (points or loop), lamp spacing, buil
                          trees (count, seed, palms), no_trees ovals
 world/island/heightmap.png  512x512 greyscale, black = lowest, white = highest (sea level = grey 64); a kid can repaint it
 data/island.json         island numbers: heightmap, metres_per_pixel (2.5 = 1.28 km), lowest/highest, smoothing passes,
-                         colours by height, colour patches, waters (sea 8 km, 4 river steps, farm pond: center, size, level, yaw)
+                         colours by height, colour patches, waters (sea 8 km, 11 river pieces written by make_island_eroded.py,
+                         farm pond: center, size, level, yaw)
 tools/make_island.py     Python (numpy, Pillow) that made the first heightmap from the World v1 map: coastline polygon
                          (cliff/beach edges), peaks, switchback road, quarry, harbour, Basin, islands; digs river beds under
-                         the JSON's waters. Re-running overwrites the PNG. tools/ has a .gdignore
+                         the JSON's waters (those with a depth). Re-running overwrites the PNG. tools/ has a .gdignore
+tools/make_island_eroded.py  makes the CURRENT heightmap (numpy, scipy, Pillow, numba; ~2 min): make_island.py's shapes
+                         as the target, plus noise carved by a landscape-evolution model (stream-power erosion + hillslope
+                         diffusion at 1024 px), detail kept off roads, buildings and beaches, then make_island.py's features
+                         put back. Its RIVER list (tarn -> cascades -> falls pool -> meanders -> estuary) carves the channel
+                         and writes the river's water rectangles into island.json (River* lines). Same --seed = same
+                         picture (seed 1 is the committed one). Plain make_island.py would now lose the winding river
 world/main.gd            test-map (and island) controller: spawns the vehicle(s), reads input, HUD, adds the mission
 world/water.gd           Water: group "water", depth_at(point); node sits AT the surface
 world/input_setup.gd     all input actions, defined in code (keyboard + gamepad). Keys are bound by physical position, so
