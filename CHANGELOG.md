@@ -2,6 +2,26 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-29 — Submarines dive
+
+### Added
+- **Ballast:** the **Submarine Hull** has ballast tanks. Wire it to a button: press to flood them and dive, press again to blow them out and float back up. The starter **Submarine** has them on button **1**.
+- **Ballast Tank** part: a big float you can switch off. Empty it holds up 300 kg, flooded nothing.
+
+### Changed
+- The pond is 2 m deeper (4.4 m of water), so a submarine can go right under. The boat ramps haven't moved; their low ends are ledges under the water now.
+
+### Under the hood
+- `ballast: {flooded_buoyancy, fill_time}` button behaviour, `_activate_ballast` / `_run_ballast` in `vehicle.gd`. `PartCatalog.needs_button` now ignores parts with another job (`OTHER_JOBS`), so an unwired hull isn't flagged. New drive scenario `submarine dive`, screenshot preset `submarine_dive`.
+
+## 2026-11-29 — Boats start in the pond
+
+### Changed
+- A vehicle that can't move on land (no wheels, and only Water Propellers), like the **Submarine**, now starts in the corner of the pond instead of stuck on the grass. Everything else still starts in the usual place.
+
+### Under the hood
+- `PondSpawn` marker in `world/test_map.tscn`; `Vehicle.water_only()` decides; `main.gd` picks the marker (not in missions). New drive scenario `submarine launch`, screenshot preset `submarine_start`.
+
 ## 2026-11-28 — Propellers work out their own jobs (#55)
 
 ### Changed

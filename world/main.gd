@@ -8,6 +8,9 @@ extends Node3D
 ]
 
 @onready var spawn: Marker3D = $Spawn
+# Boats that can't move on land (no wheels, only water propellers) start here instead:
+# in the corner of the pond nearest the start, facing the middle of the pond.
+@onready var pond_spawn: Marker3D = $PondSpawn
 @onready var camera: ChaseCamera = $ChaseCamera
 @onready var hud: Label = $HUD/Info
 
@@ -57,7 +60,9 @@ func spawn_vehicle(index: int) -> void:
 		vehicle.queue_free()
 	vehicle = Vehicle.new()
 	vehicle.build(_entries[_index])
-	vehicle.transform = spawn.transform
+	# In a mission you always start at the mission's start. Free driving, a boat starts in the pond.
+	var start := pond_spawn if mission == null and vehicle.water_only() else spawn
+	vehicle.transform = start.transform
 	add_child(vehicle)
 	camera.target = vehicle
 	camera.snap()

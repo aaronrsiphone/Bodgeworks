@@ -109,6 +109,14 @@
     "color": "#e0e0e0",
     "spring": { "impulse": 4000, "kick_speed": 12, "reach": 1.0, "cooldown": 1.0 }
     },
+  "_ballast_comment": "Ballast: wire the part to a button. Press it to let water in (the part only holds up flooded_buoyancy kg instead of its buoyancy, so the vehicle sinks), press again to blow the water out (it floats back up). fill_time is how many seconds that takes. The Submarine Hull has ballast tanks built in: flooded, it holds up only 100 kg, much less than the Submarine weighs (420 kg), so it sinks.",
+  "ballast_tank": {
+    "name": "Ballast Tank",
+    "mass": 30,
+    "buoyancy": 300,
+    "color": "#3d8fd6",
+    "ballast": { "flooded_buoyancy": 0, "fill_time": 2 }
+  },
   "_winch_comment": "Winch and Grappling Hook: a rope with a hook on the end, wired to a button. Tap the button to let the hook out (the winch lowers it, the grappling hook shoots it forwards at shoot_speed m/s). The hook holds on to what it touches: loose things, and for the grappling hook also the ground and walls (grab_world). Hold the button to reel in at reel_speed m/s: that lifts what's on the hook, or pulls you towards it. Tap again to let go, and tap once more to bring the hook home. rope is how long the rope is (m), pay_speed how fast the winch lowers the hook (m/s), and force is the hardest the rope can pull (N): 6000 lifts about 600 kg. Anything heavier and the winch slips.",
   "winch": {
     "name": "Winch",
@@ -138,7 +146,8 @@
     ],
     "seat": { "reserve_battery": 120 },
     "engine": { "force": 6000, "power": 38000, "battery_use": 1 },
-    "battery": { "capacity": 60 }
+    "battery": { "capacity": 60 },
+    "ballast": { "flooded_buoyancy": 100, "fill_time": 2 }
   },
   "fuselage": {
     "name": "Plane Body",
