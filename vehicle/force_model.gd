@@ -46,6 +46,7 @@ const W_LEVEL := 100.0 # stay level (hover only)
 const W_HEIGHT := 10.0 # hold the height, or climb as asked (hover only)
 const W_TURN := 1.0 # turn as fast as A/D ask (and stop turning when let go, in hover)
 const W_SIDE := 10.0 # don't shove the vehicle sideways while turning (worse than turning slowly)
+const HOVER_TURN_WEIGHT := 4.0 # hovering, turning matters this many times more (a tail rotor has nothing else to do)
 const W_FORWARD := 1.0 # push forwards as W asks (driving)
 const ALLOC_LAMBDA := 0.001 # a tiny nudge so a propeller that can't help stays still
 ## A vehicle counts as able to hover when its propellers can lift this many times its weight.
@@ -56,6 +57,36 @@ const HOVER_MARGIN := 1.0
 const FLY_SPEED := 6.0 # m/s, with an arrow held down
 const MOVE_GAIN := 1.5 # how hard it works to reach that speed (per second)
 const MAX_LEAN := 12.0 # degrees: the most it leans to speed up or slow down
+## Hovering, the air pushes back against spinning round: a steady turn needs a steady
+## push from the tail rotor, as on a real helicopter (per second: bigger = more drag).
+const YAW_DRAG := 1.0
+## Flying forwards, A/D turn only as fast as leaning can swing the flight path round
+## (like a car's steering lock): this share of the lean goes on turning, the rest on
+## speeding up. Turning faster than that just skids sideways.
+const TURN_LEAN_SHARE := 0.7
+const SHOVE_TIME := 0.5 # seconds: how slowly it follows the tail rotor's sideways push (see _shove)
+const ROTOR_SPIN := 15.0 # how fast rotors spin round (looks only, radians per second) while hovering
+
+# The flight computer for planes ("flying": in the air, held up by curved wings).
+# It moves the wings a little, like ailerons, elevator and rudder (see _fly_surfaces).
+## It counts as flying when its curved wings, flat, could hold up this share of its
+## weight at the speed it's going (and no wheel is on the ground). Below LAND_SHARE it stops.
+const FLY_SHARE := 0.6
+const LAND_SHARE := 0.4
+const SURFACE_LIFT := 0.5 # the most each wing can change its lift by (in lift coefficient)
+const BANK_ANGLE := 30.0 # degrees: how far A/D bank it over to turn
+const ROLL_GAIN := 40.0 # how hard it rolls towards that bank (per s²; big, because long wings resist rolling)
+const ROLL_DAMPING := 5.0 # stops it wobbling as it rolls (per s)
+const PLANE_CLIMB := 4.0 # m/s: how fast the arrows climb or dive (up arrow = nose down, like a stick)
+const TAKEOFF_CLIMB := 12.0 # m: after take-off it climbs this high, then holds its height
+const HEIGHT_GAIN := 0.5 # how hard it gets back to the height it's holding (per s)
+const PITCH_GAIN := 40.0 # how hard it points the climb where it should be (per s²; big, because the tail fights it)
+const PITCH_DAMPING := 8.0 # stops the nose bobbing (per s)
+const PITCH_TRIM := 20.0 # how fast it learns how much "up elevator" level flight needs (per s²)
+const TRIM_MOST := 40.0 # the most trim it learns (per s²)
+const SLIP_GAIN := 8.0 # how hard the rudder keeps the nose pointing into the airflow (per s²)
+const YAW_DAMPING := 4.0 # stops the nose swinging (per s)
+const SAFE_SPEED := 14.0 # m/s: slower than this it won't climb; it lowers the nose to speed up
 
 const Allocator := preload("res://vehicle/control_allocator.gd")
 
@@ -66,6 +97,10 @@ var engine_force := 0.0 # the most push all engines together give at a standstil
 var engine_power := 0.0 # how much push they can keep up as you go faster (W = N x m/s)
 var has_seat := false
 var hovering := false # true while the propellers are flying the vehicle (see _run_propellers)
+var flying := false # true while curved wings hold it up and the flight computer flies it (see _fly_surfaces)
+var turn_wanted := 0.0 # the turning speed the turn controller is aiming for (radians per second, + = left)
+var hold_height := 0.0 # flying: the height it holds when the arrows are let go
+var _pitch_trim := 0.0 # flying: the steady "up elevator" level flight needs, learned as it goes
 
 ## From the centre of mass to the cyclic rotors (vehicle frame), or ZERO if it has
 ## none. Hovering, it keeps THIS line upright instead of keeping the body flat: then
@@ -73,6 +108,10 @@ var hovering := false # true while the propellers are flying the vehicle (see _r
 ## little tilted when its rotor isn't exactly over the middle. (Keeping the body flat
 ## would need the rotor to tilt all the time to balance, and it would drift away.)
 var _cyclic_arm := Vector3.ZERO
+## Last tick's sideways shove from the propellers that don't tilt (a tail rotor), in
+## the world's directions (N). A helicopter leans a little against it, the way a real
+## one hangs slightly tilted in a hover; without that it drifted off sideways.
+var _shove := Vector3.ZERO
 var _steer_angle := 0.0
 var _lift_armed := false # hovering starts the first time you press W (or a wired propeller's button)
 # Worked out in drive() and used again in push_rest() in the same tick.
@@ -143,6 +182,11 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 				# tilting to keep level. Stored as the sine: the most sideways push per newton.
 				p["cyclic"] = sin(deg_to_rad(float(def.thrust.get("cyclic", 0))))
 				p["side"] = Vector3.ZERO # the tilted (sideways) part of its push this tick (N)
+				# Torque: a spinning rotor twists the body the other way, this many N·m per N
+				# of push (metres). A helicopter's tail rotor is there to cancel it. Drones
+				# don't need it: their rotors come in pairs spinning opposite ways.
+				p["torque"] = float(def.thrust.get("torque", 0.0))
+				p["spin_dir"] = 1.0 # which way its look spins (the way it last pushed)
 				thrusters.append(p)
 		if def.has("wing"):
 			p["area"] = float(def.wing.get("area", 1.0))
@@ -243,10 +287,35 @@ func drive(v: Node, body: RigidBody3D, delta: float) -> void:
 ## Second half of the tick: propellers and wings. Returns the push (N) that went
 ## somewhere this tick (wheels and propellers), for the battery.
 func fly(v: Node, body: RigidBody3D, delta: float) -> float:
+	flying = _can_fly(body)
 	# Propellers: the control allocator shares the wanted push and turn between them.
 	_delivered += _run_propellers(v, body, _push_per_weight if _powered else 0.0, _left_for_propellers, delta)
-	_apply_wings()
+	_apply_wings(v, body, delta)
 	return _delivered
+
+
+## True while a plane is flying: off the ground, and going fast enough that its curved
+## wings could hold up most of its weight (FLY_SHARE; it stops below LAND_SHARE, so it
+## doesn't flick on and off). Then the flight computer flies it with its wings, and
+## the propellers just push. Flat wings don't count: a car with fins jumping off a
+## ramp isn't flying.
+func _can_fly(body: RigidBody3D) -> bool:
+	if hovering or not has_seat or wings.is_empty():
+		return false
+	for w in wheels:
+		if w.driven and w.grounded:
+			return false
+	var speed2 := body.linear_velocity.length_squared()
+	var held_up := 0.0
+	for wg in wings:
+		if wg.body == body:
+			held_up += 0.5 * AIR_DENSITY * speed2 * wg.area * wg.lift * wg.camber
+	var share := held_up / (body.mass * GRAVITY)
+	if not flying and share >= FLY_SHARE:
+		# Just took off: climb a bit, then hold that height.
+		hold_height = body.global_position.y + TAKEOFF_CLIMB
+		_pitch_trim = 0.0
+	return share >= (LAND_SHARE if flying else FLY_SHARE)
 
 
 ## Last of the tick: water (buoyancy and drag) and air drag, on every body.
@@ -334,22 +403,39 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 	# Turn at TURN_RATE while A/D are held. Hovering, also stop turning when they're
 	# let go. Driving, letting go leaves the turning to the wheels and the water.
 	var spin_now := angular_velocity.dot(up)
-	var turning := hovering or steer != 0.0
+	# Flying a plane, propellers don't steer: the wings do (see _fly_surfaces).
+	var turning := hovering or (steer != 0.0 and not flying)
+	var turn_rate := TURN_RATE
+	if hovering:
+		# Flying forwards, turn no faster than leaning can swing the flight path round
+		# (sideways push needed = speed x turn rate). Otherwise it skids sideways.
+		var flat_speed := Vector2(linear_velocity.x, linear_velocity.z).length()
+		var lean_push := GRAVITY * tan(deg_to_rad(MAX_LEAN)) * TURN_LEAN_SHARE
+		turn_rate = minf(TURN_RATE, lean_push / maxf(flat_speed, 0.1))
 	# Reversing (S held, not hovering) steers like a car or a boat backing up: hold A
 	# and the nose swings right. That's what a swivelled propeller does when it pushes
 	# backwards. So the wanted turn flips, and so does the tilt that makes it. (Asking
 	# for a left turn while backing up made the solve flip the propeller to push
 	# FORWARDS, because that turned it left: the sub drove forwards instead.)
 	var backwards := -1.0 if not hovering and throttle < 0.0 else 1.0
-	var spin_error := steer * backwards * TURN_RATE - spin_now if turning else 0.0
+	turn_wanted = steer * backwards * turn_rate if turning else 0.0
+	var spin_error := turn_wanted - spin_now if turning else 0.0
 	var tilt_amount := clampf(spin_error * TURN_GAIN, -1.0, 1.0) * backwards
 
 	# --- What we want: forces and torques, in the vehicle's own directions ---
 	var want := PackedFloat64Array([0, 0, 0, 0, 0, 0])
 	var weight := PackedFloat64Array([0, 0, 0, 0, 0, 0])
+	if hovering:
+		# The air drags against spinning round (pushed on the body at the end). The
+		# turn row asks for that much extra, so turns stay as fast as before.
+		body.apply_torque(-up * spin_now * inertia.y * YAW_DRAG)
 	if turning:
 		want[Allocator.TY] = inertia.y * YAW_GAIN * spin_error
-		weight[Allocator.TY] = W_TURN
+		if hovering:
+			want[Allocator.TY] += inertia.y * YAW_DRAG * spin_now
+		# Hovering, the tail rotor's sideways shove is leant against (see _shove), so
+		# turning can count for more without it drifting off.
+		weight[Allocator.TY] = W_TURN * (HOVER_TURN_WEIGHT if hovering else 1.0)
 		weight[Allocator.FX] = W_SIDE # no shoving sideways while turning (see below for how much)
 	if hovering:
 		# Height: hold up the weight, plus speed up or slow down towards the target
@@ -372,7 +458,7 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 		var speed_wanted: Vector3 = (ahead * fly_y + ahead.cross(Vector3.UP) * v.fly.x) * FLY_SPEED
 		var speed_now := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
 		var speed_up: Vector3 = ((speed_wanted - speed_now) * MOVE_GAIN).limit_length(GRAVITY * tan(deg_to_rad(MAX_LEAN)))
-		var target_up: Vector3 = (Vector3.UP * GRAVITY + speed_up).normalized()
+		var target_up: Vector3 = (Vector3.UP * GRAVITY + speed_up - _shove / mass).normalized()
 		var lean := upright.cross(target_up) # the hinge it needs to turn round
 		var wobble := angular_velocity - upright * angular_velocity.dot(upright)
 		var heft := (inertia.x + inertia.z) * 0.5
@@ -412,7 +498,14 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 		t.in_solve = true
 		t["col"] = cols.size()
 		free.append(t)
-		cols.append(Allocator.column(t.dir, t.pos - center_of_mass))
+		var col := Allocator.column(t.dir, t.pos - center_of_mass)
+		if t.torque != 0.0:
+			# Its spin twists the body the other way: the solve sees that, so the
+			# others (the tail rotor) cancel it.
+			col[Allocator.TX] -= t.torque * t.dir.x
+			col[Allocator.TY] -= t.torque * t.dir.y
+			col[Allocator.TZ] -= t.torque * t.dir.z
+		cols.append(col)
 		lo.append(-cap)
 		hi.append(cap)
 		scale.append(maxf(cap, 1.0))
@@ -477,9 +570,28 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 			body.apply_force(body.global_basis * (t.dir * t.push + t.side), body.to_global(t.pos) - body.global_position)
 		else:
 			body.apply_force(body.global_basis * t.dir * t.push, body.to_global(t.pos) - body.global_position)
+		if t.torque != 0.0:
+			body.apply_torque(body.global_basis * (-t.torque * t.dir * t.push))
 		delivered += absf(t.push)
 		if t.has("spinner"):
-			t.spinner.rotate_z(t.push / maxf(t.thrust, 1.0) * delta * 25.0)
+			if absf(t.push) > 1.0:
+				t.spin_dir = signf(t.push)
+			if hovering and _powered:
+				# Real rotors run at one speed and change their blades' angle, so a
+				# tail rotor that's only just pushing still spins.
+				t.spinner.rotate_z(t.spin_dir * ROTOR_SPIN * delta)
+			else:
+				t.spinner.rotate_z(t.push / maxf(t.thrust, 1.0) * delta * 25.0)
+	# The tail rotor's sideways shove, for the lean next tick (helicopters only: see _shove).
+	# Smoothed over about half a second: it's the steady push that needs leaning
+	# against, and following it tick by tick made the tail rotor shudder.
+	var shove := Vector3.ZERO
+	if hovering and _cyclic_arm != Vector3.ZERO:
+		for t in thrusters:
+			if t.cyclic == 0.0:
+				shove += body.global_basis * t.dir * t.push
+		shove.y = 0.0
+	_shove = _shove.lerp(shove, minf(delta / SHOVE_TIME, 1.0))
 	return delivered
 
 
@@ -588,9 +700,12 @@ func _apply_wheels(v: Node, delta: float) -> void:
 ## Wings: lift and drag from the air flowing over each wing, pushed at the wing's
 ## own position, on whichever body it's on. So wings in front of the middle lift
 ## the nose, wings at the back (a tail) keep the nose pointing where you're going,
-## like the feathers on a dart.
-func _apply_wings() -> void:
+## like the feathers on a dart. While flying, the flight computer also moves them a
+## little (see _fly_surfaces).
+func _apply_wings(v: Node, main: RigidBody3D, delta: float) -> void:
+	var surfaces := [] # flying: the wings it can move, {wg, dir (vehicle frame), most}
 	for wg in wings:
+		wg["flap"] = 0.0 # how far the flight computer moved it this tick (-1..1)
 		var body: RigidBody3D = wg.body
 		var com_global := body.to_global(body.center_of_mass)
 		var at := body.to_global(wg.pos)
@@ -615,7 +730,84 @@ func _apply_wings() -> void:
 		var force: Vector3 = -flow_dir * q * cd
 		if lift_dir.length_squared() > 1e-6:
 			force += lift_dir.normalized() * q * cl
+			if flying and body == main:
+				# One newton more or less lift, along this wing's lift direction.
+				var most: float = q * SURFACE_LIFT * wg.lift
+				surfaces.append({"wg": wg, "dir": body.global_basis.inverse() * lift_dir.normalized(), "most": most})
 		body.apply_force(force, at - body.global_position)
+	if flying and not surfaces.is_empty():
+		_fly_surfaces(v, main, surfaces, delta)
+
+
+## The plane's flight computer. Like the propellers' (see _run_propellers), nothing
+## is labelled: each wing that can move becomes a column of the control allocator
+## (one newton more lift on it gives this force and turn), and the solve shares out
+## the turns it wants. Wings far out to the sides end up as ailerons (roll), flat
+## wings at the back as the elevator (pitch), and a wing on its edge as the rudder (yaw).
+##   A/D:     bank (BANK_ANGLE) to turn; let go and it levels its wings.
+##   Rudder:  keeps the nose pointing into the airflow (no sideslip): a smooth turn.
+##   Arrows:  up = nose down, down = nose up (like a pilot's stick), PLANE_CLIMB m/s.
+##            Let go and it holds the height it's at. W/S are only the throttle.
+##   Slower than SAFE_SPEED it won't climb: it lowers the nose to speed up instead.
+func _fly_surfaces(v: Node, body: RigidBody3D, surfaces: Array, delta: float) -> void:
+	var b := body.global_basis
+	var vel := body.linear_velocity
+	var speed := maxf(vel.length(), 1.0)
+	var fwd := -b.z
+	var spin := b.inverse() * body.angular_velocity # x = nose up, y = nose left, z = left wing down
+	var inertia := body.inertia
+
+	# Roll towards the bank A/D ask for (+ = left wing down, to turn left).
+	var bank := asin(clampf(b.x.y, -1.0, 1.0))
+	var bank_wanted: float = v.steer * deg_to_rad(BANK_ANGLE)
+	var roll := inertia.z * (ROLL_GAIN * (bank_wanted - bank) - ROLL_DAMPING * spin.z)
+
+	# Pitch: point the flight path up or down as fast as the arrows ask, or back to
+	# the height it's holding.
+	var climb_wanted := 0.0
+	if v.fly.y != 0.0:
+		climb_wanted = -v.fly.y * PLANE_CLIMB
+		hold_height = body.global_position.y
+	else:
+		climb_wanted = clampf((hold_height - body.global_position.y) * HEIGHT_GAIN, -PLANE_CLIMB, PLANE_CLIMB)
+	if speed < SAFE_SPEED:
+		climb_wanted = minf(climb_wanted, speed - SAFE_SPEED) # too slow: nose down, speed up
+	var path := asin(clampf(vel.y / speed, -1.0, 1.0)) # the climb angle it's flying at
+	var path_wanted := asin(clampf(climb_wanted / speed, -0.5, 0.5))
+	var path_error := path_wanted - path
+	# The tail holds the nose at whatever angle it's balanced at; level flight might need
+	# a bit more or less. That steady amount is learned (the "trim").
+	_pitch_trim = clampf(_pitch_trim + path_error * PITCH_TRIM * delta, -TRIM_MOST, TRIM_MOST)
+	var pitch := inertia.x * (PITCH_GAIN * path_error + _pitch_trim - PITCH_DAMPING * spin.x)
+
+	# Yaw: nose into the airflow (sideslip 0), turning as fast as the bank makes it turn.
+	var slip := atan2(vel.dot(b.x), vel.dot(fwd)) # + = the air comes from the right
+	var yaw_rate_wanted := GRAVITY * sin(bank) / speed
+	var yaw := inertia.y * (-SLIP_GAIN * slip + YAW_DAMPING * (yaw_rate_wanted - spin.y))
+
+	var cols := []
+	var lo := PackedFloat64Array()
+	var hi := PackedFloat64Array()
+	var prefer := PackedFloat64Array()
+	var scale := PackedFloat64Array()
+	for s in surfaces:
+		cols.append(Allocator.column(s.dir, s.wg.pos - body.center_of_mass))
+		lo.append(-s.most)
+		hi.append(s.most)
+		prefer.append(0.0)
+		scale.append(maxf(s.most, 1.0))
+	var want := PackedFloat64Array([0, 0, 0, pitch, yaw, roll])
+	# Turning is the job; a little weight on "no extra push" stops it using every wing
+	# at once (moving the whole wing up and down instead of twisting the plane).
+	var size := body.mass * GRAVITY
+	var weight := PackedFloat64Array([0.01, 0.01, 0.01, 1, 1, 1])
+	for r in Allocator.ROWS:
+		weight[r] /= size * size
+	var u := Allocator.solve(cols, lo, hi, prefer, scale, want, weight, ALLOC_LAMBDA)
+	for i in surfaces.size():
+		var s: Dictionary = surfaces[i]
+		s.wg.flap = u[i] / maxf(s.most, 1.0)
+		body.apply_force(b * s.dir * u[i], body.to_global(s.wg.pos) - body.global_position)
 
 
 ## How much lift a wing makes at a given angle of attack (radians).

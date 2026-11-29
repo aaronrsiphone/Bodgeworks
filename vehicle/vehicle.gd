@@ -82,6 +82,10 @@ var has_seat: bool:
 	get: return forces.has_seat
 var hovering: bool:
 	get: return forces.hovering
+## True while a plane is in the air on its wings and the flight computer flies it
+## (A/D bank, arrows climb and dive, W/S throttle only).
+var flying: bool:
+	get: return forces.flying
 ## Accessory buttons: button number (1-3) -> the parts wired to it.
 var buttons: Dictionary:
 	get: return accessories.buttons

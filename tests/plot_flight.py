@@ -35,18 +35,18 @@ def load(path):
 
 
 def model_yaw(c, meta):
-    """Yaw rate (deg/s) of the ideal helicopter, given the same steer commands."""
+    """Yaw rate (deg/s) of the ideal helicopter, given the same turn it asked for
+    (yaw_rate_wanted: A/D x turn rate, less when flying forwards)."""
     inertia = meta["inertia"][1]
     tau_max = meta["tail_force"] * meta["tail_arm"]
     gain = meta["yaw_gain"]
-    rate = math.radians(meta["turn_rate_deg"])
     w = 0.0
     out = []
     t_prev = c["t"][0]
-    for t, steer in zip(c["t"], c["steer"]):
+    for t, wanted in zip(c["t"], c["yaw_rate_wanted"]):
         dt = t - t_prev
         t_prev = t
-        want = steer * rate
+        want = math.radians(wanted)
         tau = max(-tau_max, min(tau_max, inertia * gain * (want - w)))
         w += tau / inertia * dt
         out.append(math.degrees(w))
@@ -93,8 +93,8 @@ def plot_plane(logs, out):
     """
     fig, ax = plt.subplots(6, 1, figsize=(12, 18), sharex=True)
     name0, c0, _ = logs[0]
-    shade(ax,{**c0, "throttle": [0.0] * len(c0["t"])})  # (W is held all along; don't shade it)
-    ax[0].set_title("Plane. Orange shading = A held (left turn) / D held (right turn). W (full throttle) is held all along.")
+    shade(ax, {**c0, "throttle": [0.0] * len(c0["t"])})  # (W is held all along; don't shade it)
+    ax[0].set_title("Plane. Orange = A/D held (turn). Blue = an up/down arrow held (dive/climb). W (full throttle) is held all along.")
     for name, c, _ in logs:
         ax[0].plot(c["t"], c["steer"], "k--", label="A/D (+1 = A, left)")
         ax[0].plot(c["t"], [v / 90.0 for v in c["yaw_rate"]], label=f"yaw rate / 90 deg/s ({name})")
@@ -112,6 +112,9 @@ def plot_plane(logs, out):
     for name, c, _ in logs:
         ax[2].plot(c["t"], c["y"], label=f"height ({name})")
         ax[2].plot(c["t"], c["airspeed"], label=f"airspeed m/s ({name})")
+        if "hold_height" in c:
+            ax[2].plot(c["t"], [h if f else float("nan") for h, f in zip(c["hold_height"], c["flying"])], "--",
+                       label=f"height the flight computer holds ({name})")
     ax[2].axhline(15, color="#888", ls=":", label="about take-off speed (15 m/s)")
     ax[2].set_ylabel("m and m/s")
 

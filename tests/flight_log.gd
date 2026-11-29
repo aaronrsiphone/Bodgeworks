@@ -6,13 +6,14 @@ extends SceneTree
 ##   godot --headless --path . --script res://tests/flight_log.gd -- [blueprint] [out.csv] [heli|plane]
 ##
 ## Default: the starter Helicopter with the "heli" plan, into user://flight_log.csv.
-## Real time, ~22 s.
+## Real time, ~22 s (plane ~32 s).
 ##
 ## Plans (seconds):
 ##   heli:  climb with W, hover, hold A (turn left), let go, hold D, let go, fly
 ##          forwards (up arrow), fly forwards while turning, let go.
 ##   plane: from the start of the long east runway, full throttle all the way;
-##          once flying, hold A (turn left), let go, hold D, let go.
+##          once flying, hold A (turn left), let go, hold D, let go, down arrow
+##          (nose up: climb), let go, up arrow (nose down: dive), let go.
 
 const PLANS := {
 	"heli": [
@@ -24,12 +25,14 @@ const PLANS := {
 		[17.0, 20.0, "steer_left"],
 	],
 	"plane": [
-		[0.5, 22.0, "accelerate"],
-		[10.0, 13.0, "steer_left"],
-		[16.0, 18.0, "steer_right"],
+		[0.5, 32.0, "accelerate"],
+		[12.0, 17.0, "steer_left"],
+		[20.0, 23.0, "steer_right"],
+		[25.0, 27.0, "fly_back"],
+		[29.0, 30.5, "fly_forward"],
 	],
 }
-const DURATION := 22.0
+const DURATIONS := {"heli": 22.0, "plane": 32.0}
 
 var main: Node
 var frame := 0
@@ -61,6 +64,7 @@ func _initialize() -> void:
 		"tail_push", "budget_used", "charge",
 		"airspeed", "alpha", "beta", "roll_rate", "pitch_rate",
 		"left_push", "right_push", "left_swivel", "right_swivel", "wheels_down",
+		"flying", "hold_height",
 	]))
 
 
@@ -72,7 +76,7 @@ func _physics_process(delta: float) -> bool:
 	for step in plan:
 		if t >= step[0] and t < step[1]:
 			down[step[2]] = true
-	for action in ["accelerate", "steer_left", "steer_right", "fly_forward"]:
+	for action in ["accelerate", "steer_left", "steer_right", "fly_forward", "fly_back"]:
 		if down.has(action):
 			Input.action_press(action)
 		else:
@@ -142,16 +146,17 @@ func _physics_process(delta: float) -> bool:
 				wheels_down += 1
 		var row := [
 			t, v.throttle, v.steer, v.fly.x, v.fly.y, 1 if v.hovering else 0,
-			rad_to_deg(v.angular_velocity.dot(b.y)), rad_to_deg(v.steer * 1.5), heading, pitch, roll,
+			rad_to_deg(v.angular_velocity.dot(b.y)), rad_to_deg(v.forces.turn_wanted), heading, pitch, roll,
 			v.global_position.x, v.global_position.y, v.global_position.z, vel.x, vel.y, vel.z,
 			vel.dot(flat_fwd), vel.dot(flat_right),
 			mpush, side.x, side.z, tilt,
 			tail.get("push", 0.0), used, v.charge,
 			vel.length(), alpha, beta, rad_to_deg(v.angular_velocity.dot(fwd)), rad_to_deg(v.angular_velocity.dot(b.x)),
 			left.get("push", 0.0), right.get("push", 0.0), swivel.call(left), swivel.call(right), wheels_down,
+			1 if v.flying else 0, v.forces.hold_height,
 		]
 		file.store_line(",".join(row.map(func(x): return "%.4f" % x if x is float else str(x))))
-	if t >= DURATION:
+	if t >= DURATIONS[plan_name]:
 		file.close()
 		print("RESULT flight_log: wrote %d ticks to %s" % [frame, ProjectSettings.globalize_path(out_path)])
 		quit(0)
