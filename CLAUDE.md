@@ -297,6 +297,12 @@ The look from `docs/concept-art/`, built in GDScript (no Blender: the cloud sand
 
 The kit isn't wired into the game yet. `PartVisuals` still draws the in-game parts.
 
+## Bugs left in on purpose
+
+Aaron wants his son to find these himself. **Don't fix them, don't mention them in player-facing docs** (`docs/getting-started.md`, the README, the CHANGELOG, in-game text), and don't open issues for them. Only fix one if Aaron asks.
+
+- **A detached trailer's battery still powers you.** `Vehicle._compile()` counts a part's battery if its body is on either end of *any* hinge, not only hinges that lead back to the main body. So hang a Battery off a trailer with a Hinge, tow the trailer through a Detacher, and let go: the trailer drives off with the Battery, but your charge capacity doesn't drop (tractor + trailer + hinged Battery: 180 before and after; it should go back to 120). The proper fix would be a flood-fill from the main body through the hinges.
+
 ## Conventions
 
 - Keep tuning numbers in JSON or `@export` vars, with comments a kid can follow. Build UI in code unless editor editing is the point.
@@ -331,4 +337,4 @@ Don't open a separate PR per issue when the issues build on each other or touch 
 - Merge the latest `main` into your branch. Don't rebase or force-push a branch someone may have pulled.
 - Re-run `tests/run_all.sh`. If you changed anything visible, re-run `tests/screenshot.gd` too.
 - Small, independent fixes (a typo, a doc line, one test) can still be their own PR straight off `main`.
-- **Always request Aaron (GitHub `aaronrsiphone`) as the reviewer on every PR.** Do it when you open the PR, not later.
+- **If you are not `aaronrsiphone`, request Aaron (GitHub `aaronrsiphone`) as the reviewer on every PR.** Do it when you open the PR, not later. If you're working as `aaronrsiphone` (the PR's author is `aaronrsiphone`), skip it: GitHub won't let the author review their own PR.
