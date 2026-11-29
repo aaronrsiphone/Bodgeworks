@@ -7,7 +7,7 @@ const STARTER_DIR := "res://data/blueprints"
 const SAVE_DIR := "user://blueprints"
 
 ## Behaviours that do something when you press an accessory button (1/2/3).
-## A new one needs an entry here plus an _activate_<name>() function in vehicle.gd.
+## A new one needs an entry here plus an _activate_<name>() function in accessories.gd.
 const BUTTON_BEHAVIOURS := ["spring", "winch", "ballast"]
 ## Behaviours that can be wired to a button and then run only WHILE it's held
 ## (full power), instead of with W/S. E.g. wire a drone's lift propellers to
@@ -345,12 +345,17 @@ static func blueprint_paths() -> Array[String]:
 	return out
 
 
-static func save_blueprint(bp: Dictionary) -> String:
-	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
-	var file_name: String = str(bp.get("name", "vehicle")).strip_edges().validate_filename()
+## Where a vehicle with this name is saved (one file per name, so the name is the slot).
+static func save_path(vehicle_name: String) -> String:
+	var file_name: String = vehicle_name.strip_edges().validate_filename()
 	if file_name.is_empty():
 		file_name = "vehicle"
-	var path := SAVE_DIR.path_join(file_name + ".json")
+	return SAVE_DIR.path_join(file_name + ".json")
+
+
+static func save_blueprint(bp: Dictionary) -> String:
+	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	var path := save_path(str(bp.get("name", "vehicle")))
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		push_error("Could not save %s" % path)

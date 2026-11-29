@@ -27,6 +27,7 @@ Mood boards and part ideas for Bodgeworks. They are inspiration, not specs: use 
 |---|---|
 | [Garage](garage.png) | The workshop where you build: turntable, blueprints on the wall, tools, and a door out to the world |
 | [Pond world](world-pond.webp) | An amphibious buggy at the pond, with boat ramp, buoys, docks, a crane and a stunt ring |
+| [World map v1](world-map-v1.png) | The open-world level design map: an island with the Garage in the middle, Farm, Harbor, Peaks, Scrapyard and the Basin, a main road loop, three sandbox zones. Scale and stats on it are aspirational |
 
 ![Parts sheet](parts-sheet.webp)
 ![Wings and flight parts](wings-and-flight-parts.webp)
@@ -35,3 +36,4 @@ Mood boards and part ideas for Bodgeworks. They are inspiration, not specs: use 
 ![Submarine set](submarine-set.png)
 ![Garage](garage.png)
 ![Pond world](world-pond.webp)
+![World map v1](world-map-v1.png)

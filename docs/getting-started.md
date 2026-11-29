@@ -67,6 +67,13 @@ Rules: parts must touch the vehicle (really touch: a block floating above a thin
 - A part with a **red cross** over it: you need one! (No seat, no electric motor, or nothing to make it move.)
 - The push button with a red **?**: a spring, winch, grappling hook or ballast tank isn't wired to a button yet.
 - Blocks with a red number: that many parts aren't touching the vehicle (from an older save), so they'll fall off when you drive.
+- A car leaning over with a red **!**: it's **tippy**. Its weight is high up, or the wheels are close together for how high it is, so it may fall over. Spread the wheels out, or build lower.
+
+**Seeing how it will behave.** The garage draws a few helpers on your vehicle:
+- **The red ball** is the vehicle's **centre of mass**: where all its weight is, as if it were squashed into one point. A thin line drops from it to a red ring on the floor. Heavy parts (motors, batteries) pull it towards them. If the ring isn't between the wheels, or the ball is high up, the vehicle tips over easily. The ball is exactly where the driving physics puts it.
+- **Orange arrows** on propellers show which way each one pushes. Longer = stronger. A propeller that's off to one side pushes the vehicle round in a circle.
+- **A red outline** goes round the part the mouse is pointing at: that's the part a right click would remove (with its twin in mirror mode).
+- **Hover over a part's photo** in the bottom bar to see its card: a weight (how heavy it is), a boat or a sinking block (whether it floats, and how much it holds up in water), and a sentence about what it does.
 
 ### Thin parts
 
@@ -131,6 +138,8 @@ A big part starts at the cell you click and goes right, up and back from there (
 - The Submarine Hull works fine without a button too: it just floats.
 
 **Save** (the box with a green arrow going in) keeps your vehicle under the name in the box next to it. **Load** (the box with a yellow arrow coming out) shows photos of all your vehicles; starters have a star. Click one to build it, or click outside the box to close it. Saved vehicles also show up when you press Tab in the test map.
+
+If saving would **replace a different vehicle** with the same name (say you loaded "My Car", pressed the broom and built something new), the garage asks first. It shows the saved one crossed out, an arrow, and your new one, with three buttons: the **red save** button replaces it, the **green save** button keeps both (the new one gets a number: "My Car 2"), and the **red cross** doesn't save. Saving the same vehicle again after changing it never asks. Undo after the broom remembers where it came from.
 
 ## Missions
 
@@ -217,6 +226,8 @@ Rules the physics enforces:
 
 Open `data/parts.json` and copy an entry. The numbers you can change:
 
+- `description`: the sentence on the part's card when you hover its photo in the garage.
+- `strength`: how strong its joints to its neighbours are (20000 if you leave it out). Nothing breaks yet; this is for damage later.
 - `mass`: weight in kg.
 - `buoyancy`: kg of weight the part can hold up under water. A part floats if this is more than its mass.
 - `engine.power` and `engine.force`: power is how fast it can keep pushing (more power = higher top speed). Force is the most push it gives when you're standing still.
@@ -249,11 +260,16 @@ The platforms are just for looking at. But their bodies (the submarine hull, the
 project.godot          Godot project settings (uses Jolt physics)
 data/parts.json        the part catalog: every part's numbers
 data/blueprints/       vehicles, as lists of parts on a grid
-vehicle/vehicle.gd     turns a blueprint into a physics body and applies wheel, float, propeller and wing forces
+vehicle/vehicle.gd     a vehicle: puts the pieces below together, and holds your controls and the battery
+vehicle/vehicle_graph.gd      the vehicle's parts and which ones are stuck together
+vehicle/assembly_compiler.gd  turns those parts into a physics body (weight, balance, colliders)
+vehicle/force_model.gd        every tick: wheel, float, propeller and wing forces
+vehicle/accessories.gd        what buttons 1/2/3 do: springs, winches, ballast tanks
 vehicle/part_catalog.gd  loads and saves the JSON files
 vehicle/part_visuals.gd  what each part looks like (shared by the garage and the test map)
 garage/                the garage editor (garage.gd), its orbit camera, the picture icons
-                       (ui_icon.gd) and part/vehicle photos for buttons (thumbnails.gd)
+                       (ui_icon.gd), part/vehicle photos for buttons (thumbnails.gd), and the
+                       helpers drawn on your build: red ball, arrows, outline (build_overlay.gd)
 game.gd                global state: your build, the mission list, and the save file (best times)
 missions/              delivery missions, the crate and its floating
 world/test_map.tscn    the test level

@@ -30,6 +30,7 @@ extends Node3D
 # list (.godot/global_script_class_cache.cfg) is older than these files.
 const Icon := preload("res://garage/ui_icon.gd")
 const Photos := preload("res://garage/thumbnails.gd")
+const Overlay := preload("res://garage/build_overlay.gd")
 
 const BUDGET := 60 # most parts a vehicle can have
 const LIMIT := 12 # how far from the middle you can build (in cells)
@@ -75,7 +76,7 @@ var _right_down := false
 var _status: HBoxContainer # top left: pictures that say how the vehicle is doing
 var _mode_buttons := {} # "build", "remove", "wire" -> Button
 var _name_edit: LineEdit
-var _gallery: Control # the "load a vehicle" picture grid, while it's open
+var _gallery: Control # a pop-up while it's open: the "load a vehicle" pictures, or the "replace it?" question
 var _part_buttons := {}
 var _cursor_icon: Icon # a little bin or push button next to the mouse in remove and wire mode
 var _highlighted: Array = [] # part nodes shown red because remove mode is pointing at them
@@ -99,6 +100,14 @@ var _pad_badges: Array[Label] = [] # "X", "Y", "Start"... on the buttons; shown 
 var _lb_badge: Label # sits on the part LB would pick
 var _rb_badge: Label # sits on the part RB would pick
 
+## The helpers drawn over the build: centre-of-mass ball, thrust arrows, hover
+## outline (garage/build_overlay.gd). overlay.info says where the weight is and
+## whether the vehicle is tippy.
+var overlay: Node3D
+var _part_bar: Control # the row of part buttons at the bottom
+var _card: PanelContainer # the part info card, shown while the mouse is over a part button
+var card_part := "" # which part the card is showing ("" = hidden)
+
 
 func _ready() -> void:
 	_bad_material = StandardMaterial3D.new()
@@ -112,6 +121,10 @@ func _ready() -> void:
 
 	for id in PartCatalog.parts().keys():
 		part_ids.append(id)
+	overlay = Overlay.new()
+	overlay.floor_y = FLOOR_Y
+	add_child(overlay)
+	overlay.transform = build_root.transform
 	_build_ui()
 
 	if Game.blueprint.is_empty():
@@ -405,7 +418,9 @@ func _load_blueprint(bp: Dictionary) -> void:
 
 
 func _snapshot() -> void:
-	_undo.append(to_blueprint())
+	var bp := to_blueprint()
+	bp["_slot"] = Game.save_slot # so undoing a clear also remembers where it was saved
+	_undo.append(bp)
 	if _undo.size() > 100:
 		_undo.pop_front()
 
@@ -415,12 +430,15 @@ func undo() -> void:
 		_say("Nothing to undo")
 		return
 	_highlighted = [] # those part nodes are about to be replaced
-	_load_blueprint(_undo.pop_back())
+	var bp: Dictionary = _undo.pop_back()
+	_load_blueprint(bp)
+	Game.save_slot = bp.get("_slot", "")
 
 
 func _changed() -> void:
 	_tuck_thin_parts()
 	Game.blueprint = to_blueprint()
+	overlay.update_build(parts)
 	_update_info()
 	_update_ghost()
 
@@ -767,6 +785,12 @@ func _update_ghost() -> void:
 		return
 	var over_ui := button_at(pad_cursor) != null if using_pad else get_viewport().gui_get_hovered_control() != null
 	var hit := {} if over_ui or mode == "wire" else _pick()
+	# Build mode: outline the part a right click would take away (and its mirror twin).
+	var outlined := []
+	if mode == "build" and hit.has("part"):
+		for p in what_goes(hit.part).removed:
+			outlined.append(p.node)
+	overlay.outline(outlined)
 	if mode == "remove":
 		# No ghost: instead the part under the mouse turns red, with its mirror twin
 		# and anything that would fall off with it, so you can see before you click.
@@ -931,6 +955,10 @@ func _update_info() -> void:
 	if loose > 0:
 		var loose_chip := _chip("parts", -1, Color.WHITE, "%d part(s) aren't touching the vehicle: they'll fall off when you drive" % loose)
 		loose_chip.add_child(_badge(str(loose), Color("#ff5a4f")))
+	# Weight up high, or wheels close together for how high it is: it may fall over.
+	if overlay.info.tippy:
+		var tippy := _chip("tippy", -1, Color.WHITE, "Tippy! The weight (the red ball) is high up, or the wheels are close together: it may fall over")
+		tippy.get_child(0).add_child(_badge("!", Color("#ff5a4f"))) # on the picture, not under it
 	if count.has("unwired"):
 		var tip := "%d part(s) not wired to a button: use the push-button tool (B)" % count.unwired
 		var chip := _chip("wire", -1, Color.WHITE, tip)
@@ -1098,6 +1126,7 @@ func _build_ui() -> void:
 	_tool(tools, "clear", "Start again (Undo brings it back)", func():
 		_snapshot()
 		clear()
+		Game.save_slot = "" # a new vehicle now, even if the name box still says the old one
 		_changed(), false, TOOL)
 
 	# Top right: name, save, load, and a big green GO.
@@ -1120,7 +1149,7 @@ func _build_ui() -> void:
 	_tool(top, "save", "Save this vehicle", _save)
 	_tool(top, "load", "Load a vehicle", _open_gallery)
 	var drive := _tool(top, "drive", "Test drive!  (G)", _test_drive)
-	drive.custom_minimum_size = Vector2(TILE * 1.6, TILE)
+	drive.custom_minimum_size = Vector2(TILE, TILE) # square, like the save and load buttons
 	_add_pad_badge(drive, "Start", Color.WHITE)
 	drive.add_theme_stylebox_override("normal", _tile_style(Color("#2f7a3a"), Color("#5fd35f"), 3))
 	drive.add_theme_stylebox_override("hover", _tile_style(Color("#3a9447"), Color("#9dff9d"), 3))
@@ -1169,6 +1198,7 @@ func _build_ui() -> void:
 	bar.add_theme_constant_override("h_separation", 6)
 	bar.add_theme_constant_override("v_separation", 6)
 	ui.add_child(bar)
+	_part_bar = bar
 	for i in part_ids.size():
 		var id := part_ids[i]
 		var def := PartCatalog.get_part(id)
@@ -1184,6 +1214,16 @@ func _build_ui() -> void:
 			b.tooltip_text += "  (%d)" % (i + 1)
 			b.add_child(_badge(str(i + 1), Color.WHITE))
 		_part_buttons[id] = b
+		b.mouse_entered.connect(show_part_card.bind(id))
+		b.mouse_exited.connect(hide_part_card)
+
+	_card = PanelContainer.new()
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.visible = false
+	var card_style := _tile_style(Color(0.12, 0.13, 0.16, 0.94), Color("#e0b878"), 2)
+	card_style.set_content_margin_all(12)
+	_card.add_theme_stylebox_override("panel", card_style)
+	ui.add_child(_card)
 
 	_toast = Label.new()
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1219,6 +1259,87 @@ func _build_ui() -> void:
 	_cursor_icon = Icon.make("remove", 34)
 	_cursor_icon.visible = false
 	ui.add_child(_cursor_icon)
+
+
+## The part info card: pictures and numbers first (its weight, and how much it
+## holds up in water), then its name and what it does in words, for readers. It
+## sits just above the part bar, over the button, so it never covers the parts.
+func show_part_card(id: String) -> void:
+	var def := PartCatalog.get_part(id)
+	for c in _card.get_children():
+		c.queue_free()
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 4)
+	_card.add_child(box)
+	var title := Label.new()
+	title.text = def.get("name", id)
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color("#ffd070"))
+	box.add_child(title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(row)
+	var mass := float(def.get("mass", 0))
+	var lift := float(def.get("buoyancy", 0))
+	row.add_child(Icon.make("weight", 32))
+	row.add_child(_card_number("%d kg" % roundi(mass)))
+	row.add_child(_gap_h(10))
+	# Floats if the water holds up more than it weighs; the number is how much it holds up.
+	row.add_child(Icon.make("float" if lift > mass else "sink", 32))
+	row.add_child(_card_number("%d kg" % roundi(lift)))
+	var words := Label.new()
+	words.text = def.get("description", "")
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.custom_minimum_size = Vector2(260, 0)
+	words.add_theme_font_size_override("font_size", 15)
+	words.visible = words.text != ""
+	box.add_child(words)
+	card_part = id
+	_card.visible = true
+	_card.reset_size()
+	_place_card.call_deferred(id)
+
+
+func hide_part_card() -> void:
+	card_part = ""
+	_card.visible = false
+
+
+## Above the part bar, centred on the part's button, kept on the screen.
+func _place_card(id: String) -> void:
+	if card_part != id:
+		return
+	_card.reset_size()
+	var b: Control = _part_buttons[id]
+	var screen := get_viewport().get_visible_rect().size
+	var x := b.global_position.x + b.size.x / 2.0 - _card.size.x / 2.0
+	_card.global_position = Vector2(clampf(x, 8.0, screen.x - _card.size.x - 8.0), _part_bar.global_position.y - _card.size.y - 8.0)
+
+
+## Where the card is on screen (for tests): Rect2, or an empty one when hidden.
+func card_rect() -> Rect2:
+	return _card.get_global_rect() if _card.visible else Rect2()
+
+
+## Where the part bar is on screen (for tests).
+func part_bar_rect() -> Rect2:
+	return _part_bar.get_global_rect()
+
+
+func _card_number(text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 20)
+	return l
+
+
+func _gap_h(px: int) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(px, 0)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
 
 
 ## A square picture button. `toggle` buttons stay lit while they're on.
@@ -1300,9 +1421,102 @@ func rotate_part(how := "turn") -> void:
 # --- save and load -----------------------------------------------------------
 
 func _save() -> void:
-	var path := PartCatalog.save_blueprint(to_blueprint())
+	var bp := to_blueprint()
+	var path := PartCatalog.save_path(bp.name)
+	# Saving over a DIFFERENT vehicle (you cleared the old one and built a new one
+	# with the same name, say): ask first, so it isn't lost by accident.
+	if FileAccess.file_exists(path) and path != Game.save_slot:
+		_ask_replace(bp, path)
+		return
+	_save_as(bp)
+
+
+func _save_as(bp: Dictionary) -> void:
+	_close_gallery()
+	var path := PartCatalog.save_blueprint(bp)
 	if path != "":
-		_say("Saved \"%s\"" % _name_edit.text)
+		Game.save_slot = path
+		_name_edit.text = bp.name
+		Game.blueprint = to_blueprint()
+		_say("Saved \"%s\"" % bp.name)
+
+
+## The "replace it?" box: the saved vehicle's photo crossed out, an arrow, and the
+## new one's photo. Three picture buttons: replace it, keep both (the new one gets
+## a number on its name), or don't save. Esc, B or a click outside = don't save.
+## It's a pop-up like the load pictures, so the pad cursor only sees its buttons.
+func _ask_replace(bp: Dictionary, path: String) -> void:
+	_close_gallery()
+	_gallery = ColorRect.new()
+	_gallery.color = Color(0, 0, 0, 0.55)
+	_gallery.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_gallery.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			_close_gallery())
+	_status.get_parent().add_child(_gallery)
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var style := _tile_style(Color(0.13, 0.15, 0.19, 0.97), Color("#ff5a4f"), 3)
+	style.set_content_margin_all(18)
+	panel.add_theme_stylebox_override("panel", style)
+	_gallery.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	panel.add_child(col)
+	var title := Label.new()
+	title.text = "Replace \"%s\"?" % bp.name
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color("#ffd070"))
+	col.add_child(title)
+	# The old one (crossed out) -> the new one.
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	var old_pic := _photo_box(Photos.blueprint(_gallery, PartCatalog.load_blueprint(path), 192), "The one saved now: it would be gone")
+	var cross := Icon.make("cross")
+	cross.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cross.modulate.a = 0.55 # see-through, so you can still tell which vehicle it is
+	old_pic.add_child(cross)
+	row.add_child(old_pic)
+	var arrow := Icon.make("drive", 56)
+	arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(arrow)
+	row.add_child(_photo_box(Photos.blueprint(_gallery, bp, 192), "Your new one"))
+	# The choices.
+	var choices := HBoxContainer.new()
+	choices.alignment = BoxContainer.ALIGNMENT_CENTER
+	choices.add_theme_constant_override("separation", 16)
+	col.add_child(choices)
+	var replace := _tool(choices, "save", "Replace it: save the new one over the old one", _save_as.bind(bp))
+	replace.add_theme_stylebox_override("normal", _tile_style(Color("#5a2a26"), Color("#ff5a4f"), 3))
+	replace.add_child(_badge("!", Color("#ff5a4f")))
+	var both := bp.duplicate(true)
+	both.name = _free_name(bp.name)
+	var keep := _tool(choices, "save", "Keep both: save the new one as \"%s\"" % both.name, _save_as.bind(both))
+	keep.add_theme_stylebox_override("normal", _tile_style(Color("#2f7a3a"), Color("#5fd35f"), 3))
+	keep.add_child(_badge("+", Color("#5fd35f")))
+	_tool(choices, "close", "Don't save  (Esc)", _close_gallery)
+
+
+## The first "Name 2", "Name 3"... that isn't saved yet.
+func _free_name(base: String) -> String:
+	var n := 2
+	while FileAccess.file_exists(PartCatalog.save_path("%s %d" % [base, n])):
+		n += 1
+	return "%s %d" % [base, n]
+
+
+func _photo_box(texture: Texture2D, tip: String) -> TextureRect:
+	var pic := TextureRect.new()
+	pic.texture = texture
+	pic.custom_minimum_size = Vector2(170, 170)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.tooltip_text = tip
+	return pic
 
 
 ## Load: a grid of photos of every vehicle (starters have a star). Click one to load it.
@@ -1357,4 +1571,6 @@ func _load_from(path: String) -> void:
 	_close_gallery()
 	_snapshot()
 	_load_blueprint(PartCatalog.load_blueprint(path))
+	# Saving it again goes back in the same file without asking. A starter isn't a save.
+	Game.save_slot = path if path.begins_with("user://") else ""
 	_say("Loaded \"%s\"" % _name_edit.text)
