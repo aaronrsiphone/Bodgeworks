@@ -2,6 +2,20 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-30 — Things that move: hinges and detachers (#15)
+
+### Added
+- **Hinge** part: everything joined through it can swing round its orange pin, instead of being glued. Build a tipper tray, a drop-down ramp, a drawbridge.
+  - Wire it to a button and **hold** the button: a motor swings it up (it uses battery). Let go and it comes back down on its own. Unwired, it swings freely between where you built it and its limit.
+  - It joins things on its front, top, bottom and sides; the pin runs left-right (turn the part to point it another way).
+- **Detacher** part: glue until you press its button. Everything joined through it lets go at once — drop a trailer, tip cargo off the back, let a rocket stage fall away. The detacher pops loose too.
+- **Tipper** starter vehicle: a buggy with a hinged tray. Hold 1 to dump, let go to settle back down.
+
+### Under the hood
+- The vehicle is no longer always one rigid body: `VehicleGraph.rigid_islands()` splits the parts that move as one piece (hinge edges are joints, not glue) and the `AssemblyCompiler` builds **one body per island**, joined with `HingeJoint3D`s. Jolt measured by probe: the hinge axis is the joint node's local Z, and its angle sign is flipped, so limits go in as `(-hi, -lo)`. Godot hinges have no motor, so `Accessories` drives one with a torque servo on both bodies.
+- The Detacher (and later, damage) recompiles the vehicle: new islands become bodies at their old pose with the old velocity, unchanged islands keep their bodies, and the main body keeps its transform — nothing teleports. Wheels, buoyancy and drag work on every body; only the seat's island is driven.
+- New parts in `data/parts.json` (`hinge`, `detacher`), drive scenarios `tipper tip` and `tractor detach`, graph tests for islands/joints/splits, screenshot preset `tipper_tipping`.
+
 ## 2026-11-29 — Submarines dive
 
 ### Added

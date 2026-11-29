@@ -7,12 +7,13 @@ const STARTER_DIR := "res://data/blueprints"
 const SAVE_DIR := "user://blueprints"
 
 ## Behaviours that do something when you press an accessory button (1/2/3).
-## A new one needs an entry here plus an _activate_<name>() function in vehicle.gd.
-const BUTTON_BEHAVIOURS := ["spring", "winch", "ballast"]
+## A new one needs an entry here plus an _activate_<name>() function in accessories.gd.
+const BUTTON_BEHAVIOURS := ["spring", "winch", "ballast", "detacher"]
 ## Behaviours that can be wired to a button and then run only WHILE it's held
 ## (full power), instead of with W/S. E.g. wire a drone's lift propellers to
-## button 1: hold 1 to fly up, and W/S/A/D tilt them to fly around.
-const HOLD_BEHAVIOURS := ["thrust", "wheel"]
+## button 1: hold 1 to fly up, and W/S/A/D tilt them to fly around. A hinge is a
+## hold part too: hold its button to swing up, let go to come back down.
+const HOLD_BEHAVIOURS := ["thrust", "wheel", "hinge"]
 ## Jobs a part does without any button (see needs_button).
 const OTHER_JOBS := ["seat", "engine", "battery", "wheel", "thrust", "wing"]
 const BUTTON_COUNT := 3 # accessory buttons 1, 2 and 3
@@ -192,6 +193,11 @@ static func thin_face(def: Dictionary, rot: int) -> Vector3i:
 ## Two parts can't share a slot. A slot is Vector4i(x, y, z, side), side 0 = the
 ## whole cell, 1-6 = one of its faces.
 static func slots(placed: Dictionary) -> Array[Vector4i]:
+	if is_mounted(placed):
+		# A mounted part takes its mount: in the body's own cell, a side numbered
+		# from the mount's name (past the 0-6 used by cells and faces). So two parts
+		# can't share one mount.
+		return [Vector4i(placed.cell.x, placed.cell.y, placed.cell.z, MOUNT_SIDE + (str(placed.mount).hash() & 0xFFFF))]
 	var def := get_part(placed.part)
 	var face := thin_face(def, placed.rot)
 	var side := [Vector3i.ZERO, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.DOWN, Vector3i.UP, Vector3i.FORWARD, Vector3i.BACK].find(face)
@@ -206,6 +212,8 @@ static func slots(placed: Dictionary) -> Array[Vector4i]:
 static func grid_boxes(placed: Dictionary, loose := false) -> Array[AABB]:
 	var def := get_part(placed.part)
 	var out: Array[AABB] = []
+	if is_mounted(placed):
+		return out # it's joined to its body by its mount, not by touching (see parts_linked)
 	if loose:
 		for c in cells(def, placed.cell, placed.rot):
 			out.append(AABB(Vector3(c) - Vector3.ONE / 2.0, Vector3.ONE))
@@ -228,6 +236,11 @@ static func boxes_touch(a: AABB, b: AABB) -> bool:
 		if overlap > TOUCH_GAP:
 			flat += 1
 	return flat >= 2
+
+
+## Joined: touching, or one is mounted on the other.
+static func parts_linked(a: Dictionary, b: Dictionary, loose := false) -> bool:
+	return mounted_on(a, b) or mounted_on(b, a) or parts_touch(a, b, loose)
 
 
 static func parts_touch(a: Dictionary, b: Dictionary, loose := false) -> bool:
@@ -264,7 +277,7 @@ static func main_group(placed: Array, loose := false) -> Dictionary:
 			var a: int = group[i]
 			i += 1
 			for b in placed.size():
-				if group_of[b] == -1 and _boxes_meet(boxes[a], boxes[b]):
+				if group_of[b] == -1 and (_boxes_meet(boxes[a], boxes[b]) or mounted_on(placed[a], placed[b]) or mounted_on(placed[b], placed[a])):
 					group_of[b] = groups.size()
 					group.append(b)
 		groups.append(group)
@@ -299,7 +312,7 @@ static func tucked_thin_parts(placed: Array) -> Dictionary:
 	var full := {}
 	for p in placed:
 		var def := get_part(p.part)
-		if not is_thin(def):
+		if not is_thin(def) and not is_mounted(p):
 			for c in cells(def, p.cell, p.rot):
 				full[c] = true
 	var out := {}
@@ -315,7 +328,84 @@ static func tucked_thin_parts(placed: Array) -> Dictionary:
 ## A blueprint entry ({"part", "pos": [x, y, z], "rot"}) as a placed part.
 static func placed_from_entry(entry: Dictionary) -> Dictionary:
 	var p: Array = entry.get("pos", [0, 0, 0])
-	return {"part": entry.get("part", "block"), "cell": Vector3i(int(p[0]), int(p[1]), int(p[2])), "rot": int(entry.get("rot", 0))}
+	var placed := {"part": entry.get("part", "block"), "cell": Vector3i(int(p[0]), int(p[1]), int(p[2])), "rot": int(entry.get("rot", 0))}
+	if str(entry.get("mount", "")) != "":
+		placed["mount"] = str(entry.mount) # on that body's mount (pos = the body's cell)
+	return placed
+
+
+# --- mounts ------------------------------------------------------------------
+# Some places a part belongs aren't on the grid: the middle of a helicopter's
+# roof is where four cells meet, and a submarine's tail is between two. A body
+# part lists "mounts" in parts.json: fixed attach points, each with a name, where
+# it is ("at", in metres, in the body's model: centred on its footprint, bottom
+# at 0), which way the part on it is turned ("rot", like any part) and which
+# parts fit ("accepts"). A part on a mount is saved as
+#   {"part": "ducted_screw", "pos": <the body's own cell>, "mount": "screw"}
+# It takes no grid cell, it's joined to its body by the mount (not by touching),
+# and its position comes from the body. Later, a mount can become a joint (a
+# hinge or a spring), which is how suspension could work.
+
+## Slot side numbers from here up are mounts (0-6 are the cell and its faces).
+const MOUNT_SIDE := 10
+
+
+static func is_mounted(placed: Dictionary) -> bool:
+	return str(placed.get("mount", "")) != ""
+
+
+## A part that only goes on a mount ("mount_only": true), like the Ducted Screw.
+static func mount_only(def: Dictionary) -> bool:
+	return def.get("mount_only", false)
+
+
+## A body part's mounts: [{name, at (Vector3, metres in the model), rot, accepts}].
+static func mounts(def: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for m in def.get("mounts", []):
+		var at: Array = m.get("at", [0, 0, 0])
+		out.append({"name": str(m.get("name", "")), "at": Vector3(at[0], at[1], at[2]), "rot": int(m.get("rot", 0)), "accepts": m.get("accepts", [])})
+	return out
+
+
+## The mount called `name` on this part, with its number ("index"), or {}.
+static func get_mount(def: Dictionary, name: String) -> Dictionary:
+	var list := mounts(def)
+	for i in list.size():
+		if list[i].name == name:
+			list[i]["index"] = i
+			return list[i]
+	return {}
+
+
+## True if this part can go on this mount.
+static func mount_fits(mount: Dictionary, part_id: String) -> bool:
+	return part_id in mount.get("accepts", [])
+
+
+## Where a body part's model sits, from the middle of the part's own cell: the
+## model is centred on the footprint with its bottom at 0 (see PartVisuals).
+static func model_origin(def: Dictionary) -> Vector3:
+	var f := Vector3(footprint(def))
+	return Vector3((f.x - 1.0) / 2.0, -0.5, (f.z - 1.0) / 2.0)
+
+
+## Where a part on this body's mount goes, on the grid (cell middles at whole
+## numbers): its position and its turn.
+static func mount_transform(body: Dictionary, mount_name: String) -> Transform3D:
+	var def := get_part(body.part)
+	var m := get_mount(def, mount_name)
+	var b := rot_basis(body.rot)
+	if m.is_empty():
+		return Transform3D(b, Vector3(body.cell))
+	return Transform3D(b * rot_basis(m.rot), Vector3(body.cell) + b * (model_origin(def) + m.at))
+
+
+## True if `part` sits on one of `body`'s mounts (same cell, and the body has it).
+static func mounted_on(part: Dictionary, body: Dictionary) -> bool:
+	if not is_mounted(part) or is_mounted(body) or part.cell != body.cell:
+		return false
+	return not get_mount(get_part(body.part), part.mount).is_empty()
 
 
 static func load_blueprint(path: String) -> Dictionary:
@@ -345,12 +435,17 @@ static func blueprint_paths() -> Array[String]:
 	return out
 
 
-static func save_blueprint(bp: Dictionary) -> String:
-	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
-	var file_name: String = str(bp.get("name", "vehicle")).strip_edges().validate_filename()
+## Where a vehicle with this name is saved (one file per name, so the name is the slot).
+static func save_path(vehicle_name: String) -> String:
+	var file_name: String = vehicle_name.strip_edges().validate_filename()
 	if file_name.is_empty():
 		file_name = "vehicle"
-	var path := SAVE_DIR.path_join(file_name + ".json")
+	return SAVE_DIR.path_join(file_name + ".json")
+
+
+static func save_blueprint(bp: Dictionary) -> String:
+	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	var path := save_path(str(bp.get("name", "vehicle")))
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		push_error("Could not save %s" % path)

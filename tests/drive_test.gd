@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive"]
+const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -12,7 +12,7 @@ const POWER_SWAP_FRAME := 300 # each one swims for 5 s
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy", "tipper", "tractor"]
 const BLUEPRINTS := {
 	"amphibian": "res://data/blueprints/amphibian.json",
 	"forklift": "res://tests/blueprints/forklift.json",
@@ -24,15 +24,27 @@ const BLUEPRINTS := {
 	"drone_wd": "res://tests/blueprints/drone_wd.json", # rotors not wired: W lifts
 	"button_sled": "res://tests/blueprints/button_sled.json",
 	"plate_deck": "res://tests/blueprints/plate_deck.json", # seat, motor and a block sitting on plates
-	"submarine": "res://data/blueprints/submarine.json", # one big hull part (seat inside) + 2 propellers
-	"helicopter": "res://data/blueprints/helicopter.json",
+	"submarine": "res://data/blueprints/submarine.json", # one big hull part (seat inside) + a Ducted Screw on its tail mount
+	"helicopter": "res://data/blueprints/helicopter.json", # cabin + one Main Rotor on its roof mount + a tail rotor
 	"tail_rotor_buggy": "res://tests/blueprints/tail_rotor_buggy.json", # buggy + tail boom + sideways propeller
 	"tail_rotor_wired": "res://tests/blueprints/tail_rotor_wired.json", # ...with that propeller on button 1
 	"middle_prop_buggy": "res://tests/blueprints/middle_prop_buggy.json", # buggy + sideways propeller over its middle
 	"crane": "res://data/blueprints/crane.json", # buggy with a winch on an arm, button 1
 	"grapple_buggy": "res://data/blueprints/grapple_buggy.json", # buggy with a grappling hook, button 1
+	"tipper": "res://data/blueprints/tipper.json", # buggy with a hinged tray on two hinges, button 1
+	"tractor": "res://tests/blueprints/tractor.json", # buggy towing a trailer on a detacher, button 1
 }
 const FRAMES := 600
+# Scenarios that need longer than FRAMES (a plane has to take off first).
+const LONG_FRAMES := {"bank": 1200, "climb": 1200, "steady": 900}
+# "bank" (plane): A held from BANK_PHASES[0] to [1], measured from [2]; let go and
+# check the wings are level by the end.
+const BANK_PHASES := [600, 840, 660]
+# "climb" (plane): down arrow (nose up) [0]-[1], hold height [1]-[2], up arrow (nose down) [3]-[4].
+const CLIMB_PHASES := [600, 720, 900, 960, 1080]
+# "steady" (helicopter): climb, hold A in a hover [0]-[1] (tail push measured from
+# [2]), fly forwards from [1], and also hold A from [3] (skid measured from [4]).
+const STEADY_PHASES := [210, 450, 330, 630, 690]
 const JUMP_FRAMES := 1500 # the jump scenario can do two jumps, then stops early
 const RAMP_TOP_Z := -42.0 # past here on the jump ramp, losing the ground means we jumped
 
@@ -72,15 +84,25 @@ var tail_turn := [0.0, 0.0, 0.0]
 const TAIL_PHASES := [[30, 180], [240, 390], [450, 600]] # a second's gap between, to stop spinning
 # lift: W until frame 210, then hover; the hover is measured from 270 to 420; A from 420 on.
 const LIFT_PHASES := [210, 270, 420, 510] # ...and D from 510 on
+# "move": climb with W, then hold the up arrow (fly forwards), then the right arrow,
+# then let go. Frames where each starts: forwards, right, let go.
+const MOVE_PHASES := [210, 360, 480]
 var lift_hover_from := Vector3.ZERO
 var lift_hover_to := Vector3.ZERO
 var lift_heading := 0.0
 var lift_left := 0.0 # degrees turned while A was held
 var middle_push := 0.0 # middle: the hardest the middle propeller pushed while steering (N)
 var lowest := INF # swim: the lowest the vehicle got (did it sink?)
+var swum := 0.0 # swim: how far it went along its path (m), circles and all
+var _last_flat := Vector2.INF
 # hover / drone / hold: heights and distances at key moments.
 var marks := {}
 var driving_frames := 0 # frames with the throttle down and a wheel on the ground (in the air burns nothing)
+# tip: the tray's swing (degrees) and the vehicle's body count
+var tip_max := -360.0
+var tip_at_end := 0.0
+# detach: what the trailer did after the detacher let go
+var detached := {} # marks: bodies before/after, where the trailer and the vehicle were
 
 
 func _initialize() -> void:
@@ -137,7 +159,7 @@ func _physics_process(_delta: float) -> bool:
 			marks.started_at_pond = v.global_position.distance_to(main.pond_spawn.global_position) < 0.5
 		if scenario == "dive":
 			v.global_position = Vector3(40, 0, 2) # open water, clear of the boat ramps
-		if scenario == "swim":
+		if scenario == "swim" or scenario == "reverse":
 			# Middle of the pond, facing north along its length.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(40, 0, 5))
 		if scenario == "kick":
@@ -171,7 +193,7 @@ func _physics_process(_delta: float) -> bool:
 		if scenario in ["hover", "drone", "hold"]:
 			# Open flat grass, heading north.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
-		if scenario == "fly":
+		if scenario in ["fly", "bank", "climb"]:
 			# The long open runway along the east side of the map, heading north.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(100, 1, 110))
 		if scenario == "jump" and vehicle_arg != "buggy":
@@ -227,6 +249,57 @@ func _physics_process(_delta: float) -> bool:
 				driving_frames += 1
 		"fly":
 			if frame > 30: Input.action_press("accelerate")
+			if frame == FRAMES - 60:
+				marks.fly_y = v.global_position.y
+		"bank":
+			# Plane: take off with W, then hold A for 4 s and let go.
+			_hold("accelerate", frame > 30)
+			_hold("steer_left", frame > BANK_PHASES[0] and frame <= BANK_PHASES[1])
+			if frame == BANK_PHASES[0]:
+				marks.bank_y = v.global_position.y
+				marks.bank_heading = turned
+				marks.bank_flying = v.flying
+				marks.bank_slip = 0.0
+				marks.bank_most = 0.0
+				marks.bank_dy = 0.0
+			if frame > BANK_PHASES[2] and frame <= BANK_PHASES[1]:
+				var vel := v.linear_velocity
+				var slip := rad_to_deg(atan2(vel.dot(v.global_basis.x), vel.dot(-v.global_basis.z)))
+				marks.bank_slip = maxf(marks.bank_slip, absf(slip))
+				marks.bank_most = maxf(marks.bank_most, rad_to_deg(asin(clampf(v.global_basis.x.y, -1.0, 1.0))))
+				marks.bank_dy = maxf(marks.bank_dy, absf(v.global_position.y - marks.bank_y))
+			if frame == BANK_PHASES[1]:
+				marks.bank_turned = turned - marks.bank_heading
+		"climb":
+			# Plane: take off with W, then the down arrow (nose up), let go, the up arrow (nose down).
+			_hold("accelerate", frame > 30)
+			_hold("fly_back", frame > CLIMB_PHASES[0] and frame <= CLIMB_PHASES[1])
+			_hold("fly_forward", frame > CLIMB_PHASES[3] and frame <= CLIMB_PHASES[4])
+			for i in CLIMB_PHASES.size():
+				if frame == CLIMB_PHASES[i]:
+					marks["climb_y%d" % i] = v.global_position.y
+			if frame == CLIMB_PHASES[0]:
+				marks.climb_flying = v.flying
+		"steady":
+			# Helicopter: climb, turn on the spot, fly forwards, turn while flying forwards.
+			_hold("accelerate", frame > 30 and frame <= 180)
+			_hold("steer_left", (frame > STEADY_PHASES[0] and frame <= STEADY_PHASES[1]) or frame > STEADY_PHASES[3])
+			_hold("fly_forward", frame > STEADY_PHASES[1])
+			if frame == STEADY_PHASES[2]:
+				marks.tail_least = INF
+				marks.skid = 0.0
+				marks.fast = 0.0
+			if frame > STEADY_PHASES[2] and frame <= STEADY_PHASES[1]:
+				for t in v.thrusters:
+					if t.dir.y < 0.5: # the tail rotor
+						marks.tail_least = minf(marks.tail_least, absf(t.push))
+			if frame > STEADY_PHASES[4]:
+				var vel := Vector3(v.linear_velocity.x, 0, v.linear_velocity.z)
+				var ahead := -v.global_basis.z
+				ahead.y = 0.0
+				marks.fast = maxf(marks.fast, vel.length())
+				if vel.length() > 1.0:
+					marks.skid = maxf(marks.skid, rad_to_deg(vel.angle_to(ahead)))
 		"tail":
 			# Standing still: steer left for 2.5 s, then right for 2.5 s (no throttle), then
 			# throttle only. A tail rotor turns it with A/D, and W alone mustn't spin it.
@@ -260,6 +333,37 @@ func _physics_process(_delta: float) -> bool:
 			if frame == LIFT_PHASES[2]:
 				lift_hover_to = v.global_position
 				lift_heading = turned
+		"arrows":
+			# A car driven with the arrow keys only (on the ground they're driving keys).
+			_hold("fly_forward", frame > 30)
+			_hold("fly_left", frame > 300)
+		"reverse":
+			# In the pond: back up for 1.5 s, then keep backing up while holding A.
+			_hold("reverse", frame > 30)
+			_hold("steer_left", frame > 120)
+			if frame == 120:
+				marks.rev_from = v.global_position
+				marks.rev_back = v.global_basis.z # backwards, when it starts steering
+				marks.rev_heading = turned
+				marks.rev_most_forward = -INF
+			if frame > 120: # the screw's push: + is forwards (it mustn't flip round)
+				for t in v.thrusters:
+					marks.rev_most_forward = maxf(marks.rev_most_forward, t.push)
+		"move":
+			# Hovering helicopter: the arrows fly it about (it leans the way it goes).
+			_hold("accelerate", frame > 30 and frame <= 180)
+			_hold("fly_forward", frame > MOVE_PHASES[0] and frame <= MOVE_PHASES[1])
+			_hold("fly_right", frame > MOVE_PHASES[1] and frame <= MOVE_PHASES[2])
+			if frame == MOVE_PHASES[0]:
+				marks.move_start = v.global_position
+				var ahead := -v.global_basis.z
+				marks.move_ahead = Vector3(ahead.x, 0, ahead.z).normalized()
+			if frame == MOVE_PHASES[1]:
+				marks.move_mid = v.global_position
+				var ahead2 := -v.global_basis.z
+				marks.move_right_dir = Vector3(ahead2.x, 0, ahead2.z).normalized().cross(Vector3.UP)
+			if frame == MOVE_PHASES[2]:
+				marks.move_turn = v.global_position
 		"jump":
 			if frame - jump_start > 30: Input.action_press("accelerate")
 			if _track_jump(v):
@@ -350,6 +454,38 @@ func _physics_process(_delta: float) -> bool:
 				crate_start = crate.global_position
 				Input.action_press("accessory_2")
 			if frame == 94: Input.action_release("accessory_2")
+		"tip":
+			# Sit still for 1 s, then hold button 1: the two hinge motors lift the tray.
+			# Let go at frame 300 and it settles back down.
+			_hold("accessory_1", frame > 60 and frame <= 300)
+			if frame > 60:
+				tip_max = maxf(tip_max, v.hinge_angle(0))
+			tip_at_end = v.hinge_angle(0)
+		"detach":
+			# Drive forward, then tap button 1 at frame 150: the trailer lets go.
+			if frame > 30: Input.action_press("accelerate")
+			if frame == 150: Input.action_press("accessory_1")
+			if frame == 154: Input.action_release("accessory_1")
+			if frame == 149:
+				detached.before = v.bodies.size()
+				detached.drove = _flat_distance(v)
+			if frame == 240:
+				detached.after = v.bodies.size()
+				# The trailer is the heaviest body that isn't the vehicle itself.
+				var best: RigidBody3D = null
+				for b in v.bodies:
+					if b != v and (best == null or b.mass > best.mass):
+						best = b
+				detached.trailer = best
+				detached.trailer_from = best.global_position
+				detached.main_from = v.global_position
+			if detached.has("trailer") and frame > 240:
+				detached.trailer_speed = maxf(detached.get("trailer_speed", 0.0), (detached.trailer as RigidBody3D).linear_velocity.length())
+			if frame == FRAMES - 1:
+				detached.trailer_moved = (detached.trailer.global_position - detached.trailer_from).length()
+				detached.main_moved = (v.global_position - detached.main_from).length()
+				detached.trailer_end_speed = (detached.trailer as RigidBody3D).linear_velocity.length()
+				detached.main_end_speed = v.linear_velocity.length()
 	if scenario == "straight" and frame % 30 == 0:
 		speed_samples.append(Vector2(frame / 60.0, -(v.global_position.z - start_pos.z)))
 	if frame > 2:
@@ -364,6 +500,10 @@ func _physics_process(_delta: float) -> bool:
 			if frame > TAIL_PHASES[i][0] and frame <= TAIL_PHASES[i][1]:
 				tail_turn[i] += dh
 		lowest = minf(lowest, v.global_position.y)
+		var flat := Vector2(v.global_position.x, v.global_position.z)
+		if _last_flat != Vector2.INF:
+			swum += flat.distance_to(_last_flat)
+		_last_flat = flat
 	if crate and frame >= 120 and scenario == "push":
 		var to_crate := crate.global_position - v.global_position
 		var ahead := to_crate.dot(-v.global_basis.z)
@@ -382,12 +522,16 @@ func _physics_process(_delta: float) -> bool:
 			v.speed_kmh(), up.y, pitch, roll, grounded, heading])
 		if scenario == "battery":
 			print("        charge=%.2f / %.0f  engine load %.2f" % [v.charge, v.charge_capacity, v.engine_load])
+		if scenario == "tip":
+			print("        tray angle %.0f°, %d bodies" % [v.hinge_angle(0), v.bodies.size()])
+		if scenario == "detach":
+			print("        bodies %d" % v.bodies.size())
 		if crate:
 			print("        crate=(%6.1f %5.2f %6.1f) %.1f m ahead" % [crate.position.x, crate.position.y, crate.position.z, (crate.position - v.global_position).dot(-v.global_basis.z)])
 	if scenario == "jump" and frame >= JUMP_FRAMES:
 		check(false, "finished both jumps within %d frames" % JUMP_FRAMES)
 		return _finish()
-	if frame == FRAMES and scenario != "jump":
+	if frame == LONG_FRAMES.get(scenario, FRAMES) and scenario != "jump":
 		print("min upright: %.2f  %s" % [min_upright, "FLIPPED" if min_upright < 0.3 else "stayed upright"])
 		_check_expectations(v)
 		return _finish()
@@ -502,6 +646,34 @@ func _check_expectations(v: Vehicle) -> void:
 			var climb := v.global_position.y - start_pos.y
 			print("height: start %.1f m, highest %.1f m, end %.1f m" % [start_pos.y, max_height, v.global_position.y])
 			check(climb >= 5.0, "took off and climbed at least 5 m by itself (%.1f m)" % climb)
+			# The flight computer levels off after take-off (it used to zoom up into a loop).
+			check(max_height - start_pos.y < 20.0, "...then levelled off instead of zooming up (highest %.1f m above the start)" % (max_height - start_pos.y))
+			check(v.flying, "the flight computer is flying it")
+			var rate: float = (v.global_position.y - marks.fly_y) / 1.0
+			check(absf(rate) < 1.5, "flying level at the end (climbing %.1f m/s)" % rate)
+		"bank":
+			var bank_end := rad_to_deg(asin(clampf(v.global_basis.x.y, -1.0, 1.0)))
+			print("bank: flying %s, banked up to %.0f deg, sideslip at most %.1f deg, height off by up to %.1f m, turned %.0f deg; %.0f deg bank at the end" % [marks.bank_flying, marks.bank_most, marks.bank_slip, marks.bank_dy, marks.bank_turned, bank_end])
+			check(marks.bank_flying, "it was flying when A was pressed")
+			check(marks.bank_most > 20.0 and marks.bank_most < 45.0, "holding A banked it left (%.0f deg)" % marks.bank_most)
+			check(marks.bank_turned > 30.0, "...and turned it left (%.0f deg)" % marks.bank_turned)
+			check(marks.bank_slip < 10.0, "...in a smooth turn: sideslip under 10 deg (%.1f)" % marks.bank_slip)
+			check(marks.bank_dy < 4.0, "...keeping its height within 4 m (%.1f m)" % marks.bank_dy)
+			check(absf(bank_end) < 5.0, "letting go of A levelled the wings (%.1f deg)" % bank_end)
+		"climb":
+			var up: float = marks.climb_y1 - marks.climb_y0
+			var held: float = marks.climb_y2 - marks.climb_y1
+			var down: float = marks.climb_y4 - marks.climb_y3
+			print("climb: flying %s; down arrow %+.1f m, let go %+.1f m, up arrow %+.1f m" % [marks.climb_flying, up, held, down])
+			check(marks.climb_flying, "it was flying when the arrows were pressed")
+			check(up > 3.0, "the down arrow (nose up) climbed (%+.1f m)" % up)
+			check(absf(held) < 2.5, "letting go held its height with W still held (%+.1f m in 3 s)" % held)
+			check(down < -3.0, "the up arrow (nose down) dived (%+.1f m)" % down)
+		"steady":
+			print("steady: tail rotor pushed at least %.0f N through the hover turn; flying forwards (up to %.1f m/s) while turning it skidded at most %.0f deg" % [marks.tail_least, marks.fast, marks.skid])
+			check(marks.tail_least > 100.0, "the tail rotor kept pushing all through a steady turn (at least %.0f N)" % marks.tail_least)
+			check(marks.fast > 2.0, "it was flying forwards (%.1f m/s)" % marks.fast)
+			check(marks.skid < 30.0, "turning while flying forwards, it went where its nose pointed (skid at most %.0f deg < 30)" % marks.skid)
 		"straight":
 			check(moved >= 60.0, "travelled at least 60 m (%.1f m)" % moved)
 			if vehicle_arg == "buggy":
@@ -543,8 +715,10 @@ func _check_expectations(v: Vehicle) -> void:
 		"swim":
 			check(absf(turned) > 60.0, "heading changed by more than 60 deg in the water (%.0f deg)" % turned)
 			if vehicle_arg == "submarine":
-				# One big hull part: it has to float (buoyancy per cell) and move.
-				check(moved >= 15.0, "the submarine moved at least 15 m (%.1f m)" % moved)
+				# One big hull part: it has to float (buoyancy per cell) and move. It swims in
+				# a circle (A is held), so measure along its path, not start to finish:
+				# a tighter turn ends nearer the start without being any slower.
+				check(swum >= 20.0, "the submarine swam at least 20 m along its path (%.1f m)" % swum)
 				# Its origin is the middle of the hull's bottom row of cells, so the top of the hull is 1.5 m above it.
 				check(lowest > -1.5, "it floated: the top of the hull stayed above the water (lowest %.2f m > -1.5)" % lowest)
 		"tail":
@@ -561,6 +735,33 @@ func _check_expectations(v: Vehicle) -> void:
 		"tailbutton":
 			print("turned %.0f deg while button 1 was held" % tail_turn[0])
 			check(absf(tail_turn[0]) > 20.0, "holding button 1 made the wired sideways propeller spin it round (%.0f deg)" % tail_turn[0])
+		"arrows":
+			check(moved > 20.0, "the up arrow drove it (%.1f m)" % moved)
+			check(turned > 30.0, "the left arrow steered it left (%.0f deg)" % turned)
+		"reverse":
+			var from: Vector3 = marks.rev_from
+			var back: Vector3 = marks.rev_back # (it circles, so this is just for the print)
+			var backing := v.linear_velocity.dot(v.global_basis.z) # + = going backwards
+			var turn: float = turned - marks.rev_heading
+			print("reverse: went %.1f m back while steering, still %.2f m/s backwards, turned %.0f deg" % [(v.global_position - from).dot(back), backing, turn])
+			check(backing > 0.5, "steering while reversing, it keeps going backwards (%.2f m/s)" % backing)
+			check(marks.rev_most_forward <= 0.0, "...and the screw never flipped round to push forwards (most forward push %.0f N)" % marks.rev_most_forward)
+			check(turn < -30.0, "holding A while backing up swings the nose right, like a car (%.0f deg)" % turn)
+		"move":
+			var start: Vector3 = marks.move_start
+			var mid: Vector3 = marks.move_mid
+			var turn: Vector3 = marks.move_turn
+			var ahead: Vector3 = marks.move_ahead
+			var right_dir: Vector3 = marks.move_right_dir
+			var went := (mid - start).dot(ahead)
+			var slid := (mid - start).dot(ahead.cross(Vector3.UP))
+			var right := (turn - mid).dot(right_dir)
+			var speed := Vector2(v.linear_velocity.x, v.linear_velocity.z).length()
+			print("move: %.1f m forwards (%.1f m sideways), %.1f m right, then %.2f m/s after letting go; height %.1f -> %.1f m" % [went, slid, right, speed, start.y, v.global_position.y])
+			check(went > 2.5 and absf(slid) < 1.5, "the up arrow flew it forwards (%.1f m, %.1f m off to the side)" % [went, slid])
+			check(right > 1.5, "the right arrow flew it to the right (%.1f m)" % right)
+			check(speed < 1.5, "letting go of the arrows, it slowed to a stop (%.2f m/s)" % speed)
+			check(absf(v.global_position.y - start.y) < 1.5, "it kept its height while flying about (%.1f -> %.1f m)" % [start.y, v.global_position.y])
 		"lift":
 			var climb := max_height - start_pos.y
 			print("height: start %.1f m, highest %.1f m" % [start_pos.y, max_height])
@@ -569,6 +770,9 @@ func _check_expectations(v: Vehicle) -> void:
 			var right := turned - lift_heading - lift_left
 			print("hover: moved %.2f m up, %.2f m sideways in 2.5 s; turned %.0f deg holding A, then %.0f deg holding D" % [drift.y, Vector2(drift.x, drift.z).length(), lift_left, right])
 			check(absf(drift.y) < 1.0 and lift_hover_to.y > start_pos.y + 3.0, "letting go of W hovers: height changed %.2f m in 2.5 s" % drift.y)
+			# ...and stays put. (A helicopter on one tilting main rotor drifted away when it
+			# kept its body flat: it has to hang a little tilted, rotor over its weight.)
+			check(Vector2(drift.x, drift.z).length() < 1.5, "...without drifting away (%.2f m sideways in 2.5 s)" % Vector2(drift.x, drift.z).length())
 			check(lift_left > 30.0, "holding A turned it left in the air (%.0f deg > 30)" % lift_left)
 			check(right < -30.0, "holding D turned it right (%.0f deg < -30)" % right)
 		"battery":
@@ -597,6 +801,21 @@ func _check_expectations(v: Vehicle) -> void:
 			var kicked := Vector2(crate.global_position.x - crate_start.x, crate.global_position.z - crate_start.z)
 			check(kicked.length() > 3.0, "the spring kicked the crate more than 3 m (%.1f m)" % kicked.length())
 			check(kicked.x < 0.0, "the crate went forwards (west), not backwards")
+		"tip":
+			print("tray swung up to %.0f°, ended at %.0f°, %d bodies, %.0f of %.0f charge" % [tip_max, tip_at_end, v.bodies.size(), v.charge, v.charge_capacity])
+			check(v.bodies.size() == 2, "the tipper is two bodies: chassis and tray (%d)" % v.bodies.size())
+			check(tip_max > 30.0, "holding the button lifted the tray past 30° (%.0f°)" % tip_max)
+			check(tip_max < 90.0, "the hinge's limit stopped it before 90° (%.0f°)" % tip_max)
+			check(tip_at_end < 20.0, "letting go brought the tray back down (%.0f°)" % tip_at_end)
+			check(v.charge < v.charge_capacity, "the hinge motors used battery (%.0f of %.0f left)" % [v.charge, v.charge_capacity])
+		"detach":
+			print("bodies %d -> %d; the trailer rolled %.1f m and ended at %.1f m/s, the tractor went %.1f m and %.1f m/s" % [detached.before, detached.after, detached.trailer_moved, detached.trailer_end_speed, detached.main_moved, detached.main_end_speed])
+			check(detached.before == 1, "before the press, the tractor and trailer were one body (%d)" % detached.before)
+			check(detached.drove > 3.0, "...and it was driving along (%.1f m in 2 s)" % detached.drove)
+			check(detached.after == 3, "pressing the button split it into tractor, trailer and the detacher itself (%d bodies)" % detached.after)
+			check(detached.main_moved > 5.0, "the tractor drove away (%.1f m)" % detached.main_moved)
+			check(detached.trailer_end_speed < 1.5, "the trailer stopped being driven (%.1f m/s at the end)" % detached.trailer_end_speed)
+			check(detached.main_end_speed > 3.0, "...while the tractor kept going (%.1f m/s)" % detached.main_end_speed)
 		"push":
 			if vehicle_arg == "forklift":
 				check(crate_closest_ahead > 0.0 and crate_worst_ahead <= 3.0,

@@ -23,8 +23,7 @@ static func create(id: String, def: Dictionary) -> Node3D:
 	# node sits on the part's own (front-left-bottom) cell, so shift it over.
 	if Platforms.BODY_SIZES.has(id):
 		var model := Platforms.body(id)
-		var f := Vector3(PartCatalog.footprint(def))
-		model.position = Vector3((f.x - 1.0) / 2.0, -0.5, (f.z - 1.0) / 2.0)
+		model.position = PartCatalog.model_origin(def)
 		root.add_child(model)
 		return root
 
@@ -35,6 +34,51 @@ static func create(id: String, def: Dictionary) -> Node3D:
 		Kit.rbox(root, Vector3(0.34, 0.34, 0.5), Kit.GREY, Vector3(0, 0, 0.12), 0.08)
 		Kit.hardpoint(root, Vector3(0, 0, 0.37), Vector3.BACK, 0.3)
 		Platforms.place(root, Kit.propeller(radius, 3, Kit.BLUE), Vector3(0, 0, -0.2))
+		return root
+
+	# The Ducted Screw: a water propeller inside a blue ring, on a grey shaft that
+	# reaches forwards to the hardpoint it bolts onto (a mount on a hull's tail).
+	if id == "ducted_screw":
+		var r := float(def.thrust.get("blade", 1.0)) / 2.0
+		Kit.turned(root, KitMesh.ring_profile(r + 0.06, 0.12, 0.5, 0.05), Kit.BLUE, Vector3.ZERO, Vector3.BACK, 32)
+		Platforms.place(root, Kit.propeller(r - 0.04, 5, Kit.BLUE.lightened(0.15), Kit.GREY), Vector3(0, 0, 0.05))
+		for s: float in [-1.0, 1.0]: # stator arms holding the hub
+			Kit.rbox(root, Vector3(0.05, r * 2, 0.06), Kit.GREY, Vector3(0, 0, 0.17), 0.02, Basis(Vector3.BACK, s * PI / 4))
+		Kit.turned(root, KitMesh.cylinder_profile(0.09, 0.4, 0.02), Kit.GREY, Vector3(0, 0, -0.42), Vector3.BACK)
+		Kit.hardpoint(root, Vector3(0, 0, -0.42), Vector3.FORWARD, 0.3)
+		return root
+
+	# The Main Rotor: two long blue blades on a hub, and a grey mast reaching back
+	# (+Z) down to the hardpoint it bolts onto: a mount on a helicopter cabin's roof,
+	# which turns it to point up. Its middle is the hub, so it pushes where the
+	# blades are, well above the helicopter's weight.
+	if id == "main_rotor":
+		var r := float(def.thrust.get("blade", 4.4)) / 2.0
+		Platforms.place(root, Kit.propeller(r, 2, Kit.BLUE, Kit.GREY, 0.32, 0.2), Vector3.ZERO)
+		Kit.turned(root, KitMesh.cylinder_profile(0.2, 0.14, 0.04), Kit.GREY, Vector3(0, 0, 0.02), Vector3.BACK)
+		Kit.turned(root, KitMesh.cylinder_profile(0.1, 0.62, 0.03), Kit.GREY, Vector3(0, 0, 0.04), Vector3.BACK)
+		Kit.hardpoint(root, Vector3(0, 0, 0.66), Vector3.BACK, 0.34)
+		return root
+
+	# The Hinge: its box (front half of the cell) comes from "shape"; on top of it the
+	# orange pin the tray swings round, with two knuckles holding it. The pin runs
+	# left-right (the part's local x), at the "anchor" from parts.json.
+	if id == "hinge":
+		var h: Dictionary = def.hinge
+		var a: Array = h.get("anchor", [0, 0.5, 0])
+		var at := Vector3(a[0], a[1], a[2])
+		root.add_child(box(Vector3(0.98, 0.98, 0.48), Vector3(0, 0, -0.25), color))
+		root.add_child(cylinder(0.07, 1.02, Color("#e8a33d"), Vector3(0, 0, PI / 2), at))
+		for x: float in [-0.34, 0.34]:
+			root.add_child(box(Vector3(0.2, 0.24, 0.2), Vector3(x, at.y - 0.12, at.z), Color("#5a6270")))
+		return root
+
+	# The Detacher: a coupling with an orange seam where it splits, and a button on
+	# the front face you press to let go.
+	if id == "detacher":
+		root.add_child(box(Vector3(0.98, 0.98, 0.98), Vector3(0, 0, 0), color))
+		root.add_child(box(Vector3(1.0, 1.0, 0.16), Vector3(0, 0, 0), Color("#5a6270")))
+		root.add_child(cylinder(0.12, 0.1, Color("#d94f3d"), Vector3(PI / 2, 0, 0), Vector3(0, 0, -0.5)))
 		return root
 
 	# Thin parts (plates, walls, trays) look exactly like their collision boxes.

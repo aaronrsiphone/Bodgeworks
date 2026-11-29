@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_wired_turn_balanced()
 	_prefer_when_rows_off()
 	_bounds()
+	_cyclic_levels()
 	print("RESULT allocator: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -134,3 +135,22 @@ func check(ok: bool, what: String) -> void:
 	print(("  ok    " if ok else "  FAIL  ") + what)
 	if not ok:
 		failures += 1
+
+
+## One main rotor straight above the centre of mass (1.3 m up), pushing up. On its
+## own it can't make a levelling turn: its push goes through the middle. With its
+## two cyclic TILT columns (a push at right angles, up to tan 12° of the weight, as
+## force_model.gd adds them), a "roll back level" demand is met by tilting, while
+## it still holds the weight up.
+func _cyclic_levels() -> void:
+	var arm := Vector3(0, 1.3, 0)
+	var weight_n := 3000.0
+	var tilt_cap := tan(deg_to_rad(12.0)) * weight_n
+	var want := PackedFloat64Array([0, weight_n, 0, 200.0, 0, 0]) # hold the weight, roll 200 N·m
+	var w := _w(0, 10, 0, 100, 0, 100)
+	var alone := _solve([Alloc.column(UP, arm)], [7200.0], want, w)
+	var tilted := _solve([Alloc.column(UP, arm), Alloc.column(FORWARD, arm), Alloc.column(RIGHT, arm)], [7200.0, tilt_cap, tilt_cap], want, w)
+	var roll := Alloc.column(FORWARD, arm)[Alloc.TX] * tilted[1]
+	check(absf(alone[0] - weight_n) < 30.0, "one rotor alone holds the weight up (%.0f N)" % alone[0])
+	check(absf(roll - 200.0) < 10.0, "with cyclic, tilting it makes the levelling turn (%.0f of 200 N·m)" % roll)
+	check(absf(tilted[0] - weight_n) < 30.0 and absf(tilted[2]) < 1.0, "...still holding the weight, and not tilting the other way (%.0f N, %.1f)" % [tilted[0], tilted[2]])

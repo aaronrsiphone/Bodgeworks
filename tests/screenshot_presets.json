@@ -41,6 +41,15 @@
       "seconds": 0.5
     },
     {
+      "name": "garage_screw_socket",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://tests/blueprints/bare_sub.json",
+      "action": "pick_part",
+      "part": "ducted_screw",
+      "camera": {"position": [-5, 4.5, 6], "look_at": [0.5, 0.8, 0.5]},
+      "seconds": 0.5
+    },
+    {
       "name": "garage_helicopter",
       "scene": "res://garage/garage.tscn",
       "blueprint": "res://data/blueprints/helicopter.json",
@@ -165,6 +174,15 @@
       "seconds": 0.85
     },
     {
+      "name": "tipper_tipping",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://data/blueprints/tipper.json",
+      "vehicle": {"position": [90, 1, 90], "yaw": 0},
+      "hold": ["accessory_1"],
+      "camera": {"position": [83.5, 3, 91], "look_at": [90, 1.8, 90.5]},
+      "seconds": 2.6
+    },
+    {
       "name": "helicopter_lift",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/helicopter.json",
@@ -233,6 +251,27 @@
       "action": "remove_mode",
       "cell": [1, 1, 2],
       "camera": {"position": [-2.5, 3.2, 5.5], "look_at": [0.5, 0.6, 1.0]},
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_part_card",
+      "scene": "res://garage/garage.tscn",
+      "action": "part_card",
+      "part": "spring",
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_hover",
+      "scene": "res://garage/garage.tscn",
+      "action": "hover_part",
+      "cell": [1, 1, 2],
+      "camera": {"position": [-2.5, 3.2, 5.5], "look_at": [0.5, 0.6, 1.0]},
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_replace",
+      "scene": "res://garage/garage.tscn",
+      "action": "replace_question",
       "seconds": 0.5
     },
     {
@@ -329,6 +368,75 @@
       "name": "showcase_helicopter",
       "scene": "res://showcase/showcase.tscn",
       "camera": {"position": [14.5, 3.4, -2.2], "look_at": [9, 0.9, -8], "fov": 55},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_overview",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [0, 620, 700], "look_at": [0, 0, -20], "fov": 60},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_spawn",
+      "scene": "res://world/island.tscn",
+      "blueprint": "res://data/blueprints/buggy.json",
+      "seconds": 1.0
+    },
+    {
+      "name": "island_beach",
+      "scene": "res://world/island.tscn",
+      "blueprint": "res://data/blueprints/amphibian.json",
+      "vehicle": {"position": [-80, 3, 175], "yaw": 180},
+      "hold": ["accelerate"],
+      "camera": {"position": [-62, 7, 222], "look_at": [-80, 1.5, 185]},
+      "seconds": 2.5
+    },
+    {
+      "name": "island_town",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-10, 70, 150], "look_at": [-80, 5, -10]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_street",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-180, 10, 30], "look_at": [-110, 6, -60]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_shops",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-80, 9, 175], "look_at": [-80, 6, 110]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_lighthouse",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-380, 25, 300], "look_at": [-460, 15, 230]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_dock",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-320, 45, 215], "look_at": [-410, 0, 105]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_scrapyard",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [300, 70, 120], "look_at": [290, 0, -60]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_peaks",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [120, 70, -60], "look_at": [260, 45, -300]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_river",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-60, 40, -40], "look_at": [20, 15, -260]},
       "seconds": 0.3
     },
     {

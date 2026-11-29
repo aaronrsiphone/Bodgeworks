@@ -8,7 +8,7 @@ extends Control
 ## then stretched to the control's size, so they look the same at any size.
 
 ## Which picture: build, remove, wire, turn, tip, roll, mirror, undo, clear, save, load,
-## drive, mission, float, sink, power, battery, parts, close, cross.
+## drive, island, mission, float, sink, power, battery, parts, weight, tippy, close, cross.
 @export var kind := "build":
 	set(v):
 		kind = v
@@ -104,6 +104,12 @@ func _draw() -> void:
 		"drive":
 			# A big "go" triangle.
 			_poly([Vector2(0.22, 0.1), Vector2(0.9, 0.5), Vector2(0.22, 0.9)], GREEN)
+		"island":
+			# An island in the sea: green land with a snowy mountain, waves in front.
+			_poly([Vector2(0.06, 0.72), Vector2(0.2, 0.5), Vector2(0.45, 0.44), Vector2(0.8, 0.48), Vector2(0.94, 0.72)], GREEN)
+			_poly([Vector2(0.34, 0.6), Vector2(0.58, 0.14), Vector2(0.86, 0.6)], GREY)
+			_poly([Vector2(0.5, 0.3), Vector2(0.58, 0.14), Vector2(0.66, 0.3), Vector2(0.58, 0.34)], WHITE)
+			_waves(0.76)
 		"mission":
 			# A crate and a finish flag.
 			_block(Vector2(0.06, 0.42), 0.48, WOOD)
@@ -143,6 +149,36 @@ func _draw() -> void:
 			_block(Vector2(0.06, 0.5), 0.42, WOOD)
 			_block(Vector2(0.5, 0.5), 0.42, WOOD)
 			_block(Vector2(0.28, 0.08), 0.42, WOOD)
+		"weight":
+			# A heavy kettlebell weight: a handle on top of a round, dark body.
+			draw_arc(_p(0.5, 0.32), _s(0.17), PI, TAU, 16, INK, _s(0.13), true)
+			draw_arc(_p(0.5, 0.32), _s(0.17), PI, TAU, 16, GREY, _s(0.07), true)
+			_rect(Vector2(0.31, 0.3), Vector2(0.06, 0.12), GREY)
+			_rect(Vector2(0.63, 0.3), Vector2(0.06, 0.12), GREY)
+			draw_circle(_p(0.5, 0.64), _s(0.33), INK)
+			draw_circle(_p(0.5, 0.64), _s(0.29), INK.lightened(0.25))
+			_rect(Vector2(0.26, 0.86), Vector2(0.48, 0.1), INK.lightened(0.25))
+		"tippy":
+			# A car leaning over on two wheels, its red weight dot up high, and a
+			# curved arrow showing which way it's falling.
+			var lean := deg_to_rad(-24)
+			var pivot := _p(0.78, 0.86)
+			var car := [Vector2(0.18, 0.6), Vector2(0.78, 0.6), Vector2(0.78, 0.78), Vector2(0.18, 0.78)]
+			var cab := [Vector2(0.3, 0.34), Vector2(0.62, 0.34), Vector2(0.66, 0.6), Vector2(0.26, 0.6)]
+			for shape in [cab, car]:
+				var px := []
+				for v in shape:
+					px.append(pivot + (v * size - pivot).rotated(lean))
+				_poly_px(px, YELLOW if shape == car else WOOD)
+			for wx in [0.3, 0.68]:
+				var c: Vector2 = pivot + (Vector2(wx, 0.8) * size - pivot).rotated(lean)
+				draw_circle(c, _s(0.1), INK)
+				draw_circle(c, _s(0.05), GREY)
+			var dot: Vector2 = pivot + (_p(0.46, 0.44) - pivot).rotated(lean)
+			draw_circle(dot, _s(0.09), INK)
+			draw_circle(dot, _s(0.065), RED)
+			_line(Vector2(0.04, 0.95), Vector2(0.96, 0.95), INK, 0.04)
+			_arc_arrow(Vector2(0.5, 0.56), 0.4, 0.4, 205, 320, RED)
 		"close", "cross":
 			# A red cross ("no", or "close this").
 			_line(Vector2(0.18, 0.18), Vector2(0.82, 0.82), RED, 0.16)
