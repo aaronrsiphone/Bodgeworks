@@ -38,6 +38,8 @@ func _ready() -> void:
 		return
 	var started := Time.get_ticks_msec()
 	_load_heights()
+	if heights.is_empty():
+		return # no picture, no island (the error says why)
 	_add_collision()
 	_add_mesh()
 	_add_waters()
@@ -74,8 +76,10 @@ func _load_heights() -> void:
 	metres_per_pixel = float(settings.get("metres_per_pixel", 2.5))
 	var low := float(settings.get("lowest", -30.0))
 	var high := float(settings.get("highest", 90.0))
-	var tex := load(settings.heightmap) as Texture2D
-	var img := tex.get_image()
+	var img := _heightmap_image(settings.heightmap)
+	if img == null:
+		push_error("Island: can't read the heightmap %s, so there's no ground." % settings.heightmap)
+		return
 	if img.is_compressed():
 		img.decompress()
 	img.convert(Image.FORMAT_L8) # a colour picture works too: only its brightness counts
@@ -89,6 +93,23 @@ func _load_heights() -> void:
 			heights[z * size + x] = low + grey[z * w + x] / 255.0 * (high - low)
 	for i in int(settings.get("smoothing", 2)):
 		_smooth()
+
+
+## Reads the heightmap picture. Straight from the PNG file first: load() only works
+## once Godot has imported the picture (the copy in .godot/imported, not in git), and
+## running the game without the editor doesn't import new or repainted pictures.
+## Without this a fresh checkout had no ground and dropped you in the sea. The
+## imported texture is the fallback for exported games, which have no PNG files.
+func _heightmap_image(path: String) -> Image:
+	if FileAccess.file_exists(path):
+		var img := Image.new()
+		if img.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK:
+			return img
+	if ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		if tex:
+			return tex.get_image()
+	return null
 
 
 ## Blurs the heights a little (each spot becomes 1/4 left + 1/2 itself + 1/4 right,
