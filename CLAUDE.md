@@ -53,7 +53,35 @@ garage/garage_camera.gd  orbit camera (right-drag, scroll, middle-drag, Q/E and 
 garage/garage.tscn       floor grid, light, FRONT arrow; parts go under the Build node
 world/test_map.tscn      driving level: CSG ground (pond pit 4.4 m deep + boat ramps, hills, walls), jump ramp,
                          Pond (Water), crate stacks, Spawn, PondSpawn (boats start here), ChaseCamera, HUD
-world/main.gd            test-map controller: spawns the vehicle(s), reads input, HUD, adds the mission
+world/island.tscn        the open world (#74/#75): reuses main.gd; Terrain node (terrain.gd), Town (town.gd), Dock (CSG quay,
+                         jetty), Bridge over the river, Spawn by the Garage (facing south to the beach), PondSpawn in the
+                         sea off the beach (water-only boats); fog 0.0001, camera far 4000, shadows 150 m
+world/terrain.gd         island ground from a greyscale PNG (no class_name: preload it): reads data/island.json, builds one
+                         HeightMapShape3D (layer world; square picture, scaled by metres_per_pixel), a mesh in 64x64 chunks
+                         with vertex colours (height bands, patches, steep = rock), the Water nodes from the JSON, invisible
+                         edge walls, a far sea floor; height_at(x, z); drops `on_ground` markers (Spawn) onto the ground
+world/town.gd            the island's town from data/town.json (no class_name): roads painted on the ground (draped
+                         on height_at, dashed centre line, not colliders), street lamps, buildings (house, shop, workshop =
+                         the Garage, shed, hut, tower = chimney/silo/lighthouse), trees/pines/palms scattered by seed
+                         (kept off roads, buildings, rivers, no_trees ovals and the Spawn-to-beach corridor x -96..-64).
+                         All baked into ONE vertex-coloured mesh (~54k tris) + one unshaded glow mesh; box/cylinder
+                         colliders (layer world) for buildings and trunks. Town node must come after Terrain
+data/town.json           town layout: roads (points or loop), lamp spacing, buildings (type, center, size, face/yaw, colours),
+                         trees (count, seed, palms), no_trees ovals
+world/island/heightmap.png  512x512 greyscale, black = lowest, white = highest (sea level = grey 64); a kid can repaint it
+data/island.json         island numbers: heightmap, metres_per_pixel (2.5 = 1.28 km), lowest/highest, smoothing passes,
+                         colours by height, colour patches, waters (sea 8 km, 11 river pieces written by make_island_eroded.py,
+                         farm pond: center, size, level, yaw)
+tools/make_island.py     Python (numpy, Pillow) that made the first heightmap from the World v1 map: coastline polygon
+                         (cliff/beach edges), peaks, switchback road, quarry, harbour, Basin, islands; digs river beds under
+                         the JSON's waters (those with a depth). Re-running overwrites the PNG. tools/ has a .gdignore
+tools/make_island_eroded.py  makes the CURRENT heightmap (numpy, scipy, Pillow, numba; ~2 min): make_island.py's shapes
+                         as the target, plus noise carved by a landscape-evolution model (stream-power erosion + hillslope
+                         diffusion at 1024 px), detail kept off roads, buildings and beaches, then make_island.py's features
+                         put back. Its RIVER list (tarn -> cascades -> falls pool -> meanders -> estuary) carves the channel
+                         and writes the river's water rectangles into island.json (River* lines). Same --seed = same
+                         picture (seed 1 is the committed one). Plain make_island.py would now lose the winding river
+world/main.gd            test-map (and island) controller: spawns the vehicle(s), reads input, HUD, adds the mission
 world/water.gd           Water: group "water", depth_at(point); node sits AT the surface
 world/input_setup.gd     all input actions, defined in code (keyboard + gamepad). Keys are bound by physical position, so
                          the number pad's arrows are bound explicitly (KEY_KP_8/2/4/6) next to the arrow keys; tests/input_test.gd
@@ -84,7 +112,7 @@ docs/.gdignore           keeps Godot from importing docs/
 
 ## How the game flows
 
-`garage` → **G** / Test Drive calls `Game.test_drive(bp)`. A mission button calls `Game.start_mission(bp, id)`. Both load `world/test_map.tscn`.
+`garage` → **G** / Test Drive calls `Game.test_drive(bp)`. A mission button calls `Game.start_mission(bp, id)`. Both load `world/test_map.tscn`. The island button (blue, next to Test Drive) calls `Game.test_drive(bp, Game.ISLAND_SCENE)`. Test Drive stays on the test map for now: the drive tests and missions are tuned for it.
 
 - With `Game.mission_scene` set, `main.gd` instances the mission, moves Spawn to the mission's `Start`, and drives only the garage build.
 - Without it, Tab cycles: the garage build, then the starter blueprints, then saved ones.
@@ -172,7 +200,7 @@ unzip -q g.zip && ln -sf $PWD/Godot_v4.7.2-stable_linux.x86_64 godot
 ```
 
 **Run everything:** `GODOT=$SCRATCH/godot/godot tests/run_all.sh` (from the repo root).
-- It imports the project, runs every drive scenario, the grid, graph, input and allocator unit tests, the mission autopilot and the garage test (under `xvfb-run`) in parallel, takes about 25 s, prints `PASS`/`FAIL` per test plus a summary, and **exits non-zero if anything failed**.
+- It imports the project, runs every drive scenario, the island scenarios, the grid, graph, input and allocator unit tests, the mission autopilot and the garage test (under `xvfb-run`) in parallel, takes about 60 s, prints `PASS`/`FAIL` per test plus a summary, and **exits non-zero if anything failed**.
 - A test also fails if it times out (`TEST_TIMEOUT`, default 180 s), prints a `SCRIPT ERROR`, or never prints a `RESULT ... PASS` line.
 - Logs (one per test) and garage screenshots go to `$LOG_DIR`, else `$TEST_OUTPUT_DIR`, else a temp folder; the script prints where.
 - Each script also exits 1 on its own failure, so single runs are trustworthy too. A drive scenario's checks live in `_check_expectations()` in `tests/drive_test.gd`; add one there when you add a scenario, and add the scenario to `DRIVE_SCENARIOS` in `run_all.sh`.
@@ -182,11 +210,12 @@ Individual tests (run `godot --headless --path . --import` once first; it genera
 | Test | Command (from repo root) | Needs a display? |
 |---|---|---|
 | Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|crane\|grapple_buggy\|forklift\|buggy_battery\|winged_buggy\|plane\|hopper\|plate_deck\|drone\|drone_wd\|button_sled\|submarine\|helicopter\|tail_rotor_buggy\|tail_rotor_wired\|middle_prop_buggy\|res://path.json> <arrows\|reverse\|move\|straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|battery\|jump\|fly\|hop\|kick\|hover\|drone\|hold\|tail\|lift\|tailbutton\|middle\|winch\|grapple\|launch\|dive>` | no |
-| Garage clicks (mounts: sockets glow, ghost snaps, screw goes on, removing the hull drops it, mount-only stays off the grid; build helpers: centre-of-mass ball matches the physics, thrust arrows, tippy Crane, hover outline, part card above the part bar; thin parts, wiring a spring, save/load, test drive, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, the Submarine Hull (cells, seat/motor, remove), every blueprint attached, gamepad: cursor, A/B/X/Y, LB/RB, A on a button, camera, badges, Start) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
+| Garage clicks (mounts: sockets glow, ghost snaps, screw goes on, removing the hull drops it, mount-only stays off the grid; build helpers: centre-of-mass ball matches the physics, thrust arrows, tippy Crane, hover outline, part card above the part bar; thin parts, wiring a spring, save/load, test drive, the island button, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, the Submarine Hull (cells, seat/motor, remove), every blueprint attached, gamepad: cursor, A/B/X/Y, LB/RB, A on a button, camera, badges, Start) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
 | Control allocation (unit test: a sideways propeller at the middle vs on a boom, an impossible demand keeps level, a wired propeller's turn is balanced, rows off = preferred pushes, limits) | `godot --headless --path . --script res://tests/allocator_test.gd` (under 1 s) | no |
 | Vehicle graph (unit test: edges, strength, islands, mounts, remove_edge/remove_part, to_blueprint, main island = garage's main_group for every blueprint, compiler mass/COM/colliders) | `godot --headless --path . --script res://tests/graph_test.gd` (under 1 s) | no |
 | Key bindings (unit test: the arrow keys and the number pad's 8/2/4/6, with Num Lock on or off, reach the fly_* and garage_orbit_* actions; W/S/A/D) | `godot --headless --path . --script res://tests/input_test.gd` (under 1 s) | no |
 | Grid rules (unit test: thin faces, footprints, touching, slots, what stays attached, every blueprint in one piece, vehicle left-behind parts) | `godot --headless --path . --script res://tests/grid_test.gd` (under 1 s) | no |
+| Island | `godot --headless --path . --script res://tests/island_test.gd -- <starter\|res://path.json> <reach\|move\|swim\|dive\|climb>`: `reach` = drive from Spawn to the beach (ground below 1 m) within 30 s; `move` = 5 m in 8 s, holding W (and 1 if a propeller is wired); `swim` = reach, then float in water 2 m deep; `dive` = the Submarine in the Basin sinks > 5 m, then blows back up; `climb` = an autopilot drives the switchback road (`CLIMB_ROUTE`, same corners as `tools/make_island.py`) to the airstrip shelf. `terrain.gd` reads the PNG file itself (the imported texture is only the fallback for exports), so a repainted or freshly pulled picture works without re-importing. `run_all.sh` runs every starter (`ISLAND_SCENARIOS`) | no |
 | Mission autopilot | `godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json [out_dir]` (expect gold, about 11.7 s; screenshots need Xvfb) | no |
 | Mission, carrying | same, with `-- res://tests/blueprints/carrier.json carry`: puts the crate in the trays at the start, fails if it isn't still in them at the finish (expect gold, about 9.9 s) | no |
 | Screenshots | `xvfb-run ... --script res://tests/screenshot.gd -- <scene\|all> <out_dir> [preset...]` (see Visual review) | yes |
@@ -227,7 +256,7 @@ Presets live in `tests/screenshot_presets.json`. Each one loads its scene fresh.
 | `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `remove_mode` (garage: red highlight on the part at `cell`), `load_gallery` (garage: opens the load pictures), `part_card` (garage: the info card for `part`), `hover_part` (garage: the build-mode outline on the part at `cell`), `replace_question` (garage: the "replace it?" box; its temporary save is deleted at once), `pick_part` (garage: picks `part`, so a mount part's sockets glow; optional `mouse` [x, y, z] points at that spot), `gamepad` (garage: pad cursor and badges; `"wire": true` adds wire mode), `press_button` (test map: presses accessory `button` after `after` seconds), `winch_lift` (test map: a crate under the first winch's hook, tap its button, then hold it from `hold_after` s). |
 | `seconds` | How long to simulate before the shot. |
 
-The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_crane`, `garage_grapple`, `garage_wiring`, `garage_remove`, `garage_part_card`, `garage_hover`, `garage_replace`, `garage_screw_socket`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `submarine_pond`, `submarine_start`, `submarine_dive`, `helicopter_lift`, `crane_lifting`, `grapple_shot`, `camera_orbit`, `hopper_jump`, `test_map_overview`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
+The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_crane`, `garage_grapple`, `garage_wiring`, `garage_remove`, `garage_part_card`, `garage_hover`, `garage_replace`, `garage_screw_socket`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `submarine_pond`, `submarine_start`, `submarine_dive`, `helicopter_lift`, `crane_lifting`, `grapple_shot`, `camera_orbit`, `hopper_jump`, `test_map_overview`, the island's `island_overview`, `island_spawn`, `island_town`, `island_street`, `island_shops`, `island_lighthouse`, `island_beach`, `island_dock`, `island_scrapyard`, `island_peaks`, `island_river`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
 
 **Colours look flatter than on real hardware.** Under xvfb, Godot runs the Compatibility (OpenGL) renderer on llvmpipe (software rendering): no Forward+ lighting, weaker shading, and distant ground washes out in the fog. Judge layout, framing, UI and presence of objects, not exact colour or lighting quality.
 

@@ -8,3 +8,6 @@ Thumbs.db
 
 # Screenshots from tests/screenshot.gd
 shots/
+
+# Python bytecode from running tools/*.py
+__pycache__/

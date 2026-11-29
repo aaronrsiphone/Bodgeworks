@@ -1055,11 +1055,11 @@ func _medal_icon(color: Color) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-func _test_drive() -> void:
+func _test_drive(scene := Game.TEST_MAP_SCENE) -> void:
 	if parts.is_empty():
 		_say("Build something first!")
 		return
-	Game.test_drive(to_blueprint())
+	Game.test_drive(to_blueprint(), scene)
 
 
 # --- how the vehicle is doing (top left) -------------------------------------
@@ -1325,6 +1325,10 @@ func _build_ui() -> void:
 	_add_pad_badge(drive, "Start", Color.WHITE)
 	drive.add_theme_stylebox_override("normal", _tile_style(Color("#2f7a3a"), Color("#5fd35f"), 3))
 	drive.add_theme_stylebox_override("hover", _tile_style(Color("#3a9447"), Color("#9dff9d"), 3))
+	# Next to it: drive it on the big island instead of the test map.
+	var island := _tool(top, "island", "Drive on the island!", _test_drive.bind(Game.ISLAND_SCENE))
+	island.add_theme_stylebox_override("normal", _tile_style(Color("#1f5f8a"), Color("#4fa3ff"), 3))
+	island.add_theme_stylebox_override("hover", _tile_style(Color("#2a76a8"), Color("#9fd0ff"), 3))
 
 	# Right side, under that: missions, each with your best medal and time.
 	var missions := VBoxContainer.new()
