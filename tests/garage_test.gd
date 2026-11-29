@@ -434,6 +434,7 @@ func _step(n: int) -> void:
 			check(not garage._pad_badges.any(func(b): return b.visible), "...and the pad badges")
 			_saved_bp = garage.to_blueprint()
 			_check_helpers()
+			_check_save_warning()
 			# Point the mouse at the engine: a right click there would remove it.
 			garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/buggy.json"))
 			_hover(Vector3(1, 1.5, 2))
@@ -484,6 +485,61 @@ func _check_helpers() -> void:
 	check(o.info.tippy and _status_says("Tippy"), "the nose-heavy Crane is tippy, and the status pictures say so")
 	garage._load_blueprint({"name": "empty", "parts": []})
 	check(not o._com.visible, "no ball when there's nothing built")
+
+
+## Saving over a different vehicle asks first (clear a saved one, build another
+## with the same name, save). Saving the same vehicle again doesn't.
+func _check_save_warning() -> void:
+	var game := root.get_node("Game")
+	var slot_name := "zz garage test slot"
+	var path := PartCatalog.save_path(slot_name)
+	var path2 := PartCatalog.save_path(slot_name + " 2")
+	for p in [path, path2]:
+		DirAccess.remove_absolute(p)
+	var parts_in_file := func(p: String) -> int: return PartCatalog.load_blueprint(p).get("parts", []).size()
+	var press := func(tip_start: String) -> bool:
+		for b in garage._gallery.find_children("*", "Button", true, false):
+			if b.tooltip_text.begins_with(tip_start):
+				b.emit_signal("pressed")
+				return true
+		return false
+	var clear_tool: Button = null
+	for b in garage._ui.find_children("*", "Button", true, false):
+		if b.tooltip_text.begins_with("Start again"):
+			clear_tool = b
+
+	garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/buggy.json"))
+	game.save_slot = ""
+	garage._name_edit.text = slot_name
+	garage._save()
+	check(garage._gallery == null and FileAccess.file_exists(path) and game.save_slot == path, "saving a new name just saves (no question)")
+	garage.place(Vector3i(0, 2, 1), "block")
+	garage._changed()
+	garage._save()
+	check(garage._gallery == null and parts_in_file.call(path) == 13, "saving the same vehicle again doesn't ask")
+	clear_tool.emit_signal("pressed")
+	garage.place(Vector3i(0, 0, 0), "seat")
+	garage._changed()
+	garage._save()
+	check(garage._gallery != null and parts_in_file.call(path) == 13, "clear, build a new one, save with the same name: it asks first, and the old save is still there")
+	check(press.call("Keep both"), "the question has a keep-both button")
+	check(garage._gallery == null and parts_in_file.call(path) == 13 and parts_in_file.call(path2) == 1, "keep both saved the new one as \"%s 2\"" % slot_name)
+	check(game.save_slot == path2 and garage._name_edit.text == slot_name + " 2", "...and the garage now saves to that one")
+	garage._name_edit.text = slot_name
+	garage._save()
+	check(press.call("Replace"), "the question has a replace button")
+	check(parts_in_file.call(path) == 1 and game.save_slot == path, "replace saved the new one over the old one")
+	garage._save()
+	check(garage._gallery == null, "...after which saving again doesn't ask")
+	clear_tool.emit_signal("pressed")
+	garage.undo()
+	check(game.save_slot == path, "undoing the clear remembers where it was saved")
+	clear_tool.emit_signal("pressed")
+	garage._save()
+	check(press.call("Don't save"), "the question has a don't-save button")
+	check(garage._gallery == null and parts_in_file.call(path) == 1, "don't save leaves the file alone")
+	for p in [path, path2]:
+		DirAccess.remove_absolute(p)
 
 
 ## Every cell with a part in it, for failure messages.

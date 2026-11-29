@@ -251,6 +251,12 @@
       "seconds": 0.5
     },
     {
+      "name": "garage_replace",
+      "scene": "res://garage/garage.tscn",
+      "action": "replace_question",
+      "seconds": 0.5
+    },
+    {
       "name": "garage_load",
       "scene": "res://garage/garage.tscn",
       "action": "load_gallery",

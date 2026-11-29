@@ -184,6 +184,20 @@ func _action(scene: Node, action: String, p: Dictionary) -> void:
 				_fail("%s: no part in cell %s" % [p.name, hc])
 				return
 			scene.overlay.outline(scene.what_goes(part).removed.map(func(x): return x.node))
+		"replace_question":
+			# Garage: the "replace it?" box. A saved vehicle with this name, then the
+			# build cleared and a different one saved over it. The temporary save is
+			# deleted straight away (the box already has its photo), so no real saves change.
+			if not scene.has_method("_ask_replace"):
+				_fail("%s: replace_question needs the garage" % p.name)
+				return
+			var old := PartCatalog.load_blueprint("res://data/blueprints/crane.json")
+			old.name = "zz screenshot slot"
+			var path := PartCatalog.save_blueprint(old)
+			var bp: Dictionary = scene.to_blueprint()
+			bp.name = old.name
+			scene._ask_replace(bp, path)
+			DirAccess.remove_absolute(path)
 		"load_gallery":
 			# Garage: open the "load a vehicle" picture grid.
 			if not scene.has_method("_open_gallery"):

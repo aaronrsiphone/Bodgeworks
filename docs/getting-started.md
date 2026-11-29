@@ -139,6 +139,8 @@ A big part starts at the cell you click and goes right, up and back from there (
 
 **Save** (the box with a green arrow going in) keeps your vehicle under the name in the box next to it. **Load** (the box with a yellow arrow coming out) shows photos of all your vehicles; starters have a star. Click one to build it, or click outside the box to close it. Saved vehicles also show up when you press Tab in the test map.
 
+If saving would **replace a different vehicle** with the same name (say you loaded "My Car", pressed the broom and built something new), the garage asks first. It shows the saved one crossed out, an arrow, and your new one, with three buttons: the **red save** button replaces it, the **green save** button keeps both (the new one gets a number: "My Car 2"), and the **red cross** doesn't save. Saving the same vehicle again after changing it never asks. Undo after the broom remembers where it came from.
+
 ## Missions
 
 The **crate and flag** buttons on the right of the garage start a challenge with the vehicle you've built (hover to see its name). Your best time and medal show on the button.
