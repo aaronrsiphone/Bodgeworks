@@ -67,6 +67,13 @@ Rules: parts must touch the vehicle (really touch: a block floating above a thin
 - A part with a **red cross** over it: you need one! (No seat, no electric motor, or nothing to make it move.)
 - The push button with a red **?**: a spring, winch, grappling hook or ballast tank isn't wired to a button yet.
 - Blocks with a red number: that many parts aren't touching the vehicle (from an older save), so they'll fall off when you drive.
+- A car leaning over with a red **!**: it's **tippy**. Its weight is high up, or the wheels are close together for how high it is, so it may fall over. Spread the wheels out, or build lower.
+
+**Seeing how it will behave.** The garage draws a few helpers on your vehicle:
+- **The red ball** is the vehicle's **centre of mass**: where all its weight is, as if it were squashed into one point. A thin line drops from it to a red ring on the floor. Heavy parts (motors, batteries) pull it towards them. If the ring isn't between the wheels, or the ball is high up, the vehicle tips over easily. The ball is exactly where the driving physics puts it.
+- **Orange arrows** on propellers show which way each one pushes. Longer = stronger. A propeller that's off to one side pushes the vehicle round in a circle.
+- **A red outline** goes round the part the mouse is pointing at: that's the part a right click would remove (with its twin in mirror mode).
+- **Hover over a part's photo** in the bottom bar to see its card: a weight (how heavy it is), a boat or a sinking block (whether it floats, and how much it holds up in water), and a sentence about what it does.
 
 ### Thin parts
 
@@ -109,12 +116,14 @@ Four big parts take up several cells each. They're bodies to build on:
 
 | Part | Size (cells, wide × high × long) | What's special |
 |---|---|---|
-| **Submarine Hull** | 2 × 2 × 5 | Floats, with a seat, an electric motor, a battery and ballast tanks inside. Stick propellers on its tail and it's a submarine. Wire it to a button to dive (see **Ballast** below). |
+| **Submarine Hull** | 2 × 2 × 5 | Floats, with a seat, an electric motor, a battery and ballast tanks inside. Put a **Ducted Screw** on the socket in the middle of its tail and it's a submarine. Wire it to a button to dive (see **Ballast** below). |
 | **Plane Body** | 1 × 1 × 5 | Light, with a seat, an electric motor and a battery inside. Add wings, wheels and propellers. |
-| **Helicopter Cabin** | 2 × 2 × 3 | A seat, an electric motor and a battery inside. Add air propellers pointing up. |
+| **Helicopter Cabin** | 2 × 2 × 3 | A seat, an electric motor and a battery inside. Put a **Main Rotor** on the socket in the middle of its roof, or air propellers pointing up. |
 | **Tail Boom** | 1 × 1 × 3 | A light girder to reach out the back, for a tail rotor or a tail. |
 
 A big part starts at the cell you click and goes right, up and back from there (R turns it). Right-click any bit of it to remove the whole thing.
+
+**Sockets (mounts):** some places a part belongs aren't on the grid. The middle of the Submarine Hull's tail is between two cells, so nothing could go there. So the hull has a **socket** there. Pick the **Ducted Screw** (a big water propeller in a blue ring) and the free sockets glow light blue; move the mouse near one and the screw snaps onto it; click to put it on. The Ducted Screw only goes on a socket. The Helicopter Cabin has one too, in the middle of its roof (where four cells meet), for the **Main Rotor**: one big rotor that tilts to keep the helicopter level. Remove it with a right click like any part, and if you take the hull away the screw falls off with it.
 
 **Tail rotors:** turn an **Air Propeller** sideways (R) and put it on the end of a Tail Boom, far from the middle. When you steer with **A** and **D**, the flight computer pushes it left or right to spin the vehicle round, at a steady speed, and W doesn't push it. You don't have to tell it that it's a tail rotor: it works out which propellers can turn you from **where they are and which way they point**. One far out on a boom turns you easily, so it does the work. One right in the middle of the vehicle can't turn it at all (it would only shove it sideways), so it's left alone. (Wire one to a button and it's yours instead: it pushes while you hold the button.) Try it on the Buggy!
 
@@ -131,6 +140,8 @@ A big part starts at the cell you click and goes right, up and back from there (
 - The Submarine Hull works fine without a button too: it just floats.
 
 **Save** (the box with a green arrow going in) keeps your vehicle under the name in the box next to it. **Load** (the box with a yellow arrow coming out) shows photos of all your vehicles; starters have a star. Click one to build it, or click outside the box to close it. Saved vehicles also show up when you press Tab in the test map.
+
+If saving would **replace a different vehicle** with the same name (say you loaded "My Car", pressed the broom and built something new), the garage asks first. It shows the saved one crossed out, an arrow, and your new one, with three buttons: the **red save** button replaces it, the **green save** button keeps both (the new one gets a number: "My Car 2"), and the **red cross** doesn't save. Saving the same vehicle again after changing it never asks. Undo after the broom remembers where it came from.
 
 ## Missions
 
@@ -152,8 +163,8 @@ To make your own delivery mission, duplicate `missions/special_delivery.tscn`, t
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
-| Drive / reverse | W / S (or arrow keys) | Right trigger / left trigger |
-| Steer | A / D | Left stick |
+| Drive / reverse | W / S (or the up / down arrows, or 8 / 2 on the number pad) | Right trigger / left trigger (or left stick up / down) |
+| Steer | A / D (or the left / right arrows, or 4 / 6 on the number pad) | Left stick |
 | Brake | Space | Left bumper |
 | Flip upright | R | Y |
 | Next vehicle | Tab | Back / View |
@@ -166,6 +177,17 @@ To make your own delivery mission, duplicate `missions/special_delivery.tscn`, t
 
 The camera stays where you put it, even when you press Tab, until you press C.
 
+**Flying a helicopter or a drone** (once it's hovering, the keys at the bottom change to show this):
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Up / down | W / S (a drone with its rotors on a button: hold the button to go up) | Right trigger / left trigger |
+| Turn round | A / D | Left stick left / right |
+| Fly forwards / back | Up / down arrows (number pad 8 / 2) | Left stick up / down |
+| Fly left / right | Left / right arrows (number pad 4 / 6) | D-pad left / right |
+
+It leans the way it's flying, like a real one, and when you let go of the arrows it leans back to stop and hovers in one place.
+
 ## Things to try
 
 - Hit the **jump ramp** straight ahead, then smash the **crate pyramid** behind it.
@@ -174,10 +196,10 @@ The camera stays where you put it, even when you press Tab, until you press C.
 - Press **Tab** again for the **Plane**. Point it down a long, clear stretch (the east side of the map is best) and hold **W**. It takes off by itself at about 55 km/h and keeps climbing. Steer gently!
 - Put **Flat Wings** on the sides of the Buggy, and a couple at the back as a tail, then hit the jump ramp. You glide much further.
 - Press **Tab** again for the **Hopper**. Press 1 to jump, and 2 to kick a crate.
-- Press **Tab** for the **Submarine**: one Submarine Hull and two water propellers. It starts in the corner of the pond, because water propellers can't push on land. Press **1** to dive, and **1** again to come back up.
+- Press **Tab** for the **Submarine**: one Submarine Hull with a Ducted Screw on its tail socket. Backing up with **S** steers like a car reversing: hold **A** and the nose swings right. It starts in the corner of the pond, because water propellers can't push on land. Press **1** to dive, and **1** again to come back up.
 - Press **Tab** for the **Crane**. Drive up so the hook hangs over a crate, tap **1** to let the hook down onto it, hold **1** to lift, then drive off with it. Tap **1** to drop it.
 - Press **Tab** for the **Grapple Buggy**. Tap **1** to shoot the hook, then hold **1** to pull yourself along. Try hooking a crate and dragging it, or hooking the wall.
-- Press **Tab** for the **Helicopter**. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it level. **A/D** spin it round with the tail rotor. Hold **S** to come back down.
+- Press **Tab** for the **Helicopter**: one big Main Rotor on its roof and a tail rotor. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it steady by tilting the rotor a little, like a real helicopter (it hangs slightly tilted, so the rotor is right above its weight). **A/D** spin it round with the tail rotor. Hold **S** to come back down.
 
 ## The island
 
@@ -261,6 +283,10 @@ Rules the physics enforces:
 
 Open `data/parts.json` and copy an entry. The numbers you can change:
 
+- `mounts` (on a body part): its sockets. Each has a `name`, where it is (`at`: metres in the body's model, which is centred on its footprint with its bottom at 0), how the part on it is turned (`rot`) and which parts fit (`accepts`). `mount_only: true` on a part means it only goes on a socket.
+
+- `description`: the sentence on the part's card when you hover its photo in the garage.
+- `strength`: how strong its joints to its neighbours are (20000 if you leave it out). Nothing breaks yet; this is for damage later.
 - `mass`: weight in kg.
 - `buoyancy`: kg of weight the part can hold up under water. A part floats if this is more than its mass.
 - `engine.power` and `engine.force`: power is how fast it can keep pushing (more power = higher top speed). Force is the most push it gives when you're standing still.
@@ -293,11 +319,16 @@ The platforms are just for looking at. But their bodies (the submarine hull, the
 project.godot          Godot project settings (uses Jolt physics)
 data/parts.json        the part catalog: every part's numbers
 data/blueprints/       vehicles, as lists of parts on a grid
-vehicle/vehicle.gd     turns a blueprint into a physics body and applies wheel, float, propeller and wing forces
+vehicle/vehicle.gd     a vehicle: puts the pieces below together, and holds your controls and the battery
+vehicle/vehicle_graph.gd      the vehicle's parts and which ones are stuck together
+vehicle/assembly_compiler.gd  turns those parts into a physics body (weight, balance, colliders)
+vehicle/force_model.gd        every tick: wheel, float, propeller and wing forces
+vehicle/accessories.gd        what buttons 1/2/3 do: springs, winches, ballast tanks
 vehicle/part_catalog.gd  loads and saves the JSON files
 vehicle/part_visuals.gd  what each part looks like (shared by the garage and the test map)
 garage/                the garage editor (garage.gd), its orbit camera, the picture icons
-                       (ui_icon.gd) and part/vehicle photos for buttons (thumbnails.gd)
+                       (ui_icon.gd), part/vehicle photos for buttons (thumbnails.gd), and the
+                       helpers drawn on your build: red ball, arrows, outline (build_overlay.gd)
 game.gd                global state: your build, the mission list, and the save file (best times)
 missions/              delivery missions, the crate and its floating
 world/test_map.tscn    the test level
@@ -332,7 +363,7 @@ godot --headless --path . --script res://tests/drive_test.gd -- buggy straight
 godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 ```
 
-The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held), `middle` (a sideways propeller over the middle stays idle when you steer), `lift` (the helicopter's lift rotors take it up) and `launch` (a boat with only water propellers starts in the pond and sails off; the buggy still starts on land) and `dive` (press 1: the submarine floods its tanks and goes right under; press 1 again: it comes back up). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired`, `middle_prop_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
+The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held), `middle` (a sideways propeller over the middle stays idle when you steer), `lift` (the helicopter's rotor takes it up, it hovers and turns), `move` (the arrows fly a hovering helicopter forwards and right, and it stops when you let go), `arrows` (the Buggy driven with the arrow keys only), `reverse` (the submarine backs up while steering: it keeps going backwards and turns like a car) and `launch` (a boat with only water propellers starts in the pond and sails off; the buggy still starts on land) and `dive` (press 1: the submarine floods its tanks and goes right under; press 1 again: it comes back up). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired`, `middle_prop_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
 
 The island test drives each starter vehicle on the island. `reach` drives from the start to the beach, `swim` then swims out to sea, `move` checks it gets moving (for ones that fly or sail), `dive` sends the Submarine down in the deep Basin, and `climb` drives the Buggy up the mountain road. (If you've repainted the island, run `godot --headless --path . --import` first, so the tests see your new picture.)
 

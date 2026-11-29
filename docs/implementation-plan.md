@@ -17,9 +17,9 @@ The game stays playable after every step.
 |---|---|---|
 | Part Catalog (data-driven) | Done: `data/parts.json`, including thin parts, big body parts (seat, motor and battery built in), battery, wings, spring, winch and grappling hook | |
 | Blueprints (save, load, share) | Save and load done | sharing codes #29 |
-| Garage editor | Place, remove, rotate (24 facings), mirror, undo, gamepad, picture UI, status pictures | centre-of-mass marker #12, words for new readers #58 |
+| Garage editor | Place, remove, rotate (24 facings), mirror, undo, gamepad, picture UI, status pictures, centre-of-mass ball, thrust arrows, hover outline, part cards, tippy warning (#12) | words for new readers #58 |
 | Input Mapper (accessory buttons) | Done: buttons 1/2/3, wire mode; spring, winch, grappling hook; propellers and wheels can run on a button | |
-| Vehicle Graph / Assembly Compiler | Implicit: one body per vehicle | explicit graph #13 |
+| Vehicle Graph / Assembly Compiler | Done (#13): `vehicle_graph.gd` (parts + edges), `assembly_compiler.gd`, `force_model.gd`, `accessories.gd`; still one body per vehicle | joints #15 |
 | Force Model | Wheels, propellers, power budget, battery, wings, water, flight computer, tail rotors, winch ropes | one propeller solver #55 |
 | Damage & Repair | Not started | #14 |
 | Joints (only where things move) | Not started (the winch rope is a force, not a joint) | hinge and detacher #15 |
@@ -56,7 +56,7 @@ Each phase leaves the game playable. Within a phase, issues are mostly independe
 | #47 | Grid rework: parts sit on plates, loose parts fall off, multi-cell parts | **yes** | done |
 | #57 | Body parts come with a seat, motor and battery built in | no | done |
 | #68 | Winch and grappling hook | **yes** | done |
-| #12 | Garage centre-of-mass marker, thrust arrows, hover highlight, part info | **yes** | open: more useful now that cranes can tip over |
+| #12 | Garage centre-of-mass marker, thrust arrows, hover highlight, part info | **yes** | done |
 
 ### Playground slice (#56): do this next
 The first slice of the open-world playground, built on land with the pond as one optional route. The epic is done when every issue here is closed. **Aaron approves all new art** (from PR screenshots) before it's merged.
@@ -81,7 +81,7 @@ Moved after the slice. #13 and #15 are the next big play feature after it: crane
 
 | # | Issue | Vision? |
 |---|---|---|
-| #13 | Split into VehicleGraph, AssemblyCompiler, ForceModel (no behaviour change) | no |
+| #13 | ✅ Split into VehicleGraph, AssemblyCompiler, ForceModel (no behaviour change; every drive trajectory identical) | no |
 | #15 | Hinge and Detacher joints (needs #13) | no |
 | #14 | Damage and repair: break edges, split islands (needs #13). Fits "mishaps are new problems" | no |
 | #16 | Spike: Rust/gdext or stay in GDScript? Measure (needs #13) | no |
@@ -99,7 +99,9 @@ No scores or medals. Racing and sports become things you can do for fun, not com
 ### Phase 4: World
 | # | Issue | Vision? | Change |
 |---|---|---|---|
-| #24 | First real world | **yes** | Grows out of the workyard (#62, #65, #67) instead of starting from scratch |
+| #74 | Map overhaul: one open-world island ([map](concept-art/world-map-v1.png)), Garage in the middle with Farm, Harbor, Peaks, Scrapyard and Basin round it | **yes** | The epic for the world. Starts with #75 (terrain) |
+| #75 | Island terrain: sea, beaches, land, cliffs, mountains, scrapyard bowl, dock (blockout) | **yes** | First step of #74 |
+| #24 | The Farm region of the island (was: farmland valley) | **yes** | Now part of #74; the workyard (#62, #65, #67) moves onto the island |
 
 Dropped (closed, `low-priority`): #21 currency from medals, #22 garage shop, #23 hub world with a designated hub vehicle. Every part stays unlocked. The garage's 60-part limit stays.
 
@@ -123,6 +125,6 @@ Dropped (closed, `low-priority`): #21 currency from medals, #22 garage shop, #23
 2. **#58** alongside, since it sets the word rule that #60, #62 and #63 follow.
 3. **#62 → #63 → #64 → #65.** Build the workyard, add the tasks and the lift, then playtest with both developers.
 4. **#66**, then **#67** once the playtest says the slice is fun.
-5. **#13 → #15** for moving parts. Then pick from Phases 3–5 depending on what the young playtester asks for.
+5. **#15** for moving parts (#13 is done). Then pick from Phases 3–5 depending on what the young playtester asks for.
 
 `vision-required` issues pair well with a human. The developers have real hardware, and the container's renderer makes everything look flatter.

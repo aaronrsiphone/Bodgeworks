@@ -41,6 +41,15 @@
       "seconds": 0.5
     },
     {
+      "name": "garage_screw_socket",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://tests/blueprints/bare_sub.json",
+      "action": "pick_part",
+      "part": "ducted_screw",
+      "camera": {"position": [-5, 4.5, 6], "look_at": [0.5, 0.8, 0.5]},
+      "seconds": 0.5
+    },
+    {
       "name": "garage_helicopter",
       "scene": "res://garage/garage.tscn",
       "blueprint": "res://data/blueprints/helicopter.json",
@@ -233,6 +242,27 @@
       "action": "remove_mode",
       "cell": [1, 1, 2],
       "camera": {"position": [-2.5, 3.2, 5.5], "look_at": [0.5, 0.6, 1.0]},
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_part_card",
+      "scene": "res://garage/garage.tscn",
+      "action": "part_card",
+      "part": "spring",
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_hover",
+      "scene": "res://garage/garage.tscn",
+      "action": "hover_part",
+      "cell": [1, 1, 2],
+      "camera": {"position": [-2.5, 3.2, 5.5], "look_at": [0.5, 0.6, 1.0]},
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_replace",
+      "scene": "res://garage/garage.tscn",
+      "action": "replace_question",
       "seconds": 0.5
     },
     {

@@ -1,9 +1,8 @@
 {
-  "_comment": "A submarine: one Submarine Hull (it has a seat, an electric motor and a battery inside) and two water propellers side by side, so it goes straight. It floats with its tower above the water. The hull is wired to button 1: press 1 to flood its ballast tanks and dive, press 1 again to come back up.",
+  "_comment": "A submarine: one Submarine Hull (it has a seat, an electric motor and a battery inside) and one Ducted Screw on the mount in the middle of its tail, so it goes straight. It floats with its tower above the water. The hull is wired to button 1: press 1 to flood its ballast tanks and dive, press 1 again to come back up.",
   "name": "Submarine",
   "parts": [
     { "part": "sub_hull", "pos": [0, 0, -2], "button": 1 },
-    { "part": "propeller", "pos": [0, 0, 3] },
-    { "part": "propeller", "pos": [1, 0, 3] }
+    { "part": "ducted_screw", "pos": [0, 0, -2], "mount": "screw" }
   ]
 }

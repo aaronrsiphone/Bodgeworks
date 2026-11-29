@@ -26,6 +26,7 @@ DRIVE_SCENARIOS=(
 	"buggy straight"
 	"plate_deck straight"
 	"buggy turn"
+	"buggy arrows"
 	"buggy pond"
 	"buggy pyramid"
 	"amphibian pond"
@@ -44,7 +45,9 @@ DRIVE_SCENARIOS=(
 	"submarine swim"
 	"submarine launch"
 	"submarine dive"
+	"submarine reverse"
 	"helicopter lift"
+	"helicopter move"
 	"tail_rotor_buggy tail"
 	"tail_rotor_wired tailbutton"
 	"middle_prop_buggy middle"
@@ -99,6 +102,8 @@ for s in "${ISLAND_SCENARIOS[@]}"; do
 	run "island_${s// /_}" "$GODOT" --headless --path . --script res://tests/island_test.gd -- $s
 done
 run grid "$GODOT" --headless --path . --script res://tests/grid_test.gd
+run graph "$GODOT" --headless --path . --script res://tests/graph_test.gd
+run input "$GODOT" --headless --path . --script res://tests/input_test.gd
 run allocator "$GODOT" --headless --path . --script res://tests/allocator_test.gd
 run mission_forklift "$GODOT" --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json
 run mission_carrier "$GODOT" --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/carrier.json carry

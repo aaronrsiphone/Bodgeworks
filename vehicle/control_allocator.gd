@@ -1,7 +1,7 @@
 extends RefCounted
 ## Control allocation: shares out a wanted push and turn between the propellers.
 ##
-## The vehicle (vehicle.gd) decides WHAT it wants: "push me forwards this hard",
+## The force model (force_model.gd) decides WHAT it wants: "push me forwards this hard",
 ## "turn me left this hard", "hold me up and keep me level". This file decides
 ## HOW HARD EACH PROPELLER PUSHES to get as close to that as it can.
 ##

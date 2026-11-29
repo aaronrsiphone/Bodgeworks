@@ -166,6 +166,51 @@ func _action(scene: Node, action: String, p: Dictionary) -> void:
 			scene.set_mode("remove")
 			var c: Array = p.get("cell", [0, 0, 0])
 			scene._set_highlight([Vector3i(int(c[0]), int(c[1]), int(c[2]))])
+		"pick_part":
+			# Garage: pick part "part" (as if its button was clicked). For a part that
+			# goes on a mount, the free sockets light up; "mouse" (in 3D) moves the
+			# mouse over that point too, so the ghost snaps there.
+			if not scene.has_method("_select"):
+				_fail("%s: pick_part needs the garage" % p.name)
+				return
+			scene._select(String(p.get("part", "block")))
+			if p.has("mouse"):
+				var m: Array = p.mouse
+				var at: Vector2 = scene.camera.unproject_position(Vector3(m[0], m[1], m[2]))
+				root.warp_mouse(at)
+				scene._update_ghost()
+		"part_card":
+			# Garage: the info card for part "part", as if the mouse were over its button.
+			if not scene.has_method("show_part_card"):
+				_fail("%s: part_card needs the garage" % p.name)
+				return
+			scene.show_part_card(String(p.get("part", "block")))
+		"hover_part":
+			# Garage, build mode: outline the part in cell "cell" (and its mirror twin),
+			# the way pointing the mouse at it does: it's what a right click removes.
+			if not scene.has_method("what_goes"):
+				_fail("%s: hover_part needs the garage" % p.name)
+				return
+			var hc: Array = p.get("cell", [0, 0, 0])
+			var part: Dictionary = scene.part_at(Vector3i(int(hc[0]), int(hc[1]), int(hc[2])))
+			if part.is_empty():
+				_fail("%s: no part in cell %s" % [p.name, hc])
+				return
+			scene.overlay.outline(scene.what_goes(part).removed.map(func(x): return x.node))
+		"replace_question":
+			# Garage: the "replace it?" box. A saved vehicle with this name, then the
+			# build cleared and a different one saved over it. The temporary save is
+			# deleted straight away (the box already has its photo), so no real saves change.
+			if not scene.has_method("_ask_replace"):
+				_fail("%s: replace_question needs the garage" % p.name)
+				return
+			var old := PartCatalog.load_blueprint("res://data/blueprints/crane.json")
+			old.name = "zz screenshot slot"
+			var path := PartCatalog.save_blueprint(old)
+			var bp: Dictionary = scene.to_blueprint()
+			bp.name = old.name
+			scene._ask_replace(bp, path)
+			DirAccess.remove_absolute(path)
 		"load_gallery":
 			# Garage: open the "load a vehicle" picture grid.
 			if not scene.has_method("_open_gallery"):

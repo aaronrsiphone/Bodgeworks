@@ -273,12 +273,15 @@ static func pontoon(length := 2.4, radius := 0.42) -> Node3D:
 ## A propeller that pushes along -Z: a hub and `blades` twisted blades.
 ## The blades are in a child called "Spinner" (the game and the showcase spin it
 ## round its Z axis, or round its "spin_axis" meta if it has one).
-static func propeller(radius := 0.6, blades := 3, color := BLUE, hub_color := GREY) -> Node3D:
+## blade_width > 0 gives long thin blades that width (metres) with a flatter twist,
+## like a helicopter rotor, and hub_radius > 0 sets the hub's size. Left at 0,
+## both grow with the radius (a fat aeroplane propeller).
+static func propeller(radius := 0.6, blades := 3, color := BLUE, hub_color := GREY, blade_width := 0.0, hub_radius := 0.0) -> Node3D:
 	var n := group("Propeller")
 	var spinner := group("Spinner", n)
 	# Pointed hub (spinner cone) facing forward.
 	var hub := PackedVector2Array()
-	var hr := maxf(0.1, radius * 0.17)
+	var hr := hub_radius if hub_radius > 0.0 else maxf(0.1, radius * 0.17)
 	for k in 9:
 		var a := 0.5 * PI * k / 8
 		hub.append(Vector2(hr * cos(a), -hr * 0.6 + hr * 1.5 * sin(a)))
@@ -293,6 +296,9 @@ static func propeller(radius := 0.6, blades := 3, color := BLUE, hub_color := GR
 		var r := lerpf(hr * 0.6, radius, t)
 		var chord := lerpf(radius * 0.42, radius * 0.26, t) * (0.6 if k == steps else 1.0)
 		var pitch := deg_to_rad(lerpf(55, 20, t)) # twisted: steep near the hub, flatter at the tip
+		if blade_width > 0.0:
+			chord = blade_width * (0.7 if k == steps else 1.0)
+			pitch = deg_to_rad(lerpf(14, 6, t))
 		var cd := Vector3(0, cos(pitch), sin(pitch)) * chord
 		var td := Vector3(0, -sin(pitch), cos(pitch)) * chord
 		sections.append(Transform3D(Basis(cd, td, Vector3.RIGHT), Vector3(r, 0, 0)))

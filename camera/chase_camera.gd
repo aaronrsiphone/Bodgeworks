@@ -54,9 +54,9 @@ func _read_input(delta: float) -> void:
 	orbit = wrapf(orbit, -180.0, 180.0)
 	var up := Input.get_axis("camera_down", "camera_up")
 	if tilting():
-		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_KP_8):
 			up += 1.0
-		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_KP_2):
 			up -= 1.0
 	tilt = clampf(tilt + clampf(up, -1.0, 1.0) * tilt_speed * delta, min_tilt, max_tilt)
 	if Input.is_action_just_pressed("camera_reset"):

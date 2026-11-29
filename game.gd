@@ -17,6 +17,10 @@ const TIER_COLORS := {"gold": Color("#ffd700"), "silver": Color("#d0d6de"), "bro
 
 ## The blueprint currently in the garage. Empty until you build something.
 var blueprint: Dictionary = {}
+## Which save file the build in the garage came from ("" = none: a starter, a
+## cleared build, or something new). The garage warns before a save would
+## replace a DIFFERENT vehicle's file (see garage.gd, _save).
+var save_slot := ""
 ## The mission scene to play in the test map, or "" for free driving.
 var mission_scene := ""
 var save := {"missions": {}}
