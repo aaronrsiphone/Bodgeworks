@@ -4,10 +4,18 @@ class_name InputSetup
 
 
 static func ensure_actions() -> void:
-	_action("accelerate", [_key(KEY_W), _key(KEY_UP), _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)])
-	_action("reverse", [_key(KEY_S), _key(KEY_DOWN), _axis(JOY_AXIS_TRIGGER_LEFT, 1.0)])
-	_action("steer_left", [_key(KEY_A), _key(KEY_LEFT), _axis(JOY_AXIS_LEFT_X, -1.0)])
-	_action("steer_right", [_key(KEY_D), _key(KEY_RIGHT), _axis(JOY_AXIS_LEFT_X, 1.0)])
+	_action("accelerate", [_key(KEY_W), _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)])
+	_action("reverse", [_key(KEY_S), _axis(JOY_AXIS_TRIGGER_LEFT, 1.0)])
+	_action("steer_left", [_key(KEY_A), _axis(JOY_AXIS_LEFT_X, -1.0)])
+	_action("steer_right", [_key(KEY_D), _axis(JOY_AXIS_LEFT_X, 1.0)])
+	# Fly: move a hovering helicopter or drone forwards, back, left and right (W/S
+	# are up and down, A/D turn it). On the ground they drive like W/S/A/D, so the
+	# arrow keys still work for cars. See main.gd.
+	# The number pad's arrows (8, 2, 4, 6) do the same, with Num Lock on or off.
+	_action("fly_forward", [_key(KEY_UP), _key(KEY_KP_8), _axis(JOY_AXIS_LEFT_Y, -1.0)])
+	_action("fly_back", [_key(KEY_DOWN), _key(KEY_KP_2), _axis(JOY_AXIS_LEFT_Y, 1.0)])
+	_action("fly_left", [_key(KEY_LEFT), _key(KEY_KP_4), _button(JOY_BUTTON_DPAD_LEFT)])
+	_action("fly_right", [_key(KEY_RIGHT), _key(KEY_KP_6), _button(JOY_BUTTON_DPAD_RIGHT)])
 	# Brake and restart moved off B and X so the face buttons are free for accessories.
 	_action("brake", [_key(KEY_SPACE), _button(JOY_BUTTON_LEFT_SHOULDER)])
 	_action("reset_vehicle", [_key(KEY_R), _button(JOY_BUTTON_Y)])
@@ -40,10 +48,10 @@ static func ensure_actions() -> void:
 	_action("garage_step_up", [_button(JOY_BUTTON_DPAD_UP)])
 	_action("garage_step_down", [_button(JOY_BUTTON_DPAD_DOWN)])
 	# Right stick (and the arrow keys) turn the camera; triggers zoom.
-	_action("garage_orbit_left", [_key(KEY_LEFT), _axis(JOY_AXIS_RIGHT_X, -1.0)])
-	_action("garage_orbit_right", [_key(KEY_RIGHT), _axis(JOY_AXIS_RIGHT_X, 1.0)])
-	_action("garage_orbit_up", [_key(KEY_UP), _axis(JOY_AXIS_RIGHT_Y, -1.0)])
-	_action("garage_orbit_down", [_key(KEY_DOWN), _axis(JOY_AXIS_RIGHT_Y, 1.0)])
+	_action("garage_orbit_left", [_key(KEY_LEFT), _key(KEY_KP_4), _axis(JOY_AXIS_RIGHT_X, -1.0)])
+	_action("garage_orbit_right", [_key(KEY_RIGHT), _key(KEY_KP_6), _axis(JOY_AXIS_RIGHT_X, 1.0)])
+	_action("garage_orbit_up", [_key(KEY_UP), _key(KEY_KP_8), _axis(JOY_AXIS_RIGHT_Y, -1.0)])
+	_action("garage_orbit_down", [_key(KEY_DOWN), _key(KEY_KP_2), _axis(JOY_AXIS_RIGHT_Y, 1.0)])
 	_action("garage_zoom_in", [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)])
 	_action("garage_zoom_out", [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)])
 	# Buttons. Start (the "garage" action above) is Test Drive. A also presses

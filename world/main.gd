@@ -72,8 +72,16 @@ func _physics_process(_delta: float) -> void:
 	if vehicle == null:
 		return
 	# Shift+W/S tilts the camera instead of driving (see ChaseCamera.tilting()).
-	vehicle.throttle = 0.0 if ChaseCamera.tilting() else Input.get_axis("reverse", "accelerate")
+	var tilting := ChaseCamera.tilting()
+	vehicle.throttle = 0.0 if tilting else Input.get_axis("reverse", "accelerate")
 	vehicle.steer = Input.get_axis("steer_right", "steer_left")
+	# Arrows (left stick, D-pad): fly a hovering vehicle forwards, back and sideways.
+	# On the ground they're just more driving keys.
+	var fly := Vector2(Input.get_axis("fly_left", "fly_right"), 0.0 if tilting else Input.get_axis("fly_back", "fly_forward"))
+	vehicle.fly = fly
+	if not vehicle.hovering:
+		vehicle.throttle = clampf(vehicle.throttle + fly.y, -1.0, 1.0)
+		vehicle.steer = clampf(vehicle.steer - fly.x, -1.0, 1.0)
 	vehicle.brake = Input.is_action_pressed("brake")
 	# Accessory buttons fire once per press (holding the key doesn't repeat).
 	for n in range(1, 4):
@@ -111,4 +119,5 @@ func _process(_delta: float) -> void:
 	var accessories := vehicle.button_summary() # e.g. ["1  Spring x2"]
 	if not accessories.is_empty():
 		t += "     ".join(accessories) + "\n"
-	keys_label.text = t + "W/S  drive / reverse     A/D  steer     Space  brake     Q/E  turn camera     Shift+W/S  tilt camera     C  camera back\n" + keys
+	var fly_keys := "W/S  up / down     A/D  turn     Arrows  fly about" if vehicle.hovering else "W/S  drive / reverse     A/D  steer"
+	keys_label.text = t + fly_keys + "     Space  brake     Q/E  turn camera     Shift+W/S  tilt camera     C  camera back\n" + keys

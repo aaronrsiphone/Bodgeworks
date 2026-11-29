@@ -35,6 +35,10 @@ const GRAVITY := 9.8
 var throttle := 0.0 # -1 reverse .. +1 forward
 var steer := 0.0 # -1 right .. +1 left
 var brake := false
+## Fly a hovering vehicle: x = sideways (+1 right), y = forwards (+1 ahead), each -1..1.
+## (The arrow keys; main.gd sets it.) The flight computer leans the vehicle to go
+## that way, and holds it still when it's (0, 0).
+var fly := Vector2.ZERO
 ## Accessory buttons held down right now ([unused, 1, 2, 3]). main.gd sets them.
 ## Propellers and wheels wired to a button run only while it's held.
 var held := [false, false, false, false]

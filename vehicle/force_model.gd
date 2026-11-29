@@ -50,9 +50,12 @@ const W_FORWARD := 1.0 # push forwards as W asks (driving)
 const ALLOC_LAMBDA := 0.001 # a tiny nudge so a propeller that can't help stays still
 ## A vehicle counts as able to hover when its propellers can lift this many times its weight.
 const HOVER_MARGIN := 1.0
-## A helicopter on one tilting rotor (cyclic) brakes any drift while hovering this
-## hard (per second): about how fast it stops sliding sideways.
-const DRIFT_GAIN := 1.0
+# Flying about while hovering (the arrow keys): the flight computer picks a speed
+# to go at, and leans the whole vehicle to get there, like a real helicopter or drone.
+# With no arrows it aims for speed 0, so it holds still instead of drifting.
+const FLY_SPEED := 6.0 # m/s, with an arrow held down
+const MOVE_GAIN := 1.5 # how hard it works to reach that speed (per second)
+const MAX_LEAN := 12.0 # degrees: the most it leans to speed up or slow down
 
 const Allocator := preload("res://vehicle/control_allocator.gd")
 
@@ -302,8 +305,14 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 	# let go. Driving, letting go leaves the turning to the wheels and the water.
 	var spin_now := angular_velocity.dot(up)
 	var turning := hovering or steer != 0.0
-	var spin_error := steer * TURN_RATE - spin_now if turning else 0.0
-	var tilt_amount := clampf(spin_error * TURN_GAIN, -1.0, 1.0)
+	# Reversing (S held, not hovering) steers like a car or a boat backing up: hold A
+	# and the nose swings right. That's what a swivelled propeller does when it pushes
+	# backwards. So the wanted turn flips, and so does the tilt that makes it. (Asking
+	# for a left turn while backing up made the solve flip the propeller to push
+	# FORWARDS, because that turned it left: the sub drove forwards instead.)
+	var backwards := -1.0 if not hovering and throttle < 0.0 else 1.0
+	var spin_error := steer * backwards * TURN_RATE - spin_now if turning else 0.0
+	var tilt_amount := clampf(spin_error * TURN_GAIN, -1.0, 1.0) * backwards
 
 	# --- What we want: forces and torques, in the vehicle's own directions ---
 	var want := PackedFloat64Array([0, 0, 0, 0, 0, 0])
@@ -324,7 +333,17 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 		# Upright means the body's up, or for a helicopter on a tilting rotor, the
 		# line from its centre of mass to the rotor (see _cyclic_arm).
 		var upright := up if _cyclic_arm == Vector3.ZERO else (body.global_basis * _cyclic_arm).normalized()
-		var lean := upright.cross(Vector3.UP) # the hinge it needs to turn round
+		# "Upright" leans a little the way it wants to speed up: towards where the
+		# arrows say to fly, or against any drift. Its push then tips with it.
+		var ahead := -body.global_basis.z
+		ahead.y = 0.0
+		ahead = ahead.normalized() if ahead.length() > 0.1 else Vector3.FORWARD
+		var fly_y := clampf(v.fly.y + (throttle if any_wired else 0.0), -1.0, 1.0) # wired: W/S fly forwards/back too
+		var speed_wanted: Vector3 = (ahead * fly_y + ahead.cross(Vector3.UP) * v.fly.x) * FLY_SPEED
+		var speed_now := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
+		var speed_up: Vector3 = ((speed_wanted - speed_now) * MOVE_GAIN).limit_length(GRAVITY * tan(deg_to_rad(MAX_LEAN)))
+		var target_up: Vector3 = (Vector3.UP * GRAVITY + speed_up).normalized()
+		var lean := upright.cross(target_up) # the hinge it needs to turn round
 		var wobble := angular_velocity - upright * angular_velocity.dot(upright)
 		var heft := (inertia.x + inertia.z) * 0.5
 		var level := body.global_basis.inverse() * ((lean * LEVEL_GAIN - wobble * LEVEL_DAMPING) * heft)
@@ -332,12 +351,6 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 		want[Allocator.TZ] = level.z
 		weight[Allocator.TX] = W_LEVEL
 		weight[Allocator.TZ] = W_LEVEL
-		if _cyclic_arm != Vector3.ZERO:
-			# One tilting rotor can push sideways and forwards: use that to stop drifting.
-			var drift := body.global_basis.inverse() * Vector3(linear_velocity.x, 0.0, linear_velocity.z)
-			want[Allocator.FX] = -mass * drift.x * DRIFT_GAIN
-			want[Allocator.FZ] = -mass * drift.z * DRIFT_GAIN
-			weight[Allocator.FZ] = W_SIDE
 
 	# --- Each propeller: aim it, then its column, limits and preferred push ---
 	# A propeller with "cyclic" (a main rotor) also gets two TILT columns: a push at
@@ -355,7 +368,7 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 	var forward_wanted := 0.0
 	var side_wanted := 0.0
 	for t in thrusters:
-		var aim := _aim_propeller(t, center_of_mass, throttle, tilt_amount, any_wired)
+		var aim := _aim_propeller(t, center_of_mass, tilt_amount)
 		t.root.basis = aim
 		t["dir"] = aim * Vector3.FORWARD # which way it pushes now (vehicle's directions)
 		t["in_solve"] = false
@@ -446,10 +459,8 @@ func _run_propellers(v: Node, body: RigidBody3D, push_per_weight: float, allowed
 ##     `turn` (-1..1). For one pointing along the ground that's the old outboard-motor
 ##     swivel. For one pointing up it's a drone's sideways tilt. One that already
 ##     points that way (a tail rotor) or sits in the middle doesn't move.
-##   - Hovering with wired propellers, W/S also tilt them forwards or back, so the
-##     vehicle flies forwards or backwards.
 ## The allocator then sees the tilted direction, so the tilt is part of the sum.
-func _aim_propeller(t: Dictionary, center_of_mass: Vector3, throttle: float, turn: float, any_wired: bool) -> Basis:
+func _aim_propeller(t: Dictionary, center_of_mass: Vector3, turn: float) -> Basis:
 	var facing: Vector3 = t.basis * Vector3.FORWARD
 	# "around" is sideways round the middle (seen from above, anticlockwise), so
 	# pushing that way turns the vehicle left.
@@ -457,8 +468,8 @@ func _aim_propeller(t: Dictionary, center_of_mass: Vector3, throttle: float, tur
 	from_middle.y = 0.0
 	var around := Vector3.UP.cross(from_middle).normalized() if from_middle.length() > 0.1 else Vector3.ZERO
 	var tilt := around * sin(t.swivel * turn)
-	if hovering and any_wired:
-		tilt += Vector3.FORWARD * sin(t.swivel * throttle)
+	# (Flying forwards while hovering is done by leaning the whole vehicle: see the
+	# level row in _run_propellers. Propellers only tilt to turn.)
 	# Only the part of the tilt across its facing moves it. Its length is the sine
 	# of the angle to tip by, so a 30° "steer" really tips it 30°.
 	tilt -= facing * tilt.dot(facing)
