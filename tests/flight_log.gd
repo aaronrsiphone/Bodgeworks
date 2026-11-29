@@ -3,21 +3,32 @@ extends SceneTree
 ## map and writes what happened, every physics tick, to a CSV file. For looking at
 ## how the flight computer behaves (tests/plot_flight.py draws it).
 ##
-##   godot --headless --path . --script res://tests/flight_log.gd -- [blueprint] [out.csv]
+##   godot --headless --path . --script res://tests/flight_log.gd -- [blueprint] [out.csv] [heli|plane]
 ##
-## Default: the starter Helicopter, into user://flight_log.csv. Real time, ~22 s.
+## Default: the starter Helicopter with the "heli" plan, into user://flight_log.csv.
+## Real time, ~22 s.
 ##
-## The plan (seconds): climb with W, hover, hold A (turn left), let go, hold D,
-## let go, fly forwards (up arrow), fly forwards while turning, let go.
+## Plans (seconds):
+##   heli:  climb with W, hover, hold A (turn left), let go, hold D, let go, fly
+##          forwards (up arrow), fly forwards while turning, let go.
+##   plane: from the start of the long east runway, full throttle all the way;
+##          once flying, hold A (turn left), let go, hold D, let go.
 
-const PLAN := [
-	# [from, to, action]
-	[0.5, 3.0, "accelerate"],
-	[5.0, 9.0, "steer_left"],
-	[11.0, 13.0, "steer_right"],
-	[15.0, 20.0, "fly_forward"],
-	[17.0, 20.0, "steer_left"],
-]
+const PLANS := {
+	"heli": [
+		# [from, to, action]
+		[0.5, 3.0, "accelerate"],
+		[5.0, 9.0, "steer_left"],
+		[11.0, 13.0, "steer_right"],
+		[15.0, 20.0, "fly_forward"],
+		[17.0, 20.0, "steer_left"],
+	],
+	"plane": [
+		[0.5, 22.0, "accelerate"],
+		[10.0, 13.0, "steer_left"],
+		[16.0, 18.0, "steer_right"],
+	],
+}
 const DURATION := 22.0
 
 var main: Node
@@ -25,6 +36,8 @@ var frame := 0
 var out_path := "user://flight_log.csv"
 var file: FileAccess
 var blueprint := "res://data/blueprints/helicopter.json"
+var plan_name := "heli"
+var plan: Array = PLANS.heli
 
 
 func _initialize() -> void:
@@ -33,6 +46,9 @@ func _initialize() -> void:
 		blueprint = args[0]
 	if args.size() > 1:
 		out_path = args[1]
+	if args.size() > 2:
+		plan_name = args[2]
+	plan = PLANS[plan_name]
 	main = load("res://world/test_map.tscn").instantiate()
 	main.blueprints.assign([blueprint])
 	root.add_child(main)
@@ -43,6 +59,8 @@ func _initialize() -> void:
 		"x", "y", "z", "vx", "vy", "vz", "v_fwd", "v_right",
 		"main_push", "main_side_x", "main_side_z", "main_tilt_deg",
 		"tail_push", "budget_used", "charge",
+		"airspeed", "alpha", "beta", "roll_rate", "pitch_rate",
+		"left_push", "right_push", "left_swivel", "right_swivel", "wheels_down",
 	]))
 
 
@@ -51,7 +69,7 @@ func _physics_process(delta: float) -> bool:
 	var t := frame * delta
 	# Hold each action while any plan line for it says so.
 	var down := {}
-	for step in PLAN:
+	for step in plan:
 		if t >= step[0] and t < step[1]:
 			down[step[2]] = true
 	for action in ["accelerate", "steer_left", "steer_right", "fly_forward"]:
@@ -61,6 +79,9 @@ func _physics_process(delta: float) -> bool:
 			Input.action_release(action)
 
 	var v: Vehicle = main.vehicle
+	if v != null and frame == 2 and plan_name == "plane":
+		# The start of the long open runway along the east side, heading north.
+		v.global_transform = Transform3D(Basis.IDENTITY, Vector3(100, 1, 110))
 	if v != null and frame == 2:
 		# The numbers a simple model needs (tests/plot_flight.py): how hard it is to
 		# spin, and how hard the tail rotor can spin it.
@@ -96,6 +117,29 @@ func _physics_process(delta: float) -> bool:
 		var side: Vector3 = main_rotor.get("side", Vector3.ZERO)
 		var mpush: float = main_rotor.get("push", 0.0)
 		var tilt := rad_to_deg(atan2(side.length(), absf(mpush))) if mpush != 0.0 else 0.0
+		# Aircraft numbers: airspeed, angle of attack (nose above the flight path, +),
+		# sideslip (air coming from the right, +), roll and pitch rates.
+		var v_fwd := vel.dot(fwd)
+		var alpha := rad_to_deg(atan2(-vel.dot(b.y), v_fwd)) if vel.length() > 1.0 else 0.0
+		var beta := rad_to_deg(atan2(vel.dot(b.x), v_fwd)) if vel.length() > 1.0 else 0.0
+		# The propellers either side of the middle (a plane's two), and how far each
+		# is swung round from straight ahead (+ = towards the left).
+		var left := {}
+		var right := {}
+		for p in v.thrusters:
+			if p.pos.x < v.center_of_mass.x - 0.5:
+				left = p
+			elif p.pos.x > v.center_of_mass.x + 0.5:
+				right = p
+		var swivel := func(p: Dictionary) -> float:
+			if p.is_empty():
+				return 0.0
+			var d: Vector3 = p.dir
+			return rad_to_deg(atan2(-d.x, -d.z))
+		var wheels_down := 0
+		for w in v.wheels:
+			if w.grounded:
+				wheels_down += 1
 		var row := [
 			t, v.throttle, v.steer, v.fly.x, v.fly.y, 1 if v.hovering else 0,
 			rad_to_deg(v.angular_velocity.dot(b.y)), rad_to_deg(v.steer * 1.5), heading, pitch, roll,
@@ -103,6 +147,8 @@ func _physics_process(delta: float) -> bool:
 			vel.dot(flat_fwd), vel.dot(flat_right),
 			mpush, side.x, side.z, tilt,
 			tail.get("push", 0.0), used, v.charge,
+			vel.length(), alpha, beta, rad_to_deg(v.angular_velocity.dot(fwd)), rad_to_deg(v.angular_velocity.dot(b.x)),
+			left.get("push", 0.0), right.get("push", 0.0), swivel.call(left), swivel.call(right), wheels_down,
 		]
 		file.store_line(",".join(row.map(func(x): return "%.4f" % x if x is float else str(x))))
 	if t >= DURATION:
