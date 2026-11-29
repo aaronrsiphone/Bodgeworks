@@ -3,14 +3,19 @@ extends RigidBody3D
 ## A vehicle built from a blueprint. This script just puts the pieces together:
 ##
 ##   VehicleGraph      (vehicle_graph.gd)     the parts, and which ones are stuck together
-##   AssemblyCompiler  (assembly_compiler.gd) graph -> rigid body: colliders, looks, mass,
-##                                            centre of mass, inertia
+##   AssemblyCompiler  (assembly_compiler.gd) graph -> rigid bodies: colliders, looks, mass,
+##                                            centre of mass, inertia. Parts joined through
+##                                            a Hinge get their own body, joined back with a
+##                                            HingeJoint3D; the Detacher splits them apart.
 ##   ForceModel        (force_model.gd)       every tick: wheels, propellers, wings,
-##                                            water and air push on the body
-##   Accessories       (accessories.gd)       the accessory buttons: springs, winches, ballast
+##                                            water and air push on the bodies
+##   Accessories       (accessories.gd)       the accessory buttons: springs, winches, ballast,
+##                                            hinge motors, detachers
 ##
-## The Vehicle is the rigid body itself (one body, because nothing moves yet; see
-## #15). It also holds the player's controls and the battery.
+## The Vehicle is itself the rigid body of the main island (the one with the seat,
+## which the player drives). Every other island -- a tipper's tray, a trailer after
+## a Detacher lets go -- is its own RigidBody3D child that moves by itself. Wheels
+## and water still work on those bodies, but only the main island is driven.
 ##
 ## Battery: the electric motors ("engine" parts) use charge for the power they
 ## actually deliver to wheels on the ground and propellers that can push. Full
@@ -40,14 +45,21 @@ var brake := false
 ## that way, and holds it still when it's (0, 0).
 var fly := Vector2.ZERO
 ## Accessory buttons held down right now ([unused, 1, 2, 3]). main.gd sets them.
-## Propellers and wheels wired to a button run only while it's held.
+## Propellers and wheels wired to a button run only while it is held.
 var held := [false, false, false, false]
 
 var blueprint_name := ""
 var graph: VehicleGraph # the parts and how they're joined
-var parts: Array[Dictionary] = [] # the compiled parts on this body (see AssemblyCompiler.compile)
+var parts: Array[Dictionary] = [] # the compiled parts on all the bodies (see AssemblyCompiler.compile)
 var forces := ForceModel.new()
 var accessories := Accessories.new()
+
+## The rigid bodies this vehicle is right now: this one (the seat's island) first,
+## then one per swinging or detached island. Read-only for everyone else.
+var bodies: Array[RigidBody3D] = []
+## The hinge joints between islands (see AssemblyCompiler.compile for what's in
+## each record). j["node"] is the HingeJoint3D once it's in the world.
+var joints: Array[Dictionary] = []
 
 var charge := 0.0 # battery charge left
 var charge_capacity := 0.0 # charge when full
@@ -76,6 +88,8 @@ var buttons: Dictionary:
 var winches: Array[Dictionary]:
 	get: return accessories.winches
 
+var _nodes: Array[Node] = [] # everything the last compile added, freed by the next one
+var _joints_made := false # the HingeJoint3Ds exist (they need the vehicle in the world)
 var _reset_requested := false
 
 
@@ -94,27 +108,161 @@ func build(blueprint: Dictionary) -> void:
 	# part holding them; this catches older saved vehicles.) The graph counts parts
 	# in neighbouring cells as touching, the way older garages built them.
 	graph = VehicleGraph.from_blueprint(blueprint)
-	var compiled := AssemblyCompiler.compile(graph, self)
-	if compiled.left_behind > 0:
-		push_warning("'%s': %d part(s) aren't touching the vehicle, so they were left behind." % [blueprint_name, compiled.left_behind])
-	parts = compiled.parts
+	_compile(true)
 	if parts.is_empty():
 		push_error("Blueprint '%s' has no parts" % blueprint_name)
 		return
-
-	forces.setup(parts, compiled.com, mass)
-	accessories.setup(self, self, parts)
-
-	var f := battery_for(parts.map(func(p): return p.def))
-	charge_capacity = f.capacity
-	battery_use = f.use
-	has_batteries = f.batteries > 0
 	charge = charge_capacity
 
 	if not has_seat:
 		push_warning("'%s' has no seat, so nobody can drive it." % blueprint_name)
 	if engine_power == 0.0:
 		push_warning("'%s' has no engine, so wheels and propellers won't push." % blueprint_name)
+
+
+## Builds the graph into bodies again. Called after the graph changes: a Detacher
+## letting go (drop_loose = false, so the new islands become bodies of their own
+## instead of being dropped), or a piece falling off the world.
+##
+## Nothing teleports: the main body keeps its transform, an island that stayed
+## together keeps its body, and a split-off becomes a new body at the old one's
+## pose, moving the same way (see AssemblyCompiler.compile).
+func _compile(drop_loose: bool) -> void:
+	# What each part sat on before, so the compiler can tell "still one piece"
+	# from "came apart".
+	var old := {}
+	for p in parts:
+		old[p.gid] = p.body
+	# Tear down what the last compile built: colliders, looks, hooks, ropes and
+	# joints. (Bodies that nothing reuses are freed below, after the compile.)
+	for n in _nodes:
+		if is_instance_valid(n):
+			n.free()
+	_nodes.clear()
+	joints.clear()
+	_joints_made = false
+
+	var was_there := {}
+	for b in bodies:
+		was_there[b] = true
+	var compiled := AssemblyCompiler.compile(graph, self, drop_loose, old)
+	for n in compiled.nodes:
+		if n is RigidBody3D:
+			continue # colliders, looks, hooks and ropes are freed above next time; bodies
+			     # are managed by the keep/was_there logic just below
+		_nodes.append(n)
+	var keep := {}
+	for b in compiled.bodies:
+		keep[b] = true
+	for b in was_there:
+		if not keep.has(b) and b != self and is_instance_valid(b):
+			b.free() # an island that went away or split: its parts moved to new bodies
+	bodies.clear()
+	for b in compiled.bodies:
+		bodies.append(b)
+	parts = compiled.parts
+	if compiled.left_behind > 0:
+		push_warning("'%s': %d part(s) aren't touching the vehicle, so they were left behind." % [blueprint_name, compiled.left_behind])
+
+	forces.setup(self, parts, compiled.com)
+	_nodes.append_array(accessories.setup(self, parts))
+
+	# The battery: parts on the main body, or joined to it through hinges (a
+	# battery bolted to a tipper tray still counts; a detached trailer's doesn't).
+	var wired := {self: true}
+	for j in compiled.joints:
+		wired[j.a] = true
+		wired[j.b] = true
+	var defs: Array = []
+	for p in parts:
+		if wired.has(p.body):
+			defs.append(p.def)
+	var f := battery_for(defs)
+	charge_capacity = f.capacity
+	battery_use = f.use
+	has_batteries = f.batteries > 0
+	charge = minf(charge, charge_capacity)
+
+	joints.clear()
+	for j in compiled.joints:
+		joints.append(j)
+	if is_inside_tree():
+		_create_joints()
+
+
+## Turns the hinge records into HingeJoint3D nodes. They need the bodies to be in
+## the world, so a fresh build waits for _ready().
+func _create_joints() -> void:
+	for j in joints:
+		if j.get("node") != null and is_instance_valid(j.node):
+			continue
+		var a: RigidBody3D = j.a
+		var b: RigidBody3D = j.b
+		var n := HingeJoint3D.new()
+		n.name = "Hinge"
+		# The two sides of a hinge can still bump into each other (a tipper tray
+		# resting on its chassis); their shapes are built not to overlap.
+		n.exclude_nodes_from_collision = false
+		add_child(n)
+		_nodes.append(n)
+		# The hinge turns round the joint node's local Z axis, so point that
+		# along the pin (measured with a probe under Jolt; see tests).
+		var z: Vector3 = (a.global_basis * j.axis).normalized()
+		var x := Vector3.UP.cross(z)
+		if x.length_squared() < 1e-4: # the pin points straight up
+			x = Vector3.FORWARD.cross(z)
+		x = x.normalized()
+		n.global_transform = Transform3D(Basis(x, z.cross(x), z), a.to_global(j.anchor_a))
+		n.node_a = a.get_path()
+		n.node_b = b.get_path()
+		n.set_flag(HingeJoint3D.FLAG_USE_LIMIT, true)
+		# Jolt measures the joint's angle the opposite way round to the swinging
+		# body's turn, so the limits flip sign.
+		n.set_param(HingeJoint3D.PARAM_LIMIT_LOWER, -j.hi)
+		n.set_param(HingeJoint3D.PARAM_LIMIT_UPPER, -j.lo)
+		j["node"] = n
+		if j.part != null:
+			j.part["joint_rec"] = j
+	_joints_made = true
+
+
+## Swinging bodies ride along as plain children until the vehicle is placed in the
+## world; from here they move by themselves.
+func _ready() -> void:
+	for b in bodies:
+		if b != self:
+			b.top_level = true
+	if not _joints_made:
+		_create_joints()
+
+
+## The Detacher: every joint through this part lets go, so the vehicle comes apart
+## where it was. Called from Accessories at the end of its tick (splitting rebuilds
+## the vehicle, so it can't happen while the buttons are still being handed out).
+func split_at(gid: int) -> void:
+	if not graph.parts.has(gid):
+		return
+	graph.remove_edges_of(gid)
+	_compile(false)
+
+
+## How far hinge number i has swung, in degrees (0 = where it was built). For the
+## HUD and the tests.
+func hinge_angle(i: int) -> float:
+	if i < 0 or i >= joints.size():
+		return 0.0
+	var j: Dictionary = joints[i]
+	var a: RigidBody3D = j.a
+	var b: RigidBody3D = j.b
+	# Any direction across the pin, measured in each body's own frame.
+	var vl: Vector3 = Vector3.UP.cross(j.axis)
+	if vl.length_squared() < 1e-4:
+		vl = Vector3.FORWARD.cross(j.axis)
+	vl = vl.normalized()
+	var axis: Vector3 = a.global_basis * j.axis
+	var va: Vector3 = a.global_basis * vl
+	var vb: Vector3 = b.global_basis * vl
+	return rad_to_deg(atan2(va.cross(vb).dot(axis), va.dot(vb)))
 
 
 ## True for a boat that can't move on land: no wheels, and every propeller is a water
@@ -145,10 +293,21 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if parts.is_empty():
 		return
+	# A piece that falls off the world (a dropped trailer driven off a cliff) is
+	# gone for good: take its parts off the graph and rebuild without them.
+	var lost := false
+	for b in bodies:
+		if b != self and b.global_position.y < -30.0:
+			for p in parts:
+				if p.body == b:
+					graph.remove_part(p.gid)
+					lost = true
+	if lost:
+		_compile(false)
 	var speed := linear_velocity.dot(-global_basis.z)
 	var throttle_now := throttle
 	forces.drive(self, self, delta) # the power budget and the wheels
-	accessories.step(delta) # springs, winches, ballast
+	accessories.step(delta) # springs, winches, ballast, hinges (may split the vehicle)
 	var delivered := forces.fly(self, self, delta) # propellers and wings
 	forces.drag(self, parts) # water and air
 	_drain_battery(delta, delivered, speed, throttle_now)

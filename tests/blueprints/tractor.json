@@ -1,0 +1,30 @@
+{
+  "name": "Tractor",
+  "parts": [
+    { "part": "block", "pos": [0, 0, 0] },
+    { "part": "block", "pos": [1, 0, 0] },
+    { "part": "block", "pos": [0, 0, 1] },
+    { "part": "block", "pos": [1, 0, 1] },
+    { "part": "block", "pos": [0, 0, 2] },
+    { "part": "block", "pos": [1, 0, 2] },
+    { "part": "seat", "pos": [0, 1, 1] },
+    { "part": "engine", "pos": [1, 1, 1] },
+    { "part": "wheel", "pos": [-1, 0, 0] },
+    { "part": "wheel", "pos": [2, 0, 0] },
+    { "part": "wheel", "pos": [-1, 0, 2] },
+    { "part": "wheel", "pos": [2, 0, 2] },
+    { "part": "detacher", "pos": [0, 0, 3], "rot": 0, "button": 1 },
+    { "part": "block", "pos": [0, 0, 4] },
+    { "part": "block", "pos": [1, 0, 4] },
+    { "part": "block", "pos": [0, 0, 5] },
+    { "part": "block", "pos": [1, 0, 5] },
+    { "part": "wheel", "pos": [-1, 0, 4] },
+    { "part": "wheel", "pos": [2, 0, 4] },
+    { "part": "wheel", "pos": [-1, 0, 5] },
+    { "part": "wheel", "pos": [2, 0, 5] },
+    { "part": "plate", "pos": [0, 1, 4] },
+    { "part": "plate", "pos": [1, 1, 4] },
+    { "part": "plate", "pos": [0, 1, 5] },
+    { "part": "plate", "pos": [1, 1, 5] }
+  ]
+}

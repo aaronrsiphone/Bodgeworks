@@ -60,6 +60,27 @@ static func create(id: String, def: Dictionary) -> Node3D:
 		Kit.hardpoint(root, Vector3(0, 0, 0.66), Vector3.BACK, 0.34)
 		return root
 
+	# The Hinge: its box (front half of the cell) comes from "shape"; on top of it the
+	# orange pin the tray swings round, with two knuckles holding it. The pin runs
+	# left-right (the part's local x), at the "anchor" from parts.json.
+	if id == "hinge":
+		var h: Dictionary = def.hinge
+		var a: Array = h.get("anchor", [0, 0.5, 0])
+		var at := Vector3(a[0], a[1], a[2])
+		root.add_child(box(Vector3(0.98, 0.98, 0.48), Vector3(0, 0, -0.25), color))
+		root.add_child(cylinder(0.07, 1.02, Color("#e8a33d"), Vector3(0, 0, PI / 2), at))
+		for x: float in [-0.34, 0.34]:
+			root.add_child(box(Vector3(0.2, 0.24, 0.2), Vector3(x, at.y - 0.12, at.z), Color("#5a6270")))
+		return root
+
+	# The Detacher: a coupling with an orange seam where it splits, and a button on
+	# the front face you press to let go.
+	if id == "detacher":
+		root.add_child(box(Vector3(0.98, 0.98, 0.98), Vector3(0, 0, 0), color))
+		root.add_child(box(Vector3(1.0, 1.0, 0.16), Vector3(0, 0, 0), Color("#5a6270")))
+		root.add_child(cylinder(0.12, 0.1, Color("#d94f3d"), Vector3(PI / 2, 0, 0), Vector3(0, 0, -0.5)))
+		return root
+
 	# Thin parts (plates, walls, trays) look exactly like their collision boxes.
 	# The first box is the main piece; the rest (like a tray's rim) are a bit darker.
 	if def.has("shape"):

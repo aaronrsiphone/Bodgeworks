@@ -55,6 +55,8 @@ DRIVE_SCENARIOS=(
 	"hopper kick"
 	"crane winch"
 	"grapple_buggy grapple"
+	"tipper tip"
+	"tractor detach"
 )
 
 # The island (world/island.tscn): every starter blueprint has to get about.

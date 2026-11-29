@@ -151,6 +151,26 @@
     "color": "#d9432f",
     "winch": { "force": 8000, "rope": 15, "reel_speed": 4, "pay_speed": 0, "shoot_speed": 30, "grab_world": true }
   },
+  "_joint_comment": "Hinge and Detacher: parts that let pieces of a vehicle MOVE apart. The Hinge's edges are joints, not glue: everything joined through it swings round the hinge's pin (a tipper tray, a ramp). It joins on its front, top, bottom and side faces (its box fills the front half of its cell, so nothing behind it can glue on). The pin runs along the part's left-right direction (its local x); turn the part to point the pin other ways. anchor is where the pin is, in metres from the middle of its cell; lower and upper are how far it can swing, in degrees from where you built it (lower can be a little negative). Wire it to a button and hold the button: the motor swings it up at speed (rad/s) with at most torque (N·m), using drain charge per second; let go and it comes back down at lower_speed (0 = it stays put). Unwired, it swings freely within its limits. The Detacher is the opposite: glue until you press its button, then every joint through it lets go (drop a trailer, release cargo) and the detacher itself pops loose.",
+  "hinge": {
+    "name": "Hinge",
+    "description": "Things joined through it can swing, like a tipper tray. Wire it to a button: hold to lift, let go to come back down.",
+    "mass": 12,
+    "buoyancy": 20,
+    "color": "#7a828e",
+    "shape": [
+      { "size": [1, 1, 0.5], "offset": [0, 0, -0.25] }
+    ],
+    "hinge": { "anchor": [0, 0.5, 0], "axis": [1, 0, 0], "speed": 0.9, "lower_speed": 0.35, "torque": 9000, "lower": 0, "upper": 80, "drain": 4 }
+  },
+  "detacher": {
+    "name": "Detacher",
+    "description": "Wire it to a button. Press it and everything joined through this part lets go.",
+    "mass": 12,
+    "buoyancy": 20,
+    "color": "#e8762b",
+    "detacher": {}
+  },
   "_body_comment": "Body parts: big pieces that take up several cells (footprint). The Submarine Hull, Plane Body and Helicopter Cabin each come complete: a seat, an electric motor and a battery are built in (the same numbers as a Seat, an Electric Motor and a Battery part). Built in, they're lighter than the separate parts: together they add 80 kg, what one Electric Motor weighs on its own, and that weight is spread over the whole body so it doesn't lean. Add wheels, propellers or wings and it goes, with no motor stuck on the outside. You can still add more Electric Motors or Batteries for more power or charge. The Tail Boom is just a beam. The hull's last shape box is its keel: \"density\": 30 makes it 30 times heavier for its size, so the sub's weight sits low and it doesn't roll over in turns. The shape boxes follow the model roughly, so things you stick on touch it where you'd expect. A big part's pos is its front-left-bottom cell; the rest of it goes right, up and back from there.",
   "sub_hull": {
     "name": "Submarine Hull",
