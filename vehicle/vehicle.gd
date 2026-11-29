@@ -173,6 +173,9 @@ func _compile(drop_loose: bool) -> void:
 
 	# The battery: parts on the main body, or joined to it through hinges (a
 	# battery bolted to a tipper tray still counts; a detached trailer's doesn't).
+	# KNOWN BUG, LEFT IN ON PURPOSE (see CLAUDE.md, "Bugs left in on purpose"):
+	# this counts BOTH ends of EVERY hinge, not just hinges that lead back to the
+	# main body. Don't fix it unless Aaron asks.
 	var wired := {self: true}
 	for j in compiled.joints:
 		wired[j.a] = true
