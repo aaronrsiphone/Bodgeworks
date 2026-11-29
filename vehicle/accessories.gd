@@ -3,6 +3,9 @@ extends RefCounted
 ##   spring  -> kick the ground or a crate
 ##   winch   -> let a hook out on a rope, grab things, reel them in
 ##   ballast -> flood a tank to sink, blow it to come up
+##   hinge   -> swing parts joined through it: hold the button to lift, let go to
+##              come back down (an unwired hinge swings freely)
+##   detacher-> let go of every joint through it, so the vehicle comes apart
 ## (Propellers and wheels can be wired to a button too: they run while it's held.
 ## The ForceModel does that, from Vehicle.held.)
 ##
@@ -10,6 +13,11 @@ extends RefCounted
 ## that button gets activated in the next physics tick. To add a new kind of
 ## button part: add its behaviour name to PartCatalog.BUTTON_BEHAVIOURS and write
 ## an _activate_<name>(part) function below. That's all.
+##
+## Every part knows the rigid body it sits on (p.body): a spring on a tipper tray
+## kicks from the tray, a winch's hook hangs from wherever the winch ended up.
+## A Detacher is special: splitting the vehicle rebuilds it, so the split waits
+## until the end of the tick, after everything else has had its turn.
 ##
 ## No class_name on purpose (see the gotcha in CLAUDE.md): use
 ## const Accessories := preload("res://vehicle/accessories.gd").
@@ -19,22 +27,31 @@ const LAYER_WORLD := 1
 const LAYER_PROPS := 2
 const LAYER_VEHICLES := 4
 
+## How hard a hinge motor chases its speed (per second). Bigger = snappier.
+const HINGE_GAIN := 30.0
+
 ## Accessory buttons: button number (1-3) -> the parts wired to it.
 var buttons := {}
 var winches: Array[Dictionary] = [] # winch and grappling hook parts (see "winches" below)
 var springs: Array[Dictionary] = []
 var ballasts: Array[Dictionary] = []
-
+var hinges: Array[Dictionary] = [] # motorized ones (wired to a button)
 var _pressed: Array[int] = []
-var _body: RigidBody3D # the body the accessory parts are on
-var _v: Node # the Vehicle: held buttons, battery charge
+var _pending_detach: Array[int] = [] # detachers whose button was pressed this tick
+var _v: Node # the Vehicle: held buttons, battery charge, bodies, splitting
 
 
 ## Sets up the button parts. Wheels wired to a button are listed as their wheel
-## (p.wheel, from the ForceModel), like they always were.
-func setup(v: Node, body: RigidBody3D, parts: Array[Dictionary]) -> void:
+## (p.wheel, from the ForceModel), like they always were. Returns every node made
+## (hooks, ropes), so the Vehicle can free them when it recompiles.
+func setup(v: Node, parts: Array[Dictionary]) -> Array:
 	_v = v
-	_body = body
+	buttons = {}
+	winches = []
+	springs = []
+	ballasts = []
+	hinges = []
+	var made: Array = []
 	for p in parts:
 		if p.has("wheel"):
 			if p.button > 0:
@@ -49,10 +66,15 @@ func setup(v: Node, body: RigidBody3D, parts: Array[Dictionary]) -> void:
 			ballasts.append(p)
 		if def.has("winch"):
 			_add_winch(p)
+			made.append(p.hook)
+			made.append(p.rope)
+		if def.has("hinge") and p.button > 0:
+			hinges.append(p)
 		if p.button > 0 and PartCatalog.uses_button(def):
 			if not buttons.has(p.button):
 				buttons[p.button] = []
 			buttons[p.button].append(p)
+	return made
 
 
 ## Press accessory button n (1-3). Safe to call any time; the work happens in the physics tick.
@@ -78,7 +100,8 @@ func button_summary() -> Array[String]:
 	return out
 
 
-## Every physics tick: fire pressed buttons, then run springs, winches and ballast.
+## Every physics tick: fire pressed buttons, then run springs, winches, ballast and
+## hinge motors. Detachers go last: letting go rebuilds the whole vehicle.
 func step(delta: float) -> void:
 	for n in _pressed:
 		for p in buttons[n]:
@@ -90,6 +113,10 @@ func step(delta: float) -> void:
 		_animate_spring(p, delta)
 	_run_winches(delta)
 	_run_ballast(delta)
+	_run_hinges(delta)
+	for gid in _pending_detach:
+		_v.split_at(gid)
+	_pending_detach.clear()
 
 
 ## Spring: shoot the foot out along the part's facing. If it hits the ground,
@@ -101,13 +128,14 @@ func _activate_spring(p: Dictionary) -> void:
 	var s: Dictionary = p.def.spring
 	p.cooldown_left = float(s.get("cooldown", 1.0))
 	p.kick_time = 0.0
-	var at := _body.to_global(p.pos)
-	var dir: Vector3 = _body.global_basis * (p.basis * Vector3.FORWARD)
+	var body: RigidBody3D = p.body
+	var at := body.to_global(p.pos)
+	var dir: Vector3 = body.global_basis * (p.basis * Vector3.FORWARD)
 	# Look from the middle of the part to past its face, as far as the foot reaches.
 	var query := PhysicsRayQueryParameters3D.create(at, at + dir * (CELL * 0.5 + float(s.get("reach", 1.0))))
 	query.collision_mask = LAYER_WORLD | LAYER_PROPS | LAYER_VEHICLES
-	query.exclude = [_body.get_rid()] # don't kick ourselves
-	var hit := _body.get_world_3d().direct_space_state.intersect_ray(query)
+	query.exclude = _all_vehicle_rids(body) # don't kick ourselves
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return # kicked thin air: looks fun, does nothing
 	var impulse := float(s.get("impulse", 4000))
@@ -117,7 +145,18 @@ func _activate_spring(p: Dictionary) -> void:
 		# otherwise a 40 kg crate would leave at 100 m/s.
 		impulse = minf(impulse, other.mass * float(s.get("kick_speed", 12)))
 		other.apply_impulse(dir * impulse, hit.position - other.global_position)
-	_body.apply_impulse(-dir * impulse, at - _body.global_position)
+	body.apply_impulse(-dir * impulse, at - body.global_position)
+
+
+## The physics IDs of every body of this vehicle, for "don't hit ourselves" rays
+## and hooks (the vehicle may be several bodies now: see Vehicle.bodies).
+func _all_vehicle_rids(except: RigidBody3D) -> Array:
+	var out: Array = []
+	for b in _v.bodies:
+		if is_instance_valid(b) and b != except:
+			out.append(b.get_rid())
+	out.append(except.get_rid())
+	return out
 
 
 func _animate_spring(p: Dictionary, delta: float) -> void:
@@ -137,7 +176,6 @@ func _animate_spring(p: Dictionary, delta: float) -> void:
 	if coil:
 		coil.scale.z = 1.0 + stretch / 0.55
 
-
 # --- ballast tanks ---------------------------------------------------------------
 
 ## Ballast: each press swaps between "fill with water" and "blow the water out".
@@ -155,6 +193,55 @@ func _run_ballast(delta: float) -> void:
 		p.flood = move_toward(p.get("flood", 0.0), target, delta / maxf(float(b.get("fill_time", 3)), 0.1))
 		p.buoyancy = lerpf(dry, float(b.get("flooded_buoyancy", 0)), p.flood)
 
+# --- hinge motors ----------------------------------------------------------------
+# A hinge wired to a button: hold the button and the motor swings it up at its
+# "speed"; let go and it comes back down at "lower_speed" (0 = it holds where it
+# is). Godot's hinge joint has no motor, so this pushes the two bodies round the
+# pin with a torque, like the winch rope pulls with a force: a servo that chases
+# the wanted turning speed, never pushing harder than the part's "torque".
+
+func _run_hinges(delta: float) -> void:
+	for p in hinges:
+		var rec = p.get("joint_rec")
+		if rec == null or not is_instance_valid(rec.a) or not is_instance_valid(rec.b):
+			continue # glued into one island (nothing swings), or its body is gone
+		var held_down: bool = p.button > 0 and _v.held[p.button] and _v.charge > 0.0
+		var target := 0.0
+		if held_down:
+			target = rec.raise * rec.speed
+			if rec.drain > 0.0:
+				_v.charge = maxf(_v.charge - rec.drain * delta, 0.0)
+		elif rec.lower_speed > 0.0:
+			target = -rec.raise * rec.lower_speed
+		_drive_joint(rec, target)
+
+
+## Push the two bodies round the pin until they turn at omega_target (radians per
+## second, + = the swinging body's right-hand turn round the axis).
+func _drive_joint(rec: Dictionary, omega_target: float) -> void:
+	var a: RigidBody3D = rec.a
+	var b: RigidBody3D = rec.b
+	var axis: Vector3 = a.global_basis * rec.axis
+	var spin: float = (b.angular_velocity - a.angular_velocity).dot(axis)
+	# How hard it is to turn the two bodies round the pin (their combined heft).
+	var heft := _inertia_round(a, axis) * _inertia_round(b, axis) \
+		/ maxf(_inertia_round(a, axis) + _inertia_round(b, axis), 1e-6)
+	var torque := clampf((omega_target - spin) * heft * HINGE_GAIN, -rec.torque, rec.torque)
+	b.apply_torque(axis * torque)
+	a.apply_torque(-axis * torque)
+
+
+## How hard one body resists turning round this axis (kg m²).
+static func _inertia_round(body: RigidBody3D, axis: Vector3) -> float:
+	var al: Vector3 = body.global_basis.inverse() * axis
+	return maxf(al.dot(al * body.inertia), 1.0)
+
+# --- detachers -------------------------------------------------------------------
+
+## A Detacher: remember it, and let go at the end of the tick (splitting the
+## vehicle rebuilds it, so it can't happen while buttons are still being handed out).
+func _activate_detacher(p: Dictionary) -> void:
+	_pending_detach.append(p.gid)
 
 # --- winches and grappling hooks ------------------------------------------------
 # A winch part has a rope with a hook on the end. Both kinds work the same way:
@@ -178,6 +265,7 @@ const LATCH_IGNORE := 1.0 # after letting go, don't grab the same thing again fo
 
 func _add_winch(p: Dictionary) -> void:
 	var w: Dictionary = p.def.winch
+	var body: RigidBody3D = p.body
 	p["anchor"] = p.pos + p.basis * Vector3.FORWARD * (CELL * 0.5) # the rope comes out of the front face
 	p["rope_max"] = float(w.get("rope", 8.0))
 	p["force"] = float(w.get("force", 6000.0))
@@ -211,8 +299,10 @@ func _add_winch(p: Dictionary) -> void:
 	shape.shape = ball
 	hook.add_child(shape)
 	hook.add_child(PartVisuals.hook_model(p.grab_world))
-	_body.add_child(hook)
-	hook.add_collision_exception_with(_body) # never catch our own vehicle
+	body.add_child(hook)
+	for b in _v.bodies: # never catch any piece of our own vehicle
+		if is_instance_valid(b):
+			hook.add_collision_exception_with(b)
 	p["hook"] = hook
 	# The rope: a thin orange stick stretched from the part to the hook every frame.
 	var rope := MeshInstance3D.new()
@@ -227,7 +317,7 @@ func _add_winch(p: Dictionary) -> void:
 	rope.material_override = Kit.paint(Kit.ORANGE)
 	rope.top_level = true
 	rope.visible = false
-	_body.add_child(rope)
+	body.add_child(rope)
 	p["rope"] = rope
 	p["drum"] = p.root.find_child("Drum", true, false)
 	_stow(p)
@@ -242,8 +332,9 @@ func _activate_winch(p: Dictionary) -> void:
 
 func _run_winches(delta: float) -> void:
 	for p in winches:
+		var body: RigidBody3D = p.body
 		var hook: RigidBody3D = p.hook
-		var anchor := _body.to_global(p.anchor)
+		var anchor := body.to_global(p.anchor)
 		var reeling := false
 		if p.press_time >= 0.0:
 			if _v.held[p.button]:
@@ -258,7 +349,7 @@ func _run_winches(delta: float) -> void:
 		match p.state:
 			"home":
 				# Parked on the part: carry the hook along with the vehicle.
-				hook.global_transform = Transform3D(_body.global_basis * p.basis, anchor)
+				hook.global_transform = Transform3D(body.global_basis * p.basis, anchor)
 				p.tension = 0.0
 				continue
 			"out":
@@ -285,11 +376,12 @@ func _run_winches(delta: float) -> void:
 
 ## A quick tap: let the hook out, let go of what it's holding, or bring it home.
 func _tap_winch(p: Dictionary, anchor: Vector3) -> void:
+	var body: RigidBody3D = p.body
 	var hook: RigidBody3D = p.hook
 	match p.state:
 		"home":
-			var dir: Vector3 = _body.global_basis * (p.basis * Vector3.FORWARD)
-			_free_hook(p, anchor + dir * 0.3, _body.linear_velocity + dir * p.shoot_speed)
+			var dir: Vector3 = body.global_basis * (p.basis * Vector3.FORWARD)
+			_free_hook(p, anchor + dir * 0.3, body.linear_velocity + dir * p.shoot_speed)
 			# A grappling hook flies with all its rope; a winch lets it down bit by bit.
 			p.length = p.rope_max if p.shoot_speed > 0.0 else 0.3
 			p.homing = false
@@ -303,8 +395,9 @@ func _tap_winch(p: Dictionary, anchor: Vector3) -> void:
 
 ## Stop holding: the hook hangs free on the rope again (and won't grab the same thing straight away).
 func _let_go(p: Dictionary) -> void:
+	var body: RigidBody3D = p.body
 	var target = p.target if p.target != null and is_instance_valid(p.target) else null
-	p.ignore = target if target != null else _body # the vehicle's own body stands for "the ground"
+	p.ignore = target if target != null else body # the vehicle's own body stands for "the ground"
 	p.ignore_left = LATCH_IGNORE
 	var vel: Vector3 = target.linear_velocity if target != null else Vector3.ZERO
 	_free_hook(p, p.hook.global_position, vel)
@@ -314,29 +407,30 @@ func _let_go(p: Dictionary) -> void:
 
 ## Did the hook touch something it can hold on to?
 func _try_latch(p: Dictionary, anchor: Vector3) -> void:
+	var body: RigidBody3D = p.body
 	var hook: RigidBody3D = p.hook
 	var touching := hook.get_colliding_bodies()
 	# What it just let go of stays ignored until the hook has stopped touching it,
 	# so a hook lying on the ground (or on the crate it dropped) doesn't grab it again.
 	if p.ignore != null and p.ignore_left <= 0.0:
-		var still := touching.any(func(b): return b == p.ignore or (p.ignore == _body and not b is RigidBody3D))
+		var still := touching.any(func(b): return b == p.ignore or (p.ignore == body and not b is RigidBody3D))
 		if not still:
 			p.ignore = null
-	for body in touching:
-		if body == _body:
+	for b in touching:
+		if b == body:
 			continue
-		var is_ground := not body is RigidBody3D
+		var is_ground := not b is RigidBody3D
 		if is_ground and not p.grab_world:
 			continue # a winch hook just rests on the ground
-		if p.ignore != null and p.ignore == (_body if is_ground else body):
+		if p.ignore != null and p.ignore == (body if is_ground else b):
 			continue
 		var at := hook.global_position
 		if is_ground:
 			p.target = null
 			p.world_point = at
 		else:
-			p.target = body
-			p.target_local = body.to_local(at)
+			p.target = b
+			p.target_local = b.to_local(at)
 		p.length = clampf(anchor.distance_to(at), ROPE_MIN, p.rope_max)
 		p.state = "latched"
 		hook.freeze = true # it now rides on what it caught
@@ -385,6 +479,7 @@ func _rope_end(p: Dictionary) -> Vector3:
 ## The rope pulls only when it's stretched past its length: a spring that pulls
 ## harder the more it's stretched, plus damping so it doesn't boing up and down.
 func _pull_rope(p: Dictionary, anchor: Vector3) -> void:
+	var body: RigidBody3D = p.body
 	p.tension = 0.0
 	var end := _rope_end(p)
 	var other: RigidBody3D = p.hook if p.state == "out" else p.target
@@ -392,13 +487,13 @@ func _pull_rope(p: Dictionary, anchor: Vector3) -> void:
 	if d <= p.length or d < 0.001:
 		return # slack
 	var n := (end - anchor) / d # along the rope, from the part to the hook
-	var v_here := _body.linear_velocity + _body.angular_velocity.cross(anchor - _body.global_position)
+	var v_here := body.linear_velocity + body.angular_velocity.cross(anchor - body.global_position)
 	var v_there := Vector3.ZERO
 	# Pulling two things together: the lighter one decides how stiff the rope needs to be.
-	var m := _body.mass
+	var m := body.mass
 	if other != null:
 		v_there = other.linear_velocity + other.angular_velocity.cross(end - other.global_position)
-		m = _body.mass * other.mass / (_body.mass + other.mass)
+		m = body.mass * other.mass / (body.mass + other.mass)
 	var w := TAU * ROPE_HZ
 	var tension: float = m * w * w * (d - p.length) + 2.0 * m * w * (v_there - v_here).dot(n)
 	tension = maxf(tension, 0.0) # ropes pull, they never push
@@ -407,7 +502,7 @@ func _pull_rope(p: Dictionary, anchor: Vector3) -> void:
 		# The winch can't hold that much: it slips and lets out a bit of rope.
 		p.length = maxf(p.length, d - p.force / (m * w * w))
 	p.tension = tension
-	_body.apply_force(n * tension, anchor - _body.global_position)
+	body.apply_force(n * tension, anchor - body.global_position)
 	if other != null:
 		other.sleeping = false
 		other.apply_force(-n * tension, end - other.global_position)
@@ -416,6 +511,7 @@ func _pull_rope(p: Dictionary, anchor: Vector3) -> void:
 ## Every frame: stretch the ropes from their parts to their hooks, turn the drums.
 func update_looks() -> void:
 	for p in winches:
+		var body: RigidBody3D = p.body
 		var rope: MeshInstance3D = p.rope
 		rope.visible = p.state != "home"
 		if p.drum:
@@ -423,7 +519,7 @@ func update_looks() -> void:
 			p.drum.rotation.x = -p.length * 4.0
 		if not rope.visible:
 			continue
-		var from: Vector3 = _body.get_global_transform_interpolated() * p.anchor
+		var from: Vector3 = body.get_global_transform_interpolated() * p.anchor
 		var to: Vector3 = p.hook.get_global_transform_interpolated().origin
 		var span := to - from
 		if span.length() < 0.01:

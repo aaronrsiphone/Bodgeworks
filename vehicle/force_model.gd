@@ -75,8 +75,6 @@ var hovering := false # true while the propellers are flying the vehicle (see _r
 var _cyclic_arm := Vector3.ZERO
 var _steer_angle := 0.0
 var _lift_armed := false # hovering starts the first time you press W (or a wired propeller's button)
-var _spring := 0.0
-var _damper := 0.0
 # Worked out in drive() and used again in push_rest() in the same tick.
 var _powered := false
 var _push_per_weight := 0.0
@@ -85,10 +83,23 @@ var _delivered := 0.0
 
 
 ## Sorts the compiled parts into wheels, propellers and wings, and adds up the motors.
-## com is the centre of mass (wheels in front of it steer).
-func setup(parts: Array[Dictionary], com: Vector3, total_mass: float) -> void:
+## main is the body the player drives (the seat's island); com is its centre of mass
+## (wheels in front of it steer). Wheels keep working on whichever body they're on
+## (a trailer still rolls and bounces), but only the main island's are driven,
+## braked and steered, and only its propellers push: a piece that comes off stops
+## being driven. Wings, buoyancy and drag work everywhere.
+func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
+	# A recompile (a Detacher letting go) sets up again: start from scratch.
+	wheels = []
+	thrusters = []
+	wings = []
+	engine_force = 0.0
+	engine_power = 0.0
+	has_seat = false
+	_cyclic_arm = Vector3.ZERO
 	for p in parts:
 		var def: Dictionary = p.def
+		var mine: bool = p.body == main
 		if def.has("wheel"):
 			var w: Dictionary = def.wheel
 			var wheel := {
@@ -98,37 +109,41 @@ func setup(parts: Array[Dictionary], com: Vector3, total_mass: float) -> void:
 				"command": 0.0, # -1..1, what it's told to do this tick
 				"drive": 0.0, # its share of the engine push this tick (N)
 				"pos": p.pos,
+					"body": p.body, # the rigid body this wheel hangs from
+				"driven": mine, # on the main island: W/S, the brake and steering reach it
 				"radius": float(w.radius),
 				"travel": float(w.travel),
 				"grip": float(w.get("grip", 1.0)),
-				"steers": p.pos.z < com.z - 0.1, # wheels in front of the middle steer
+				"steers": mine and p.pos.z < com.z - 0.1, # wheels in front of the middle steer
 				"visual": p.visual,
 				"spin": 0.0,
 				"grounded": false,
 				"hit": {},
 				"ray_from": Vector3.ZERO,
+				"spring": 0.0, "damper": 0.0, "peers": 1, # its suspension, tuned per body below
 			}
 			wheels.append(wheel)
 			p["wheel"] = wheel
 			continue
-		if def.has("seat"):
-			has_seat = true
-		if def.has("engine"):
-			engine_force += float(def.engine.force)
-			engine_power += float(def.engine.get("power", 0))
-		if def.has("thrust"):
-			p["thrust"] = float(def.thrust.force)
-			p["swivel"] = deg_to_rad(float(def.thrust.get("steer", 0)))
-			p["air"] = float(def.thrust.get("air", 1.0))
-			p["water"] = float(def.thrust.get("water", 1.0))
-			p["grip"] = 0.0 # how well it can push right now, set every tick
-			p["push"] = 0.0 # newtons this tick, decided by _run_propellers
-			p["budget_weight"] = 0.0 # its share of the power budget this tick
-			# Cyclic: how far (degrees) it can tilt its push, like a helicopter's main rotor
-			# tilting to keep level. Stored as the sine: the most sideways push per newton.
-			p["cyclic"] = sin(deg_to_rad(float(def.thrust.get("cyclic", 0))))
-			p["side"] = Vector3.ZERO # the tilted (sideways) part of its push this tick (N)
-			thrusters.append(p)
+		if mine:
+			if def.has("seat"):
+				has_seat = true
+			if def.has("engine"):
+				engine_force += float(def.engine.force)
+				engine_power += float(def.engine.get("power", 0))
+			if def.has("thrust"):
+				p["thrust"] = float(def.thrust.force)
+				p["swivel"] = deg_to_rad(float(def.thrust.get("steer", 0)))
+				p["air"] = float(def.thrust.get("air", 1.0))
+				p["water"] = float(def.thrust.get("water", 1.0))
+				p["grip"] = 0.0 # how well it can push right now, set every tick
+				p["push"] = 0.0 # newtons this tick, decided by _run_propellers
+				p["budget_weight"] = 0.0 # its share of the power budget this tick
+				# Cyclic: how far (degrees) it can tilt its push, like a helicopter's main rotor
+				# tilting to keep level. Stored as the sine: the most sideways push per newton.
+				p["cyclic"] = sin(deg_to_rad(float(def.thrust.get("cyclic", 0))))
+				p["side"] = Vector3.ZERO # the tilted (sideways) part of its push this tick (N)
+				thrusters.append(p)
 		if def.has("wing"):
 			p["area"] = float(def.wing.get("area", 1.0))
 			p["lift"] = float(def.wing.get("lift", 1.0))
@@ -142,12 +157,23 @@ func setup(parts: Array[Dictionary], com: Vector3, total_mass: float) -> void:
 	if _cyclic_arm.length() < 0.1:
 		_cyclic_arm = Vector3.ZERO # no tilting rotor, or one right at the middle: keep the body flat
 
-	# Self-tuning suspension: soft enough to soak up bumps, stiff enough to carry the weight.
-	if not wheels.is_empty():
-		var travel: float = wheels[0].travel
-		var load_per_wheel := total_mass * GRAVITY / wheels.size()
-		_spring = load_per_wheel / (travel * 0.45)
-		_damper = 2.0 * 0.5 * sqrt(_spring * total_mass / wheels.size())
+	# Self-tuning suspension, one set per body: soft enough to soak up bumps, stiff
+	# enough to carry that body's weight on its own wheels.
+	var by_body := {}
+	for w in wheels:
+		if not by_body.has(w.body):
+			by_body[w.body] = []
+		by_body[w.body].append(w)
+	for b in by_body:
+		var group: Array = by_body[b]
+		var load_per_wheel: float = b.mass * GRAVITY / group.size()
+		var travel: float = group[0].travel
+		var spring := load_per_wheel / (travel * 0.45)
+		var damper := 2.0 * 0.5 * sqrt(spring * b.mass / group.size())
+		for w in group:
+			w.spring = spring
+			w.damper = damper
+			w.peers = group.size()
 
 
 ## True for a boat that can't move on land: no wheels, and every propeller is a water
@@ -164,9 +190,7 @@ func water_only() -> bool:
 ## First half of the tick: the power budget, and the wheels.
 ## v is the Vehicle (throttle, steer, brake, held, charge).
 func drive(v: Node, body: RigidBody3D, delta: float) -> void:
-	var up := body.global_basis.y
 	var forward := -body.global_basis.z
-	var com_global := body.to_global(body.center_of_mass)
 	var speed := body.linear_velocity.dot(forward)
 	_powered = engine_power > 0.0 and has_seat and v.charge > 0.0 # flat battery = no push
 
@@ -185,9 +209,10 @@ func drive(v: Node, body: RigidBody3D, delta: float) -> void:
 		budget = minf(engine_force, engine_power / maxf(going_with, 0.1))
 
 	# What each wheel is told to do (-1..1): W/S, or full power while its button is
-	# held if it's wired. Propellers are decided by _run_propellers.
+	# held if it's wired. Wheels that aren't on the main island are told nothing: a
+	# detached trailer isn't driven. Propellers are decided by _run_propellers.
 	for w in wheels:
-		w.command = _command(v, w)
+		w.command = _command(v, w) if w.driven else 0.0
 
 	# Every wheel on the ground and every working propeller shares that one budget,
 	# so ten propellers on one engine don't give ten times the push.
@@ -196,7 +221,7 @@ func drive(v: Node, body: RigidBody3D, delta: float) -> void:
 	# A water propeller is (air 0, water 1); an air propeller is the other way round.
 	var weight_total := 0.0
 	for w in wheels:
-		w.grounded = _wheel_ray(body, w).size() > 0
+		w.grounded = _wheel_ray(w).size() > 0
 		if w.grounded and w.command != 0.0:
 			weight_total += 1.0
 	for t in thrusters:
@@ -212,23 +237,28 @@ func drive(v: Node, body: RigidBody3D, delta: float) -> void:
 		w.drive = _push_per_weight * w.command if w.grounded else 0.0
 		_delivered += absf(w.drive)
 	_left_for_propellers = maxf(budget - _delivered, 0.0) if _powered else 0.0
-	_apply_wheels(v, body, delta, up, com_global)
+	_apply_wheels(v, delta)
 
 
 ## Second half of the tick: propellers and wings. Returns the push (N) that went
 ## somewhere this tick (wheels and propellers), for the battery.
 func fly(v: Node, body: RigidBody3D, delta: float) -> float:
-	var com_global := body.to_global(body.center_of_mass)
 	# Propellers: the control allocator shares the wanted push and turn between them.
 	_delivered += _run_propellers(v, body, _push_per_weight if _powered else 0.0, _left_for_propellers, delta)
-	_apply_wings(body, com_global)
+	_apply_wings()
 	return _delivered
 
 
-## Last of the tick: water (buoyancy and drag) and air drag.
-func drag(body: RigidBody3D, parts: Array[Dictionary]) -> void:
-	_apply_water(body, parts, body.to_global(body.center_of_mass))
-	body.apply_central_force(-body.linear_velocity * body.linear_velocity.length() * AIR_DRAG)
+## Last of the tick: water (buoyancy and drag) and air drag, on every body.
+func drag(_main: RigidBody3D, parts: Array[Dictionary]) -> void:
+	var by_body := {}
+	for p in parts:
+		if not by_body.has(p.body):
+			by_body[p.body] = []
+		by_body[p.body].append(p)
+	for b in by_body:
+		_apply_water(b, by_body[b], b.to_global(b.center_of_mass))
+		b.apply_central_force(-b.linear_velocity * b.linear_velocity.length() * AIR_DRAG)
 
 
 ## What a wheel is told to do this tick, -1..1: W/S, or, if it's wired to a button
@@ -482,7 +512,8 @@ func _aim_propeller(t: Dictionary, center_of_mass: Vector3, turn: float) -> Basi
 
 
 ## Casts the wheel's suspension ray. Returns the hit (empty if the wheel is in the air).
-func _wheel_ray(body: RigidBody3D, w: Dictionary) -> Dictionary:
+func _wheel_ray(w: Dictionary) -> Dictionary:
+	var body: RigidBody3D = w.body
 	var up := body.global_basis.y
 	var from := body.to_global(w.pos) + up * 0.5 # start a bit high so we still hit after a hard landing
 	var reach: float = 0.5 + w.radius + w.travel
@@ -494,14 +525,18 @@ func _wheel_ray(body: RigidBody3D, w: Dictionary) -> Dictionary:
 	return hit
 
 
-## Each wheel's w.drive is its share of the engine push (N), set in drive().
-func _apply_wheels(v: Node, body: RigidBody3D, delta: float, up: Vector3, com_global: Vector3) -> void:
+## Each wheel's w.drive is its share of the engine push (N), set in drive(). Every
+## wheel pushes on the body it hangs from: a trailer's wheels still carry it.
+func _apply_wheels(v: Node, delta: float) -> void:
 	if wheels.is_empty():
 		return
-	var mass_per_wheel := body.mass / wheels.size()
-	var creep := body.linear_velocity.dot(-body.global_basis.z) # the whole vehicle's speed forwards (m/s)
 
 	for w in wheels:
+		var body: RigidBody3D = w.body
+		var mass_per_wheel: float = body.mass / w.peers
+		var up := body.global_basis.y
+		var com_global := body.to_global(body.center_of_mass)
+		var creep := body.linear_velocity.dot(-body.global_basis.z) # this body's speed forwards (m/s)
 		var hit: Dictionary = w.hit # cast at the start of this tick
 		var from: Vector3 = w.ray_from
 		var dist_from_mount: float = w.radius + w.travel
@@ -513,7 +548,7 @@ func _apply_wheels(v: Node, body: RigidBody3D, delta: float, up: Vector3, com_gl
 
 			# Suspension spring + damper.
 			var compression: float = w.radius + w.travel - dist_from_mount
-			var load := maxf(_spring * compression - _damper * point_vel.dot(up), 0.0)
+			var load := maxf(w.spring * compression - w.damper * point_vel.dot(up), 0.0)
 			body.apply_force(up * load, contact - body.global_position)
 
 			# Tyre: drive forwards, grip sideways, limited by how hard it's pressed down.
@@ -524,9 +559,9 @@ func _apply_wheels(v: Node, body: RigidBody3D, delta: float, up: Vector3, com_gl
 			var v_side := point_vel.dot(right)
 
 			var long_force: float = w.drive - v_long * 15.0 # rolling resistance
-			if v.brake:
+			if v.brake and w.driven:
 				long_force = -v_long * mass_per_wheel / delta * 0.5
-			elif w.command == 0.0 and absf(creep) < PARK_SPEED:
+			elif w.command == 0.0 and w.driven and absf(creep) < PARK_SPEED:
 				# Parked: hold still like a light handbrake. Without this, a nose-heavy
 				# vehicle (a crane) creeps forwards, because the springs push along the
 				# tilted body. It only stops creeping forwards or backwards, not turning
@@ -551,10 +586,13 @@ func _apply_wheels(v: Node, body: RigidBody3D, delta: float, up: Vector3, com_gl
 
 
 ## Wings: lift and drag from the air flowing over each wing, pushed at the wing's
-## own position. So wings in front of the middle lift the nose, wings at the back
-## (a tail) keep the nose pointing where you're going, like the feathers on a dart.
-func _apply_wings(body: RigidBody3D, com_global: Vector3) -> void:
+## own position, on whichever body it's on. So wings in front of the middle lift
+## the nose, wings at the back (a tail) keep the nose pointing where you're going,
+## like the feathers on a dart.
+func _apply_wings() -> void:
 	for wg in wings:
+		var body: RigidBody3D = wg.body
+		var com_global := body.to_global(body.center_of_mass)
 		var at := body.to_global(wg.pos)
 		# Air only: under water the wing just acts like any other part (water drag).
 		var dry := 1.0 - submerged_at(body, at)
@@ -602,7 +640,7 @@ static func submerged_at(node: Node, point: Vector3, height := CELL, waters: Arr
 	return most
 
 
-func _apply_water(body: RigidBody3D, parts: Array[Dictionary], com_global: Vector3) -> void:
+func _apply_water(body: RigidBody3D, parts: Array, com_global: Vector3) -> void:
 	var waters := body.get_tree().get_nodes_in_group("water")
 	if waters.is_empty():
 		return

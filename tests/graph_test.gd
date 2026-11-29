@@ -17,6 +17,8 @@ func _initialize() -> void:
 	_test_main_island_matches_garage()
 	_test_compiler()
 	_test_mounts()
+	_test_hinges()
+	_test_detacher()
 	print("RESULT graph: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -150,6 +152,88 @@ func _test_compiler() -> void:
 	check(shapes.size() == 3, "one collider per box (3)")
 	check(body.inertia.x > 0.0 and body.inertia.y > body.inertia.x, "a long row spins round y harder than round x")
 	body.free()
+
+
+## A hinge between two blocks: the graph splits into rigid islands, the compiler
+## makes two bodies and one joint, and a part that comes off is kept (not dropped).
+func _test_hinges() -> void:
+	print("hinges")
+	# seat - block - hinge - block, in a row along z. The hinge's box fills the
+	# FRONT half of its cell, so the swing block has to be in front of it (-z).
+	var g: VehicleGraph = VehicleGraph.from_blueprint({"name": "tip", "parts": [
+		entry("seat", [0, 0, 3]),
+		entry("block", [0, 0, 2]),
+		entry("hinge", [0, 0, 1]),
+		entry("block", [0, 0, 0]),
+	]})
+	check(g.has_edge(1, 2) and g.has_edge(2, 3), "the hinge is joined to both blocks")
+	check(g.connected_islands().size() == 1, "all one piece in the garage's eyes (1 island)")
+	var islands := g.rigid_islands()
+	check(islands.size() == 2, "the hinge splits it into two rigid islands (%d)" % islands.size())
+	check(Array(islands[0]) == [0, 1, 2], "the hinge sits on the seat's island (the chassis)")
+	check(Array(islands[1]) == [3], "the swing block is its own island")
+
+	var body := RigidBody3D.new()
+	var out := AssemblyCompiler.compile(g, body)
+	check(out.parts.size() == 4, "every part is compiled (nothing dropped: it's all joined, through the hinge)")
+	check(out.bodies.size() == 2 and out.bodies[0] == body, "two bodies: the vehicle and the swing block")
+	check(out.part_body[3] != body and out.part_body[0] == body, "the swing block is on the other body")
+	for p in out.parts:
+		check(p.body == out.part_body[p.gid], "every part knows its body")
+	check(out.joints.size() == 1, "one hinge joint between the islands (%d)" % out.joints.size())
+	var j: Dictionary = out.joints[0]
+	check(j.a == body and j.b != body, "the joint runs from the chassis to the swing block")
+	check(j.axis == Vector3.RIGHT, "the pin points along the part's left-right (its local x)")
+	check(j.raise == 1.0, "raising lifts the swing block, which sits in front of the pin")
+	check(is_equal_approx(j.lo, 0.0) and is_equal_approx(j.hi, deg_to_rad(80.0)), "it swings from 0 to 80 degrees (from parts.json)")
+	# The pin is at the top of the hinge's cell, the same point in both bodies' frames
+	# once you put the bodies' grid shifts back.
+	var sa: Vector3 = j.a.get_meta(AssemblyCompiler.SHIFT_META)
+	var sb: Vector3 = j.b.get_meta(AssemblyCompiler.SHIFT_META)
+	var pin_a: Vector3 = j.anchor_a + sa
+	check(pin_a.distance_to(j.anchor_b + sb) < 0.001 and absf(pin_a.y - 0.5) < 0.001 and absf(pin_a.z - 1.0) < 0.001,
+		"the pin is at the top of the hinge's cell (0.5 up, z 1.0), the same spot in both frames")
+
+	# Two hinges between the same islands: two joints, like a wide tipper tray.
+	var wide: VehicleGraph = VehicleGraph.from_blueprint({"parts": [
+		entry("seat", [0, 0, 3]),
+		entry("block", [0, 0, 2]),
+		entry("block", [1, 0, 2]),
+		entry("hinge", [0, 0, 1]),
+		entry("hinge", [1, 0, 1]),
+		entry("block", [0, 0, 0]),
+		entry("block", [1, 0, 0]),
+	]})
+	var wout := AssemblyCompiler.compile(wide, body)
+	check(wout.joints.size() == 2, "two hinges make two joints (%d)" % wout.joints.size())
+
+	# drop_loose = false keeps islands that aren't joined to the vehicle at all
+	# (what a Detacher press needs: the pieces it makes aren't joined any more).
+	var loose: VehicleGraph = VehicleGraph.from_blueprint({"parts": [
+		entry("seat", [0, 0, 0]),
+		entry("block", [9, 0, 0]),
+	]})
+	var dout := AssemblyCompiler.compile(loose, body, false)
+	check(dout.parts.size() == 2 and dout.bodies.size() == 2 and dout.left_behind == 0,
+		"drop_loose = false keeps the stray block as its own body")
+	body.free() # frees the extra bodies hanging under it too
+
+
+## A detacher: glue until its edges are removed, then the graph comes apart.
+func _test_detacher() -> void:
+	print("detacher")
+	var g: VehicleGraph = VehicleGraph.from_blueprint({"name": "tractor", "parts": [
+		entry("seat", [0, 0, 0]),
+		entry("detacher", [0, 0, 1]),
+		entry("block", [0, 0, 2]),
+	]})
+	check(g.connected_islands().size() == 1, "glued together before the press")
+	g.remove_edges_of(1)
+	check(not g.has_edge(0, 1) and not g.has_edge(1, 2), "pressing let go of both its joints")
+	check(g.parts.has(1), "the detacher part itself is still there")
+	var islands := g.connected_islands()
+	check(islands.size() == 3, "seat, detacher and trailer are all apart (%d islands)" % islands.size())
+	check(Array(g.main_island()) == [0], "the vehicle is the seat's piece")
 
 
 ## A part on a body's mount: joined by a mount edge (not by touching), placed at

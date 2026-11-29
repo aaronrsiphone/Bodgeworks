@@ -117,6 +117,9 @@ func _process(_delta: float) -> bool:
 	if frame == 155:
 		check(current_scene.name == "Garage" and current_scene.parts.size() == 15, "G went back to the garage with the build kept")
 		check(current_scene.part_at(Vector3i(1, 3, 2)).get("button") == 1, "...including the wiring")
+		var island_buttons := current_scene.find_children("*", "Button", true, false).filter(
+			func(b): return b.tooltip_text.begins_with("Drive on the island"))
+		check(island_buttons.size() == 1, "the top bar has a drive-on-the-island button")
 		# Mirror mode. The build spans x = -1 .. 2, so the mirror line is at x = 0.5
 		# (stored doubled as mirror_x2 = 1) and cell x mirrors to 1 - x.
 		garage = current_scene

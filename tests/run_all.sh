@@ -55,6 +55,24 @@ DRIVE_SCENARIOS=(
 	"hopper kick"
 	"crane winch"
 	"grapple_buggy grapple"
+	"tipper tip"
+	"tractor detach"
+)
+
+# The island (world/island.tscn): every starter blueprint has to get about.
+# "reach" = drive from Spawn to the beach; "move" = fly / sail 5 m; see tests/island_test.gd.
+ISLAND_SCENARIOS=(
+	"buggy reach"
+	"amphibian swim"
+	"plane reach"
+	"hopper reach"
+	"crane reach"
+	"grapple_buggy reach"
+	"drone move"
+	"helicopter move"
+	"submarine move"
+	"submarine dive"
+	"buggy climb"
 )
 
 names=()
@@ -80,6 +98,10 @@ fi
 for s in "${DRIVE_SCENARIOS[@]}"; do
 	# shellcheck disable=SC2086 # split "vehicle scenario" into two args
 	run "drive_${s// /_}" "$GODOT" --headless --path . --script res://tests/drive_test.gd -- $s
+done
+for s in "${ISLAND_SCENARIOS[@]}"; do
+	# shellcheck disable=SC2086
+	run "island_${s// /_}" "$GODOT" --headless --path . --script res://tests/island_test.gd -- $s
 done
 run grid "$GODOT" --headless --path . --script res://tests/grid_test.gd
 run graph "$GODOT" --headless --path . --script res://tests/graph_test.gd
