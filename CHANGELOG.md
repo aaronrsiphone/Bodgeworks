@@ -2,6 +2,14 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-29 — Boats start in the pond
+
+### Changed
+- A vehicle that can't move on land (no wheels, and only Water Propellers), like the **Submarine**, now starts in the corner of the pond instead of stuck on the grass. Everything else still starts in the usual place.
+
+### Under the hood
+- `PondSpawn` marker in `world/test_map.tscn`; `Vehicle.water_only()` decides; `main.gd` picks the marker (not in missions). New drive scenario `submarine launch`, screenshot preset `submarine_start`.
+
 ## 2026-11-28 — Winch, grappling hook, and body parts that come complete (#69)
 
 ### Added

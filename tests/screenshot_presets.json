@@ -250,6 +250,12 @@
       "seconds": 2.0
     },
     {
+      "name": "submarine_start",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://data/blueprints/submarine.json",
+      "seconds": 2.0
+    },
+    {
       "name": "hopper_jump",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/hopper.json",

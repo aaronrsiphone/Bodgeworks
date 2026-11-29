@@ -332,6 +332,17 @@ var _pressed: Array[int] = []
 
 
 ## Press accessory button n (1-3). Safe to call any time; the work happens in the physics tick.
+## True for a boat that can't move on land: no wheels, and every propeller is a water
+## propeller (no push out of water). The test map starts these in the pond (see main.gd).
+func water_only() -> bool:
+	if not wheels.is_empty() or thrusters.is_empty():
+		return false
+	for t in thrusters:
+		if t.air > 0.0:
+			return false
+	return true
+
+
 func press_button(n: int) -> void:
 	if buttons.has(n) and n not in _pressed:
 		_pressed.append(n)

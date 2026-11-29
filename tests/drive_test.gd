@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "winch", "grapple"]
+const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "winch", "grapple", "launch"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -127,6 +127,11 @@ func _physics_process(_delta: float) -> bool:
 			crate.mass = 40.0
 			crate.position = Vector3(84, 0.5, 90)
 			main.add_child(crate)
+		if scenario == "launch":
+			# No teleport: the test map itself has to start a boat in the water.
+			var at := v.global_position
+			marks.start_wet = at.x > 26.0 and at.x < 54.0 and at.z > -29.0 and at.z < 9.0 # the pond is x 25..55, z -30..10
+			marks.started_at_pond = v.global_position.distance_to(main.pond_spawn.global_position) < 0.5
 		if scenario == "swim":
 			# Middle of the pond, facing north along its length.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(40, 0, 5))
@@ -192,6 +197,8 @@ func _physics_process(_delta: float) -> bool:
 		"swim":
 			if frame > 30: Input.action_press("accelerate")
 			if frame > 120: Input.action_press("steer_left")
+		"launch":
+			if frame > 30: Input.action_press("accelerate")
 		"power":
 			Input.action_press("accelerate")
 			var which := 0 if frame < POWER_SWAP_FRAME else 1
@@ -496,6 +503,13 @@ func _check_expectations(v: Vehicle) -> void:
 			check(turned > 90.0, "turned left more than 90 deg (%.0f deg)" % turned)
 		"ramp":
 			check(moved >= 60.0, "drove up the boat ramp and on at least 60 m (%.1f m)" % moved)
+		"launch":
+			check(marks.started_at_pond, "a boat with only water propellers started at the pond spawn")
+			check(marks.start_wet, "...and that's inside the pond, not on its edge")
+			check(moved >= 10.0, "it sailed off: moved at least 10 m (%.1f m)" % moved)
+			# Tab: the buggy (second in the list) has wheels, so it starts at the normal spawn.
+			main.spawn_vehicle(1)
+			check(main.vehicle.global_position.distance_to(main.spawn.global_position) < 0.5, "the buggy still starts at the normal spawn")
 		"swim":
 			check(absf(turned) > 60.0, "heading changed by more than 60 deg in the water (%.0f deg)" % turned)
 			if vehicle_arg == "submarine":

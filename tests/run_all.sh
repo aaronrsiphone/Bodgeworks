@@ -42,6 +42,7 @@ DRIVE_SCENARIOS=(
 	"winged_buggy jump"
 	"plane fly"
 	"submarine swim"
+	"submarine launch"
 	"helicopter lift"
 	"tail_rotor_buggy tail"
 	"tail_rotor_wired tailbutton"

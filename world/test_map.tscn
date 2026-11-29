@@ -135,6 +135,10 @@ rows = 3
 [node name="Spawn" type="Marker3D" parent="."]
 position = Vector3(0, 1.5, 10)
 
+[node name="PondSpawn" type="Marker3D" parent="."]
+position = Vector3(29, 0, 5)
+rotation = Vector3(0, -0.63, 0)
+
 [node name="ChaseCamera" type="Camera3D" parent="."]
 position = Vector3(0, 5, 20)
 fov = 70.0
