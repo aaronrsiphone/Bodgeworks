@@ -1,0 +1,19 @@
+{
+  "_comment": "Test vehicle: the Buggy with a sideways air propeller (rot 3) on top, right over its middle. It can't turn the buggy (no lever), so the control allocator should leave it alone when you steer: steering standing still mustn't spin the buggy or shove it sideways.",
+  "name": "Middle Prop Buggy",
+  "parts": [
+    { "part": "block", "pos": [0, 0, 0] },
+    { "part": "block", "pos": [1, 0, 0] },
+    { "part": "block", "pos": [0, 0, 1] },
+    { "part": "block", "pos": [1, 0, 1] },
+    { "part": "block", "pos": [0, 0, 2] },
+    { "part": "block", "pos": [1, 0, 2] },
+    { "part": "seat", "pos": [0, 1, 1] },
+    { "part": "engine", "pos": [1, 1, 2] },
+    { "part": "wheel", "pos": [-1, 0, 0] },
+    { "part": "wheel", "pos": [2, 0, 0] },
+    { "part": "wheel", "pos": [-1, 0, 2] },
+    { "part": "wheel", "pos": [2, 0, 2] },
+    { "part": "air_propeller", "pos": [1, 1, 1], "rot": 3 }
+  ]
+}
