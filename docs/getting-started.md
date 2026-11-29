@@ -249,7 +249,11 @@ The platforms are just for looking at. But their bodies (the submarine hull, the
 project.godot          Godot project settings (uses Jolt physics)
 data/parts.json        the part catalog: every part's numbers
 data/blueprints/       vehicles, as lists of parts on a grid
-vehicle/vehicle.gd     turns a blueprint into a physics body and applies wheel, float, propeller and wing forces
+vehicle/vehicle.gd     a vehicle: puts the pieces below together, and holds your controls and the battery
+vehicle/vehicle_graph.gd      the vehicle's parts and which ones are stuck together
+vehicle/assembly_compiler.gd  turns those parts into a physics body (weight, balance, colliders)
+vehicle/force_model.gd        every tick: wheel, float, propeller and wing forces
+vehicle/accessories.gd        what buttons 1/2/3 do: springs, winches, ballast tanks
 vehicle/part_catalog.gd  loads and saves the JSON files
 vehicle/part_visuals.gd  what each part looks like (shared by the garage and the test map)
 garage/                the garage editor (garage.gd), its orbit camera, the picture icons

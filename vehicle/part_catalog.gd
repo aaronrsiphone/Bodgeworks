@@ -7,7 +7,7 @@ const STARTER_DIR := "res://data/blueprints"
 const SAVE_DIR := "user://blueprints"
 
 ## Behaviours that do something when you press an accessory button (1/2/3).
-## A new one needs an entry here plus an _activate_<name>() function in vehicle.gd.
+## A new one needs an entry here plus an _activate_<name>() function in accessories.gd.
 const BUTTON_BEHAVIOURS := ["spring", "winch", "ballast"]
 ## Behaviours that can be wired to a button and then run only WHILE it's held
 ## (full power), instead of with W/S. E.g. wire a drone's lift propellers to
