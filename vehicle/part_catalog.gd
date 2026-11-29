@@ -8,11 +8,13 @@ const SAVE_DIR := "user://blueprints"
 
 ## Behaviours that do something when you press an accessory button (1/2/3).
 ## A new one needs an entry here plus an _activate_<name>() function in vehicle.gd.
-const BUTTON_BEHAVIOURS := ["spring", "winch"]
+const BUTTON_BEHAVIOURS := ["spring", "winch", "ballast"]
 ## Behaviours that can be wired to a button and then run only WHILE it's held
 ## (full power), instead of with W/S. E.g. wire a drone's lift propellers to
 ## button 1: hold 1 to fly up, and W/S/A/D tilt them to fly around.
 const HOLD_BEHAVIOURS := ["thrust", "wheel"]
+## Jobs a part does without any button (see needs_button).
+const OTHER_JOBS := ["seat", "engine", "battery", "wheel", "thrust", "wing"]
 const BUTTON_COUNT := 3 # accessory buttons 1, 2 and 3
 
 static var _parts: Dictionary = {}
@@ -69,12 +71,15 @@ static func rot_count(def: Dictionary) -> int:
 
 ## True if this part can be wired to a button (a press part or a hold part).
 static func uses_button(def: Dictionary) -> bool:
-	return needs_button(def) or HOLD_BEHAVIOURS.any(func(b): return def.has(b))
+	return (BUTTON_BEHAVIOURS + HOLD_BEHAVIOURS).any(func(b): return def.has(b))
 
 
 ## True if this part does nothing until it's wired to a button (like a spring).
+## A part with another job too (the Submarine Hull is a seat and a motor, with
+## ballast tanks as an extra) works fine unwired, so the garage doesn't nag about it.
 static func needs_button(def: Dictionary) -> bool:
-	return BUTTON_BEHAVIOURS.any(func(b): return def.has(b))
+	return BUTTON_BEHAVIOURS.any(func(b): return def.has(b)) \
+		and not OTHER_JOBS.any(func(b): return def.has(b))
 
 
 static func parts() -> Dictionary:

@@ -139,7 +139,7 @@ func build(blueprint: Dictionary) -> void:
 			"rot": int(entry.get("rot", 0)),
 			"button": int(entry.get("button", 0)), # 0 = not wired to a button
 			"mass": float(def.get("mass", 10)),
-			"buoyancy": float(def.get("buoyancy", 0)),
+			"buoyancy": float(def.get("buoyancy", 0)), # changes while a ballast tank floods (see _run_ballast)
 			"tucked": tucked.has(i), # a thin part inside a full part's cell
 		}
 		_add_boxes(p)
@@ -512,6 +512,24 @@ func _add_winch(p: Dictionary) -> void:
 
 ## A button wired to a winch went down. Whether it's a tap or a hold is
 ## decided in _run_winches, by how long it stays down.
+## Ballast: each press swaps between "fill with water" and "blow the water out".
+func _activate_ballast(p: Dictionary) -> void:
+	p.flood_target = 0.0 if p.get("flood_target", 0.0) > 0.5 else 1.0
+
+
+## Water flows in or out over fill_time seconds, so the vehicle sinks and rises
+## smoothly. Buoyancy slides from the part's normal number to flooded_buoyancy.
+func _run_ballast(delta: float) -> void:
+	for p in parts:
+		if not p.def.has("ballast"):
+			continue
+		var b: Dictionary = p.def.ballast
+		var dry := float(p.def.get("buoyancy", 0))
+		var target: float = p.get("flood_target", 0.0)
+		p.flood = move_toward(p.get("flood", 0.0), target, delta / maxf(float(b.get("fill_time", 3)), 0.1))
+		p.buoyancy = lerpf(dry, float(b.get("flooded_buoyancy", 0)), p.flood)
+
+
 func _activate_winch(p: Dictionary) -> void:
 	p.press_time = 0.0
 
@@ -754,6 +772,7 @@ func _physics_process(delta: float) -> void:
 	_apply_wheels(delta, up, com_global)
 	_run_buttons(delta)
 	_run_winches(delta)
+	_run_ballast(delta)
 
 	# Propellers: the control allocator shares the wanted push and turn between them.
 	delivered += _run_propellers(push_per_weight if powered else 0.0, left_for_propellers, delta)

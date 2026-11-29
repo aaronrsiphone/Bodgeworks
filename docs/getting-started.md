@@ -65,7 +65,7 @@ Rules: parts must touch the vehicle (really touch: a block floating above a thin
 - A speedometer with an orange bar: motor power for its weight. Longer bar = faster.
 - A battery with a green bar: how long the battery lasts.
 - A part with a **red cross** over it: you need one! (No seat, no electric motor, or nothing to make it move.)
-- The push button with a red **?**: a spring, winch or grappling hook isn't wired to a button yet.
+- The push button with a red **?**: a spring, winch, grappling hook or ballast tank isn't wired to a button yet.
 - Blocks with a red number: that many parts aren't touching the vehicle (from an older save), so they'll fall off when you drive.
 
 ### Thin parts
@@ -109,7 +109,7 @@ Four big parts take up several cells each. They're bodies to build on:
 
 | Part | Size (cells, wide × high × long) | What's special |
 |---|---|---|
-| **Submarine Hull** | 2 × 2 × 5 | Floats, with a seat, an electric motor and a battery inside. Stick propellers on its tail and it's a submarine. |
+| **Submarine Hull** | 2 × 2 × 5 | Floats, with a seat, an electric motor, a battery and ballast tanks inside. Stick propellers on its tail and it's a submarine. Wire it to a button to dive (see **Ballast** below). |
 | **Plane Body** | 1 × 1 × 5 | Light, with a seat, an electric motor and a battery inside. Add wings, wheels and propellers. |
 | **Helicopter Cabin** | 2 × 2 × 3 | A seat, an electric motor and a battery inside. Add air propellers pointing up. |
 | **Tail Boom** | 1 × 1 × 3 | A light girder to reach out the back, for a tail rotor or a tail. |
@@ -124,6 +124,11 @@ A big part starts at the cell you click and goes right, up and back from there (
 - **Hold** the button to reel in. That lifts what's on the hook, or pulls your vehicle towards it.
 - **Tap** again to let go, and tap once more to bring the hook home.
 - A winch can only pull so hard. If something is too heavy, it just won't come up. Try a bigger vehicle, or two winches!
+
+**Ballast:** press a button to make something sink, press it again to make it float.
+- Wire a **Submarine Hull** to a button. Press it and water flows into its ballast tanks: the sub gets heavy and dives. Press it again and the water is blown out, so it floats back up. Filling and emptying take a couple of seconds.
+- The **Ballast Tank** (a blue tank with grey bands) does the same for anything else. Empty, it's a big float. Full of water, it holds nothing up. Put a few on a boat to make it sink and rise.
+- The Submarine Hull works fine without a button too: it just floats.
 
 **Save** (the box with a green arrow going in) keeps your vehicle under the name in the box next to it. **Load** (the box with a yellow arrow coming out) shows photos of all your vehicles; starters have a star. Click one to build it, or click outside the box to close it. Saved vehicles also show up when you press Tab in the test map.
 
@@ -169,7 +174,7 @@ The camera stays where you put it, even when you press Tab, until you press C.
 - Press **Tab** again for the **Plane**. Point it down a long, clear stretch (the east side of the map is best) and hold **W**. It takes off by itself at about 55 km/h and keeps climbing. Steer gently!
 - Put **Flat Wings** on the sides of the Buggy, and a couple at the back as a tail, then hit the jump ramp. You glide much further.
 - Press **Tab** again for the **Hopper**. Press 1 to jump, and 2 to kick a crate.
-- Press **Tab** for the **Submarine**: one Submarine Hull and two water propellers. It starts in the corner of the pond, because water propellers can't push on land. It can't dive yet.
+- Press **Tab** for the **Submarine**: one Submarine Hull and two water propellers. It starts in the corner of the pond, because water propellers can't push on land. Press **1** to dive, and **1** again to come back up.
 - Press **Tab** for the **Crane**. Drive up so the hook hangs over a crate, tap **1** to let the hook down onto it, hold **1** to lift, then drive off with it. Tap **1** to drop it.
 - Press **Tab** for the **Grapple Buggy**. Tap **1** to shoot the hook, then hold **1** to pull yourself along. Try hooking a crate and dragging it, or hooking the wall.
 - Press **Tab** for the **Helicopter**. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it level. **A/D** spin it round with the tail rotor. Hold **S** to come back down.
@@ -223,6 +228,7 @@ Open `data/parts.json` and copy an entry. The numbers you can change:
 - `footprint`: makes a part bigger than one cell, e.g. `[1, 1, 3]` is three cells long. It starts at the cell you click and goes right, up and back (R turns it). Without a `shape`, the part is one box that fills its footprint. Big parts float like lots of little blocks, so a wide hull rights itself when it tips.
 - `density` on a `shape` box: makes that box heavier for its size than the part's other boxes. The Submarine Hull's keel has `"density": 30`, so its weight sits low and it doesn't roll over in turns. (Water still lifts by size.)
 - `wing.area`, `wing.lift`, `wing.stall` and `wing.camber`: how big the wing is in square metres, how strongly it lifts, the angle in degrees where it stalls, and how much it lifts when perfectly level.
+- `ballast.flooded_buoyancy` and `ballast.fill_time`: how many kg the part still holds up when it's full of water (instead of its `buoyancy`), and how many seconds it takes to fill or empty.
 - `spring.impulse`, `spring.kick_speed`, `spring.reach` and `spring.cooldown`: how hard a spring kicks, the fastest it can fling a crate, how far its foot stretches, and how long it takes to reload.
 
 Try a monster-grip wheel, or a float that makes things fly out of the water.
@@ -278,7 +284,7 @@ godot --headless --path . --script res://tests/drive_test.gd -- buggy straight
 godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 ```
 
-The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held), `middle` (a sideways propeller over the middle stays idle when you steer), `lift` (the helicopter's lift rotors take it up) and `launch` (a boat with only water propellers starts in the pond and sails off; the buggy still starts on land). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired`, `middle_prop_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
+The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held), `middle` (a sideways propeller over the middle stays idle when you steer), `lift` (the helicopter's lift rotors take it up) and `launch` (a boat with only water propellers starts in the pond and sails off; the buggy still starts on land) and `dive` (press 1: the submarine floods its tanks and goes right under; press 1 again: it comes back up). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired`, `middle_prop_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
 
 An autopilot can play the delivery mission and report the time. It fails if it doesn't finish, or is slower than silver:
 

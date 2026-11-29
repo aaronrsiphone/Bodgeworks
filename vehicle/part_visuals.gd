@@ -72,6 +72,12 @@ static func create(id: String, def: Dictionary) -> Node3D:
 			root.add_child(box(Vector3(0.9, 0.8, 0.2), Vector3(0, 0.05, 0.35), color))
 		"float":
 			root.add_child(cylinder(0.45, 0.95, color, Vector3(PI / 2, 0, 0)))
+		"ballast_tank":
+			# A blue tank lying front-to-back, with grey bands and a valve on top.
+			root.add_child(cylinder(0.45, 0.95, color, Vector3(PI / 2, 0, 0)))
+			for z in [-0.3, 0.3]:
+				root.add_child(cylinder(0.47, 0.08, Color("#5a6270"), Vector3(PI / 2, 0, 0), Vector3(0, 0, z)))
+			root.add_child(cylinder(0.08, 0.2, Color("#5a6270"), Vector3.ZERO, Vector3(0, 0.5, 0)))
 		"wing", "flat_wing":
 			# A thin board with a rounder front edge. (It still collides like a full cube.)
 			root.add_child(box(Vector3(0.98, 0.08, 0.98), Vector3(0, -0.2, 0), color))

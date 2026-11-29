@@ -263,6 +263,17 @@
       "seconds": 0.9
     },
     {
+      "name": "submarine_dive",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://data/blueprints/submarine.json",
+      "vehicle": {"position": [40, 0, 2], "yaw": 0},
+      "action": "press_button",
+      "button": 1,
+      "after": 0.5,
+      "camera": {"position": [47, 3, 8], "look_at": [40, -2.5, 1]},
+      "seconds": 6.0
+    },
+    {
       "name": "hopper_jump",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/hopper.json",

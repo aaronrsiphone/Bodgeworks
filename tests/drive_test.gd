@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch"]
+const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -135,6 +135,8 @@ func _physics_process(_delta: float) -> bool:
 			var at := v.global_position
 			marks.start_wet = at.x > 26.0 and at.x < 54.0 and at.z > -29.0 and at.z < 9.0 # the pond is x 25..55, z -30..10
 			marks.started_at_pond = v.global_position.distance_to(main.pond_spawn.global_position) < 0.5
+		if scenario == "dive":
+			v.global_position = Vector3(40, 0, 2) # open water, clear of the boat ramps
 		if scenario == "swim":
 			# Middle of the pond, facing north along its length.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(40, 0, 5))
@@ -202,6 +204,14 @@ func _physics_process(_delta: float) -> bool:
 			if frame > 120: Input.action_press("steer_left")
 		"launch":
 			if frame > 30: Input.action_press("accelerate")
+		"dive":
+			# Float for 1 s, press 1 (flood), wait, press 1 again (blow) at frame 330.
+			if frame == 60:
+				marks.float_y = v.global_position.y
+			if frame == 60 or frame == 330: Input.action_press("accessory_1")
+			if frame == 64 or frame == 334: Input.action_release("accessory_1")
+			if frame > 60 and frame < 330:
+				marks.dive_y = minf(marks.get("dive_y", INF), v.global_position.y)
 		"power":
 			Input.action_press("accelerate")
 			var which := 0 if frame < POWER_SWAP_FRAME else 1
@@ -517,6 +527,12 @@ func _check_expectations(v: Vehicle) -> void:
 			check(turned > 90.0, "turned left more than 90 deg (%.0f deg)" % turned)
 		"ramp":
 			check(moved >= 60.0, "drove up the boat ramp and on at least 60 m (%.1f m)" % moved)
+		"dive":
+			print("floating at y %.2f, flooded %.2f, blown %.2f" % [marks.float_y, marks.dive_y, v.global_position.y])
+			# The top of the tower is 1.5 m above its origin, and the water's surface is at y = -0.6.
+			var top: float = marks.dive_y + 1.5
+			check(top < -0.8, "pressing 1 flooded it and it dived: the whole sub went under (top of the tower %.2f m < -0.8)" % top)
+			check(v.global_position.y > marks.float_y - 0.3, "pressing 1 again blew the tanks and it floated back up (%.2f m, was %.2f m)" % [v.global_position.y, marks.float_y])
 		"launch":
 			check(marks.started_at_pond, "a boat with only water propellers started at the pond spawn")
 			check(marks.start_wet, "...and that's inside the pond, not on its edge")

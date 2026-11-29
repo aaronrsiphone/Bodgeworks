@@ -53,14 +53,14 @@ directional_shadow_max_distance = 120.0
 use_collision = true
 
 [node name="Base" type="CSGBox3D" parent="Ground"]
-position = Vector3(0, -2, 0)
-size = Vector3(240, 4, 240)
+position = Vector3(0, -3, 0)
+size = Vector3(240, 6, 240)
 material = SubResource("grass")
 
 [node name="PondPit" type="CSGBox3D" parent="Ground"]
-position = Vector3(40, 0, -10)
+position = Vector3(40, -1, -10)
 operation = 2
-size = Vector3(30, 6, 40)
+size = Vector3(30, 8, 40)
 material = SubResource("dirt")
 
 [node name="BoatRamp" type="CSGBox3D" parent="Ground"]
