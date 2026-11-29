@@ -2,11 +2,12 @@
 
 [ext_resource type="Script" path="res://world/main.gd" id="main"]
 [ext_resource type="Script" path="res://world/terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://world/town.gd" id="town"]
 [ext_resource type="Script" path="res://camera/chase_camera.gd" id="cam"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
-sky_top_color = Color(0.32, 0.55, 0.85, 1)
-sky_horizon_color = Color(0.72, 0.82, 0.92, 1)
+sky_top_color = Color(0.2, 0.5, 0.92, 1)
+sky_horizon_color = Color(0.7, 0.85, 0.97, 1)
 ground_horizon_color = Color(0.72, 0.82, 0.92, 1)
 
 [sub_resource type="Sky" id="sky"]
@@ -36,14 +37,18 @@ script = ExtResource("main")
 environment = SubResource("env")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-0.9, 0.6, 0)
-light_energy = 1.1
+rotation = Vector3(-0.8, 0.6, 0)
+light_color = Color(1, 0.96, 0.86, 1)
+light_energy = 1.25
 shadow_enabled = true
 directional_shadow_max_distance = 150.0
 
 [node name="Terrain" type="Node3D" parent="."]
 script = ExtResource("terrain")
 on_ground = [NodePath("../Spawn")]
+
+[node name="Town" type="Node3D" parent="."]
+script = ExtResource("town")
 
 [node name="Dock" type="CSGCombiner3D" parent="."]
 use_collision = true

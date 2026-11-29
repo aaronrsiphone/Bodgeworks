@@ -41,13 +41,21 @@ garage/garage_camera.gd  orbit camera (right-drag, scroll, middle-drag, Q/E and 
 garage/garage.tscn       floor grid, light, FRONT arrow; parts go under the Build node
 world/test_map.tscn      driving level: CSG ground (pond pit 4.4 m deep + boat ramps, hills, walls), jump ramp,
                          Pond (Water), crate stacks, Spawn, PondSpawn (boats start here), ChaseCamera, HUD
-world/island.tscn        the open world (#74/#75), a blockout: reuses main.gd; Terrain node (terrain.gd), Dock (CSG quay,
+world/island.tscn        the open world (#74/#75): reuses main.gd; Terrain node (terrain.gd), Town (town.gd), Dock (CSG quay,
                          jetty), Bridge over the river, Spawn by the Garage (facing south to the beach), PondSpawn in the
                          sea off the beach (water-only boats); fog 0.0001, camera far 4000, shadows 150 m
 world/terrain.gd         island ground from a greyscale PNG (no class_name: preload it): reads data/island.json, builds one
                          HeightMapShape3D (layer world; square picture, scaled by metres_per_pixel), a mesh in 64x64 chunks
                          with vertex colours (height bands, patches, steep = rock), the Water nodes from the JSON, invisible
                          edge walls, a far sea floor; height_at(x, z); drops `on_ground` markers (Spawn) onto the ground
+world/town.gd            the island's town from data/town.json (no class_name): roads painted on the ground (draped
+                         on height_at, dashed centre line, not colliders), street lamps, buildings (house, shop, workshop =
+                         the Garage, shed, hut, tower = chimney/silo/lighthouse), trees/pines/palms scattered by seed
+                         (kept off roads, buildings, rivers, no_trees ovals and the Spawn-to-beach corridor x -96..-64).
+                         All baked into ONE vertex-coloured mesh (~54k tris) + one unshaded glow mesh; box/cylinder
+                         colliders (layer world) for buildings and trunks. Town node must come after Terrain
+data/town.json           town layout: roads (points or loop), lamp spacing, buildings (type, center, size, face/yaw, colours),
+                         trees (count, seed, palms), no_trees ovals
 world/island/heightmap.png  512x512 greyscale, black = lowest, white = highest (sea level = grey 64); a kid can repaint it
 data/island.json         island numbers: heightmap, metres_per_pixel (2.5 = 1.28 km), lowest/highest, smoothing passes,
                          colours by height, colour patches, waters (sea 8 km, 4 river steps, farm pond: center, size, level, yaw)
@@ -220,7 +228,7 @@ Presets live in `tests/screenshot_presets.json`. Each one loads its scene fresh.
 | `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `remove_mode` (garage: red highlight on the part at `cell`), `load_gallery` (garage: opens the load pictures), `gamepad` (garage: pad cursor and badges; `"wire": true` adds wire mode), `press_button` (test map: presses accessory `button` after `after` seconds), `winch_lift` (test map: a crate under the first winch's hook, tap its button, then hold it from `hold_after` s). |
 | `seconds` | How long to simulate before the shot. |
 
-The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_crane`, `garage_grapple`, `garage_wiring`, `garage_remove`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `submarine_pond`, `submarine_start`, `submarine_dive`, `helicopter_lift`, `crane_lifting`, `grapple_shot`, `camera_orbit`, `hopper_jump`, `test_map_overview`, the island's `island_overview`, `island_spawn`, `island_beach`, `island_dock`, `island_scrapyard`, `island_peaks`, `island_river`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
+The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_crane`, `garage_grapple`, `garage_wiring`, `garage_remove`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `submarine_pond`, `submarine_start`, `submarine_dive`, `helicopter_lift`, `crane_lifting`, `grapple_shot`, `camera_orbit`, `hopper_jump`, `test_map_overview`, the island's `island_overview`, `island_spawn`, `island_town`, `island_street`, `island_shops`, `island_lighthouse`, `island_beach`, `island_dock`, `island_scrapyard`, `island_peaks`, `island_river`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
 
 **Colours look flatter than on real hardware.** Under xvfb, Godot runs the Compatibility (OpenGL) renderer on llvmpipe (software rendering): no Forward+ lighting, weaker shading, and distant ground washes out in the fog. Judge layout, framing, UI and presence of objects, not exact colour or lighting quality.
 

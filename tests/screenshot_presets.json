@@ -353,6 +353,30 @@
       "seconds": 2.5
     },
     {
+      "name": "island_town",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-10, 70, 150], "look_at": [-80, 5, -10]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_street",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-180, 10, 30], "look_at": [-110, 6, -60]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_shops",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-80, 9, 175], "look_at": [-80, 6, 110]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_lighthouse",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-380, 25, 300], "look_at": [-460, 15, 230]},
+      "seconds": 0.3
+    },
+    {
       "name": "island_dock",
       "scene": "res://world/island.tscn",
       "camera": {"position": [-320, 45, 215], "look_at": [-410, 0, 105]},

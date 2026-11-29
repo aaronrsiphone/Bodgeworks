@@ -1,0 +1,80 @@
+{
+	"_about": "The town on the island (world/town.gd builds it). All places are [x, z] in metres: x = east, z = SOUTH (north is -z). The Garage is at about [-80, -25]. Buildings sit on the ground wherever you put them. Keys starting with _ are comments.",
+
+	"road_width": 8.0,
+	"road_color": "#3d3f44",
+	"line_color": "#f4ecd2",
+	"lamp_spacing": 30.0,
+	"roads": [
+		{"loop": {"center": [-80, 0], "radius": 95}, "_": "the ring road round the Garage"},
+		{"points": [[-80, 95], [-80, 175]], "_": "down to the south beach"},
+		{"points": [[-175, 0], [-260, 20], [-330, 42], [-400, 50]], "_": "west to the Harbor"},
+		{"points": [[-147, -67], [-230, -150], [-300, -190]], "_": "north-west to the Farm"},
+		{"points": [[-19, -73], [8, -91]], "_": "to the bridge (the bridge itself is a box in island.tscn)"},
+		{"points": [[52, -91], [105, -160]], "_": "from the bridge to the mountain road"},
+		{"points": [[70, -114], [105, -45]], "_": "to the Scrapyard's west ramp"},
+		{"points": [[105, -160], [320, -190], [190, -230], [330, -268], [380, -280]], "lamps": false, "_": "the steep climb up the Peaks"}
+	],
+	"_roads": "Each road is a list of points (or a loop: center and radius). Roads are painted on the ground: you drive on the ground under them. Add \"lamps\": false for a road with no street lamps.",
+
+	"buildings": [
+		{"type": "workshop", "center": [-80, -25], "size": [44, 26, 13], "wall": "#e9e2d0", "roof": "#d9432f", "_": "the Garage"},
+		{"type": "tower", "center": [-50, -48], "radius": 2.0, "height": 26, "colors": ["#d9432f", "#f4f1e8"], "band": 3.0, "_": "the Garage chimney"},
+
+		{"type": "house", "center": [-150, -20], "size": [12, 10, 7], "face": [-80, 0], "wall": "#f2b233", "roof": "#2f78d0"},
+		{"type": "house", "center": [-140, 38], "size": [10, 10, 6], "face": [-80, 0], "wall": "#9fd6e8", "roof": "#d9432f"},
+		{"type": "house", "center": [-25, 32], "size": [10, 12, 6], "face": [-80, 0], "wall": "#f4b6c2", "roof": "#7a828e"},
+		{"type": "house", "center": [-15, -38], "size": [12, 10, 8], "face": [-80, 0], "wall": "#b7e07a", "roof": "#d9432f"},
+		{"type": "house", "center": [-125, -62], "size": [14, 10, 6], "face": [-80, 0], "wall": "#efe6d2", "roof": "#e8762b"},
+		{"type": "house", "center": [-45, -68], "size": [10, 10, 6], "face": [-80, 0], "wall": "#c9b6f0", "roof": "#2f78d0"},
+
+		{"type": "house", "center": [-205, -62], "size": [12, 10, 7], "face": [-80, 0], "wall": "#f2b233", "roof": "#d9432f"},
+		{"type": "house", "center": [-210, 45], "size": [10, 12, 6], "face": [-80, 0], "wall": "#efe6d2", "roof": "#2f78d0"},
+		{"type": "house", "center": [-185, 108], "size": [12, 10, 6], "face": [-80, 0], "wall": "#9fd6e8", "roof": "#e8762b"},
+		{"type": "house", "center": [-128, 130], "size": [10, 10, 7], "face": [-80, 95], "wall": "#f4b6c2", "roof": "#d9432f"},
+		{"type": "house", "center": [-25, 125], "size": [12, 10, 6], "face": [-80, 95], "wall": "#b7e07a", "roof": "#7a828e"},
+		{"type": "house", "center": [-150, -135], "size": [12, 12, 8], "face": [-80, 0], "wall": "#efe6d2", "roof": "#d9432f"},
+		{"type": "house", "center": [-62, -132], "size": [10, 10, 6], "face": [-80, 0], "wall": "#f2b233", "roof": "#2f78d0"},
+
+		{"type": "shop", "center": [-99, 115], "size": [12, 10, 6], "face": [-80, 115], "wall": "#efe6d2", "roof": "#d9432f", "_": "shops down the road to the beach"},
+		{"type": "shop", "center": [-99, 130], "size": [12, 10, 7], "face": [-80, 130], "wall": "#9fd6e8", "roof": "#2f78d0"},
+		{"type": "shop", "center": [-99, 145], "size": [12, 10, 6], "face": [-80, 145], "wall": "#f2b233", "roof": "#5fd35f"},
+		{"type": "shop", "center": [-61, 115], "size": [12, 10, 7], "face": [-80, 115], "wall": "#f4b6c2", "roof": "#e8762b"},
+		{"type": "shop", "center": [-61, 130], "size": [12, 10, 6], "face": [-80, 130], "wall": "#b7e07a", "roof": "#d9432f"},
+		{"type": "shop", "center": [-61, 145], "size": [12, 10, 6], "face": [-80, 145], "wall": "#c9b6f0", "roof": "#f2b233"},
+
+		{"type": "house", "center": [-118, 72], "size": [10, 10, 6], "face": [-80, 0], "wall": "#e8762b", "roof": "#efe6d2"},
+		{"type": "house", "center": [-42, 72], "size": [10, 10, 6], "face": [-80, 0], "wall": "#2f78d0", "roof": "#f2b233"},
+		{"type": "house", "center": [-158, 0], "size": [10, 12, 7], "face": [-80, 0], "wall": "#f4b6c2", "roof": "#2f78d0"},
+		{"type": "house", "center": [-2, 0], "size": [10, 12, 7], "face": [-80, 0], "wall": "#f2b233", "roof": "#d9432f"},
+		{"type": "house", "center": [-232, -18], "size": [12, 10, 6], "face": [-217, 10], "wall": "#b7e07a", "roof": "#7a828e"},
+		{"type": "house", "center": [-275, 48], "size": [10, 10, 6], "face": [-260, 20], "wall": "#9fd6e8", "roof": "#d9432f"},
+		{"type": "house", "center": [-310, 10], "size": [12, 10, 7], "face": [-300, 30], "wall": "#efe6d2", "roof": "#e8762b"},
+
+		{"type": "hut", "center": [-150, 168], "size": [5, 4, 3.5], "face": [-150, 260], "wall": "#d9432f", "roof": "#f4f1e8"},
+		{"type": "hut", "center": [-138, 170], "size": [5, 4, 3.5], "face": [-138, 260], "wall": "#2f78d0", "roof": "#f4f1e8"},
+		{"type": "hut", "center": [-126, 172], "size": [5, 4, 3.5], "face": [-126, 260], "wall": "#f2b233", "roof": "#f4f1e8"},
+		{"type": "hut", "center": [-36, 160], "size": [5, 4, 3.5], "face": [-36, 260], "wall": "#5fd35f", "roof": "#f4f1e8"},
+		{"type": "hut", "center": [-24, 158], "size": [5, 4, 3.5], "face": [-24, 260], "wall": "#e8762b", "roof": "#f4f1e8"},
+
+		{"type": "shed", "center": [-445, 38], "size": [30, 18, 10], "face": [-445, 120], "wall": "#2f78d0", "roof": "#7a828e", "_": "Harbor warehouses"},
+		{"type": "shed", "center": [-372, 24], "size": [24, 16, 9], "face": [-372, 120], "wall": "#e8762b", "roof": "#7a828e"},
+		{"type": "tower", "center": [-478, 272], "radius": 3.5, "height": 22, "colors": ["#f4f1e8", "#d9432f"], "band": 4.0, "light": true, "_": "the lighthouse"},
+
+		{"type": "shed", "center": [-300, -300], "size": [22, 14, 11], "face": [-300, -200], "wall": "#c0392b", "roof": "#efe6d2", "_": "the Farm barn"},
+		{"type": "tower", "center": [-276, -306], "radius": 3.0, "height": 15, "colors": ["#c9ced6"], "band": 15.0, "_": "silo"},
+		{"type": "tower", "center": [-268, -296], "radius": 3.0, "height": 13, "colors": ["#c9ced6"], "band": 13.0, "_": "silo"}
+	],
+	"_buildings": "type: house, shop (flat roof, big window, awning), workshop (big door), shed (wide door), hut (beach hut) or tower (round: chimney, lighthouse, silo). size = [width, depth, height]. face = a spot the front door looks at (or yaw in degrees). Colours are wall, roof (towers: colors, a list of stripes, each band metres tall; light: true for a lamp on top).",
+
+	"trees": {"count": 420, "seed": 3, "palms": 50},
+	"no_trees": [
+		{"center": [290, -50], "radius": [175, 135], "_": "the Scrapyard"},
+		{"center": [400, -285], "radius": [120, 34], "_": "the airstrip shelf"},
+		{"center": [-350, -230], "radius": [95, 62], "_": "the Farm Build Field"},
+		{"center": [-405, 60], "radius": [95, 40], "_": "the Harbor's quay"},
+		{"center": [-80, 20], "radius": [30, 50], "_": "in front of the Garage, where you start"}
+	],
+	"_no_trees": "Ovals (center and radius [x, z]) where no trees grow: building space and open ground.",
+	"_trees": "How many trees to scatter on the grass (and palms on the beaches). They keep away from roads, buildings, water and the start. Change seed for a different scatter."
+}

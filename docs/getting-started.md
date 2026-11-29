@@ -181,7 +181,7 @@ The camera stays where you put it, even when you press Tab, until you press C.
 
 ## The island
 
-The **blue button with an island on it** (next to the green Test Drive button in the garage) takes your build to the **island**: a big open world, about 1.3 km across. It's a first version (a *blockout*): the ground, the sea and the river are there, but no houses, trees or roads yet.
+The **blue button with an island on it** (next to the green Test Drive button in the garage) takes your build to the **island**: a big open world, about 1.3 km across, with a little seaside town: a ring road round the Garage (the big building with the red roof and the striped chimney), houses, a row of shops on the road down to the beach, beach huts, street lamps, harbour sheds, a lighthouse, a farm barn, and lots of trees and palms. Roads lead to the Harbor, the Farm, the bridge, the Scrapyard and up the mountain.
 
 You start by the Garage, facing south, with the beach straight ahead. Boats and the Submarine start in the sea just off that beach. Tab, G and R work like on the test map.
 
@@ -212,6 +212,12 @@ The numbers are in `data/island.json`:
 - `lowest` and `highest` are the heights of black and white.
 - `colors` sets the ground's colour by height (sand, grass, hills, rock, snow), and `patches` paint some places a different colour (the Scrapyard's dirt, the mountain road).
 - `waters` lists the flat rectangles of water: the sea, the four steps of the river and the Farm pond. Each one has a middle (`center`), a `size`, a height (`level`) and a turn (`yaw`). If you paint a new lake, add a rectangle here at the right height, or it stays dry.
+
+### Change the town
+
+The town is in `data/town.json`. Every building is one line: its `type` (`house`, `shop`, `workshop`, `shed`, `hut` or `tower`), where it goes (`center`, as `[x, z]` in metres), how big it is (`size`: width, depth, height), which spot its front door looks at (`face`), and its colours (`wall` and `roof`). Copy a line, change the numbers, and you have a new house. It sits on the ground by itself.
+
+Roads are lists of points; the ring road is a `loop` with a middle and a radius. `trees` sets how many trees and palms there are (change `seed` to scatter them differently), and `no_trees` keeps some places open.
 
 The quay, the jetty and the bridge are boxes in `world/island.tscn`. Move them in the editor like on the test map.
 
@@ -296,7 +302,8 @@ game.gd                global state: your build, the mission list, and the save 
 missions/              delivery missions, the crate and its floating
 world/test_map.tscn    the test level
 world/island.tscn      the island (open world); its ground is world/island/heightmap.png,
-                       its numbers are in data/island.json, built by world/terrain.gd
+                       its numbers are in data/island.json, built by world/terrain.gd;
+                       its town is data/town.json, built by world/town.gd
 tools/make_island.py   made the island's first heightmap (you don't need it to repaint it)
 world/main.gd          spawns the vehicle and reads your controls
 world/input_setup.gd   the key and gamepad bindings
