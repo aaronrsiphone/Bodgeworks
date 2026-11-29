@@ -9,10 +9,11 @@ var out_dir := ""
 var failures := 0
 var step := 0 # the later checks run one step at a time, see _step()
 var step_at_ms := 0
-const LAST_STEP := 23
+const LAST_STEP := 25
 var _x0 := 0.0 # gamepad checks: where the cursor / camera was before
 var _yaw0 := 0.0
 var _dist0 := 0.0
+var _saved_bp := {} # the pad-built vehicle, put back before Start
 
 
 func _initialize() -> void:
@@ -431,8 +432,58 @@ func _step(n: int) -> void:
 		23:
 			check(not garage.using_pad and not garage._cursor.visible, "using the keyboard hides the pad cursor")
 			check(not garage._pad_badges.any(func(b): return b.visible), "...and the pad badges")
+			_saved_bp = garage.to_blueprint()
+			_check_helpers()
+			# Point the mouse at the engine: a right click there would remove it.
+			garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/buggy.json"))
+			_hover(Vector3(1, 1.5, 2))
+			garage._part_buttons["spring"].mouse_entered.emit()
+		24:
+			var engine: Dictionary = garage.part_at(Vector3i(1, 1, 2))
+			check(engine.get("part") == "engine" and garage.overlay.outlined() == [engine.node], "pointing at the engine outlines it (what a right click removes)")
+			check(garage.card_part == "spring" and garage.card_rect().size.x > 0.0, "hovering the spring's button shows its info card")
+			check(not garage.card_rect().intersects(garage.part_bar_rect()), "the info card doesn't cover the part bar (%s vs %s)" % [garage.card_rect(), garage.part_bar_rect()])
+			check(PartCatalog.parts().values().all(func(d): return String(d.get("description", "")) != ""), "every part has a description for its card")
+			garage._part_buttons["spring"].mouse_exited.emit()
+			check(garage.card_part == "" and garage.card_rect().size.x == 0.0, "...and moving off it hides the card")
+			garage.set_mode("remove")
+			garage._update_ghost()
+			check(garage.overlay.outlined().is_empty(), "no outline in remove mode (the part turns red instead)")
+			garage.set_mode("build")
+			garage._load_blueprint(_saved_bp)
+		25:
 			# Start test drives (it changes scene, so that's checked in _process once it lands).
 			_joy_button(JOY_BUTTON_START)
+
+
+## The build helpers (#12): the centre-of-mass ball, thrust arrows, and "tippy".
+func _check_helpers() -> void:
+	var o: Node3D = garage.overlay
+	garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/buggy.json"))
+	var com: Vector3 = o.info.com
+	check(o.info.has_mass and o._com.visible, "the buggy has a centre-of-mass ball")
+	# The same place the physics puts it: the vehicle only shifts sideways and front-to-back.
+	var v := Vehicle.new()
+	v.build(garage.to_blueprint())
+	check(is_equal_approx(v.mass, o.info.mass) and absf(v.center_of_mass.y - com.y) < 1e-4, "the ball is where the vehicle's real centre of mass is (%.0f kg, y %.2f)" % [o.info.mass, com.y])
+	v.free()
+	check(o.info.arrows == 0, "a buggy has no thrust arrows")
+	check(not o.info.tippy and not _status_says("Tippy"), "the buggy isn't tippy")
+	# Two heavy motors on the left pull the ball that way.
+	garage.place(Vector3i(-1, 1, 1), "engine")
+	garage.place(Vector3i(-1, 1, 2), "engine")
+	garage._changed()
+	check(o.info.com.x < com.x - 0.2, "two motors on the left move the ball left (x %.2f -> %.2f)" % [com.x, o.info.com.x])
+	# Propellers get arrows, pointing the way they push.
+	garage.place(Vector3i(0, 2, 1), "air_propeller")
+	garage._changed()
+	var arrow: Node3D = o._arrows.get_child(o._arrows.get_child_count() - 1)
+	check(o.info.arrows == 1, "an air propeller gets a thrust arrow")
+	check((arrow.basis * Vector3.UP).is_equal_approx(Vector3.FORWARD), "...pointing forwards, the way it pushes (%s)" % (arrow.basis * Vector3.UP))
+	garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/crane.json"))
+	check(o.info.tippy and _status_says("Tippy"), "the nose-heavy Crane is tippy, and the status pictures say so")
+	garage._load_blueprint({"name": "empty", "parts": []})
+	check(not o._com.visible, "no ball when there's nothing built")
 
 
 ## Every cell with a part in it, for failure messages.

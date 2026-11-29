@@ -236,6 +236,21 @@
       "seconds": 0.5
     },
     {
+      "name": "garage_part_card",
+      "scene": "res://garage/garage.tscn",
+      "action": "part_card",
+      "part": "spring",
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_hover",
+      "scene": "res://garage/garage.tscn",
+      "action": "hover_part",
+      "cell": [1, 1, 2],
+      "camera": {"position": [-2.5, 3.2, 5.5], "look_at": [0.5, 0.6, 1.0]},
+      "seconds": 0.5
+    },
+    {
       "name": "garage_load",
       "scene": "res://garage/garage.tscn",
       "action": "load_gallery",

@@ -29,39 +29,14 @@ const FLOAT_STEP := 0.5
 ##   part_body  graph id -> the body that part is on
 ##   left_behind  how many parts weren't attached
 static func compile(graph: VehicleGraph, body: RigidBody3D) -> Dictionary:
-	var island := graph.main_island()
-	var attached := {}
-	for id in island:
-		attached[id] = true
-	var tucked: Dictionary = graph.tucked()
-	var out := {"parts": [] as Array[Dictionary], "com": Vector3.ZERO, "bodies": [body], "part_body": {},
-		"left_behind": graph.parts.size() - island.size()}
-
-	var parts: Array[Dictionary] = out.parts
-	var total_mass := 0.0
-	var weighted := Vector3.ZERO
-	for id in graph.parts:
-		if not attached.has(id):
-			continue
-		var g: Dictionary = graph.parts[id]
-		var def: Dictionary = g.def
-		var p := {
-			"id": g.part,
-			"gid": id,
-			"def": def,
-			"pos": Vector3(g.cell) * CELL,
-			"basis": PartCatalog.rot_basis(g.rot),
-			"rot": g.rot,
-			"button": g.button, # 0 = not wired to a button
-			"mass": float(def.get("mass", 10)),
-			"buoyancy": float(def.get("buoyancy", 0)), # changes while a ballast tank floods (see Accessories)
-			"tucked": tucked.has(id), # a thin part inside a full part's cell
-		}
-		add_boxes(p)
-		parts.append(p)
-		out.part_body[id] = body
-		total_mass += p.mass
-		weighted += (p.pos + p.middle) * p.mass
+	var c := _collect(graph)
+	var parts: Array[Dictionary] = c.parts
+	var out := {"parts": parts, "com": Vector3.ZERO, "bodies": [body], "part_body": {},
+		"left_behind": graph.parts.size() - parts.size()}
+	for p in parts:
+		out.part_body[p.gid] = body
+	var total_mass: float = c.mass
+	var weighted: Vector3 = c.weighted
 
 	if parts.is_empty():
 		return out
@@ -95,6 +70,50 @@ static func compile(graph: VehicleGraph, body: RigidBody3D) -> Dictionary:
 	for p in parts:
 		_add_to_body(p, body)
 	return out
+
+
+## Where the main island's weight is, without building anything (the garage's
+## centre-of-mass marker). In grid coordinates: cell middles at whole numbers,
+## before the vehicle gets shifted to sit over it. Returns {"mass", "com", "parts"}
+## (mass 0 and com ZERO for an empty graph).
+static func centre_of_mass(graph: VehicleGraph) -> Dictionary:
+	var c := _collect(graph)
+	var com: Vector3 = c.weighted / c.mass if c.mass > 0.0 else Vector3.ZERO
+	return {"mass": c.mass, "com": com, "parts": c.parts}
+
+
+## The main island's parts as compiled-part dictionaries (with their boxes), in
+## graph order, plus their total mass and mass x position (to find the middle).
+static func _collect(graph: VehicleGraph) -> Dictionary:
+	var attached := {}
+	for id in graph.main_island():
+		attached[id] = true
+	var tucked: Dictionary = graph.tucked()
+	var parts: Array[Dictionary] = []
+	var total_mass := 0.0
+	var weighted := Vector3.ZERO
+	for id in graph.parts:
+		if not attached.has(id):
+			continue
+		var g: Dictionary = graph.parts[id]
+		var def: Dictionary = g.def
+		var p := {
+			"id": g.part,
+			"gid": id,
+			"def": def,
+			"pos": Vector3(g.cell) * CELL,
+			"basis": PartCatalog.rot_basis(g.rot),
+			"rot": g.rot,
+			"button": g.button, # 0 = not wired to a button
+			"mass": float(def.get("mass", 10)),
+			"buoyancy": float(def.get("buoyancy", 0)), # changes while a ballast tank floods (see Accessories)
+			"tucked": tucked.has(id), # a thin part inside a full part's cell
+		}
+		add_boxes(p)
+		parts.append(p)
+		total_mass += p.mass
+		weighted += (p.pos + p.middle) * p.mass
+	return {"parts": parts, "mass": total_mass, "weighted": weighted}
 
 
 ## Works out the boxes a part is made of (from "shape" in parts.json), turned the
