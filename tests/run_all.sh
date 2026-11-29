@@ -26,6 +26,7 @@ DRIVE_SCENARIOS=(
 	"buggy straight"
 	"plate_deck straight"
 	"buggy turn"
+	"buggy arrows"
 	"buggy pond"
 	"buggy pyramid"
 	"amphibian pond"
@@ -82,6 +83,7 @@ for s in "${DRIVE_SCENARIOS[@]}"; do
 done
 run grid "$GODOT" --headless --path . --script res://tests/grid_test.gd
 run graph "$GODOT" --headless --path . --script res://tests/graph_test.gd
+run input "$GODOT" --headless --path . --script res://tests/input_test.gd
 run allocator "$GODOT" --headless --path . --script res://tests/allocator_test.gd
 run mission_forklift "$GODOT" --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json
 run mission_carrier "$GODOT" --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/carrier.json carry

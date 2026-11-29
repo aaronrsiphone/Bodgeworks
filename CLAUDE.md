@@ -55,7 +55,8 @@ world/test_map.tscn      driving level: CSG ground (pond pit 4.4 m deep + boat r
                          Pond (Water), crate stacks, Spawn, PondSpawn (boats start here), ChaseCamera, HUD
 world/main.gd            test-map controller: spawns the vehicle(s), reads input, HUD, adds the mission
 world/water.gd           Water: group "water", depth_at(point); node sits AT the surface
-world/input_setup.gd     all input actions, defined in code (keyboard + gamepad)
+world/input_setup.gd     all input actions, defined in code (keyboard + gamepad). Keys are bound by physical position, so
+                         the number pad's arrows are bound explicitly (KEY_KP_8/2/4/6) next to the arrow keys; tests/input_test.gd
 world/crate*.{tscn,gd}   pushable crates (layer props) and the pyramid builder
 camera/chase_camera.gd   follow camera (uses get_global_transform_interpolated); player orbit (Q/E, right stick X)
                          and tilt (Shift+W/S, right stick Y; main.gd zeroes throttle while Shift is held), C resets
@@ -171,7 +172,7 @@ unzip -q g.zip && ln -sf $PWD/Godot_v4.7.2-stable_linux.x86_64 godot
 ```
 
 **Run everything:** `GODOT=$SCRATCH/godot/godot tests/run_all.sh` (from the repo root).
-- It imports the project, runs every drive scenario, the grid, graph and allocator unit tests, the mission autopilot and the garage test (under `xvfb-run`) in parallel, takes about 25 s, prints `PASS`/`FAIL` per test plus a summary, and **exits non-zero if anything failed**.
+- It imports the project, runs every drive scenario, the grid, graph, input and allocator unit tests, the mission autopilot and the garage test (under `xvfb-run`) in parallel, takes about 25 s, prints `PASS`/`FAIL` per test plus a summary, and **exits non-zero if anything failed**.
 - A test also fails if it times out (`TEST_TIMEOUT`, default 180 s), prints a `SCRIPT ERROR`, or never prints a `RESULT ... PASS` line.
 - Logs (one per test) and garage screenshots go to `$LOG_DIR`, else `$TEST_OUTPUT_DIR`, else a temp folder; the script prints where.
 - Each script also exits 1 on its own failure, so single runs are trustworthy too. A drive scenario's checks live in `_check_expectations()` in `tests/drive_test.gd`; add one there when you add a scenario, and add the scenario to `DRIVE_SCENARIOS` in `run_all.sh`.
@@ -180,10 +181,11 @@ Individual tests (run `godot --headless --path . --import` once first; it genera
 
 | Test | Command (from repo root) | Needs a display? |
 |---|---|---|
-| Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|crane\|grapple_buggy\|forklift\|buggy_battery\|winged_buggy\|plane\|hopper\|plate_deck\|drone\|drone_wd\|button_sled\|submarine\|helicopter\|tail_rotor_buggy\|tail_rotor_wired\|middle_prop_buggy\|res://path.json> <reverse\|move\|straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|battery\|jump\|fly\|hop\|kick\|hover\|drone\|hold\|tail\|lift\|tailbutton\|middle\|winch\|grapple\|launch\|dive>` | no |
+| Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|crane\|grapple_buggy\|forklift\|buggy_battery\|winged_buggy\|plane\|hopper\|plate_deck\|drone\|drone_wd\|button_sled\|submarine\|helicopter\|tail_rotor_buggy\|tail_rotor_wired\|middle_prop_buggy\|res://path.json> <arrows\|reverse\|move\|straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|battery\|jump\|fly\|hop\|kick\|hover\|drone\|hold\|tail\|lift\|tailbutton\|middle\|winch\|grapple\|launch\|dive>` | no |
 | Garage clicks (mounts: sockets glow, ghost snaps, screw goes on, removing the hull drops it, mount-only stays off the grid; build helpers: centre-of-mass ball matches the physics, thrust arrows, tippy Crane, hover outline, part card above the part bar; thin parts, wiring a spring, save/load, test drive, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, the Submarine Hull (cells, seat/motor, remove), every blueprint attached, gamepad: cursor, A/B/X/Y, LB/RB, A on a button, camera, badges, Start) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
 | Control allocation (unit test: a sideways propeller at the middle vs on a boom, an impossible demand keeps level, a wired propeller's turn is balanced, rows off = preferred pushes, limits) | `godot --headless --path . --script res://tests/allocator_test.gd` (under 1 s) | no |
 | Vehicle graph (unit test: edges, strength, islands, mounts, remove_edge/remove_part, to_blueprint, main island = garage's main_group for every blueprint, compiler mass/COM/colliders) | `godot --headless --path . --script res://tests/graph_test.gd` (under 1 s) | no |
+| Key bindings (unit test: the arrow keys and the number pad's 8/2/4/6, with Num Lock on or off, reach the fly_* and garage_orbit_* actions; W/S/A/D) | `godot --headless --path . --script res://tests/input_test.gd` (under 1 s) | no |
 | Grid rules (unit test: thin faces, footprints, touching, slots, what stays attached, every blueprint in one piece, vehicle left-behind parts) | `godot --headless --path . --script res://tests/grid_test.gd` (under 1 s) | no |
 | Mission autopilot | `godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json [out_dir]` (expect gold, about 11.7 s; screenshots need Xvfb) | no |
 | Mission, carrying | same, with `-- res://tests/blueprints/carrier.json carry`: puts the crate in the trays at the start, fails if it isn't still in them at the finish (expect gold, about 9.9 s) | no |

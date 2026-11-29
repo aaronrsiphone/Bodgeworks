@@ -163,8 +163,8 @@ To make your own delivery mission, duplicate `missions/special_delivery.tscn`, t
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
-| Drive / reverse | W / S (or the up / down arrows) | Right trigger / left trigger (or left stick up / down) |
-| Steer | A / D (or the left / right arrows) | Left stick |
+| Drive / reverse | W / S (or the up / down arrows, or 8 / 2 on the number pad) | Right trigger / left trigger (or left stick up / down) |
+| Steer | A / D (or the left / right arrows, or 4 / 6 on the number pad) | Left stick |
 | Brake | Space | Left bumper |
 | Flip upright | R | Y |
 | Next vehicle | Tab | Back / View |
@@ -183,8 +183,8 @@ The camera stays where you put it, even when you press Tab, until you press C.
 |---|---|---|
 | Up / down | W / S (a drone with its rotors on a button: hold the button to go up) | Right trigger / left trigger |
 | Turn round | A / D | Left stick left / right |
-| Fly forwards / back | Up / down arrows | Left stick up / down |
-| Fly left / right | Left / right arrows | D-pad left / right |
+| Fly forwards / back | Up / down arrows (number pad 8 / 2) | Left stick up / down |
+| Fly left / right | Left / right arrows (number pad 4 / 6) | D-pad left / right |
 
 It leans the way it's flying, like a real one, and when you let go of the arrows it leans back to stop and hovers in one place.
 
@@ -315,7 +315,7 @@ godot --headless --path . --script res://tests/drive_test.gd -- buggy straight
 godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 ```
 
-The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held), `middle` (a sideways propeller over the middle stays idle when you steer), `lift` (the helicopter's rotor takes it up, it hovers and turns), `move` (the arrows fly a hovering helicopter forwards and right, and it stops when you let go), `reverse` (the submarine backs up while steering: it keeps going backwards and turns like a car) and `launch` (a boat with only water propellers starts in the pond and sails off; the buggy still starts on land) and `dive` (press 1: the submarine floods its tanks and goes right under; press 1 again: it comes back up). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired`, `middle_prop_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
+The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held), `middle` (a sideways propeller over the middle stays idle when you steer), `lift` (the helicopter's rotor takes it up, it hovers and turns), `move` (the arrows fly a hovering helicopter forwards and right, and it stops when you let go), `arrows` (the Buggy driven with the arrow keys only), `reverse` (the submarine backs up while steering: it keeps going backwards and turns like a car) and `launch` (a boat with only water propellers starts in the pond and sails off; the buggy still starts on land) and `dive` (press 1: the submarine floods its tanks and goes right under; press 1 again: it comes back up). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired`, `middle_prop_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
 
 An autopilot can play the delivery mission and report the time. It fails if it doesn't finish, or is slower than silver:
 

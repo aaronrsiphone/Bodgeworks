@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive"]
+const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -265,6 +265,10 @@ func _physics_process(_delta: float) -> bool:
 			if frame == LIFT_PHASES[2]:
 				lift_hover_to = v.global_position
 				lift_heading = turned
+		"arrows":
+			# A car driven with the arrow keys only (on the ground they're driving keys).
+			_hold("fly_forward", frame > 30)
+			_hold("fly_left", frame > 300)
 		"reverse":
 			# In the pond: back up for 1.5 s, then keep backing up while holding A.
 			_hold("reverse", frame > 30)
@@ -599,6 +603,9 @@ func _check_expectations(v: Vehicle) -> void:
 		"tailbutton":
 			print("turned %.0f deg while button 1 was held" % tail_turn[0])
 			check(absf(tail_turn[0]) > 20.0, "holding button 1 made the wired sideways propeller spin it round (%.0f deg)" % tail_turn[0])
+		"arrows":
+			check(moved > 20.0, "the up arrow drove it (%.1f m)" % moved)
+			check(turned > 30.0, "the left arrow steered it left (%.0f deg)" % turned)
 		"reverse":
 			var from: Vector3 = marks.rev_from
 			var back: Vector3 = marks.rev_back # (it circles, so this is just for the print)
