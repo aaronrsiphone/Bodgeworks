@@ -71,7 +71,8 @@ func spawn_vehicle(index: int) -> void:
 func _physics_process(_delta: float) -> void:
 	if vehicle == null:
 		return
-	vehicle.throttle = Input.get_axis("reverse", "accelerate")
+	# Shift+W/S tilts the camera instead of driving (see ChaseCamera.tilting()).
+	vehicle.throttle = 0.0 if ChaseCamera.tilting() else Input.get_axis("reverse", "accelerate")
 	vehicle.steer = Input.get_axis("steer_right", "steer_left")
 	vehicle.brake = Input.is_action_pressed("brake")
 	# Accessory buttons fire once per press (holding the key doesn't repeat).
@@ -110,4 +111,4 @@ func _process(_delta: float) -> void:
 	var accessories := vehicle.button_summary() # e.g. ["1  Spring x2"]
 	if not accessories.is_empty():
 		t += "     ".join(accessories) + "\n"
-	keys_label.text = t + "W/S  drive / reverse     A/D  steer     Space  brake\n" + keys
+	keys_label.text = t + "W/S  drive / reverse     A/D  steer     Space  brake     Q/E  turn camera     Shift+W/S  tilt camera     C  camera back\n" + keys

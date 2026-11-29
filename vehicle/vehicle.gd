@@ -6,7 +6,7 @@ extends RigidBody3D
 ## rigid body. Mass, centre of mass and inertia are summed from the parts. Then
 ## every physics tick each part pushes on the body at its own position:
 ##   wheels     -> raycast suspension, drive, grip
-##   propellers -> thrust
+##   propellers -> thrust, shared out by the control allocator (control_allocator.gd)
 ##   engines    -> a POWER budget that the wheels and propellers share
 ##   wings      -> lift and drag from the air flowing over them
 ##   everything -> buoyancy and drag when it is under water
@@ -48,7 +48,22 @@ const CLIMB_GAIN := 2.0 # how hard it works to reach that speed (higher = snappi
 const LEVEL_GAIN := 30.0 # how hard it pulls the vehicle back to level (per s²)
 const LEVEL_DAMPING := 10.0 # stops it wobbling as it levels (per s)
 const TURN_RATE := 1.5 # how fast A/D spin it round (radians per second, about 85°)
-const TURN_GAIN := 2.0 # how hard the rotors tilt to reach that turning speed
+const TURN_GAIN := 2.0 # how far propellers tilt to reach that turning speed
+const YAW_GAIN := 12.0 # how hard propellers push to reach that turning speed (per second)
+
+# --- Sharing out the push between propellers (see control_allocator.gd) ---
+# How much each wish matters when the propellers can't do everything at once.
+# Bigger wins. Level matters most: better to climb slowly than to tip over.
+const W_LEVEL := 100.0 # stay level (hover only)
+const W_HEIGHT := 10.0 # hold the height, or climb as asked (hover only)
+const W_TURN := 1.0 # turn as fast as A/D ask (and stop turning when let go, in hover)
+const W_SIDE := 10.0 # don't shove the vehicle sideways while turning (worse than turning slowly)
+const W_FORWARD := 1.0 # push forwards as W asks (driving)
+const ALLOC_LAMBDA := 0.001 # a tiny nudge so a propeller that can't help stays still
+## A vehicle counts as able to hover when its propellers can lift this many times its weight.
+const HOVER_MARGIN := 1.0
+
+const Allocator := preload("res://vehicle/control_allocator.gd")
 
 # Set these from outside (the player's controls).
 var throttle := 0.0 # -1 reverse .. +1 forward
@@ -76,7 +91,8 @@ var buttons := {}
 var winches: Array[Dictionary] = [] # winch and grappling hook parts (see "winches" below)
 
 var _steer_angle := 0.0
-var _lift_armed := false # lift rotors start working the first time you press W
+var _lift_armed := false # hovering starts the first time you press W (or a wired propeller's button)
+var hovering := false # true while the propellers are flying the vehicle (see _run_propellers)
 var _spring := 0.0
 var _damper := 0.0
 var _reset_requested := false
@@ -295,15 +311,8 @@ func _add_part(p: Dictionary, com: Vector3) -> void:
 		p["air"] = float(def.thrust.get("air", 1.0))
 		p["water"] = float(def.thrust.get("water", 1.0))
 		p["grip"] = 0.0 # how well it can push right now, set every tick
-		p["command"] = 0.0 # -1..1, what it's told to do this tick
-		# Pointing mostly up or down (in the vehicle's frame): a lift rotor, like a drone's.
-		# The seat's flight computer runs those (see _flight_computer).
-		p["lift_rotor"] = absf((p.basis * Vector3.FORWARD).y) > 0.7
-		p["lift_push"] = 0.0
-		# A propeller turned sideways is a TAIL ROTOR (for now: see _apply_tail_rotor):
-		# A/D push it left or right to turn the vehicle, and W does nothing to it. It needs to be in front of or
-		# behind the middle to turn anything (see _apply_tail_rotor).
-		p["tail_rotor"] = absf((p.basis * Vector3.FORWARD).x) > 0.7
+		p["push"] = 0.0 # newtons this tick, decided by _run_propellers
+		p["budget_weight"] = 0.0 # its share of the power budget this tick
 		thrusters.append(p)
 	if def.has("wing"):
 		p["area"] = float(def.wing.get("area", 1.0))
@@ -714,14 +723,10 @@ func _physics_process(delta: float) -> void:
 		var going_with := absf(speed) if signf(throttle) == signf(speed) else 0.0
 		budget = minf(engine_force, engine_power / maxf(going_with, 0.1))
 
-	# What each wheel and propeller is told to do (-1..1): W/S for most of them,
-	# but one wired to a button runs at full power only while its button is held.
-	if throttle > 0.0:
-		_lift_armed = true # lift rotors start the first time you press W
+	# What each wheel is told to do (-1..1): W/S, or full power while its button is
+	# held if it's wired. Propellers are decided by _run_propellers.
 	for w in wheels:
 		w.command = _command(w)
-	for t in thrusters:
-		t.command = _command(t)
 
 	# Every wheel on the ground and every working propeller shares that one budget,
 	# so ten propellers on one engine don't give ten times the push.
@@ -735,39 +740,23 @@ func _physics_process(delta: float) -> void:
 			weight_total += 1.0
 	for t in thrusters:
 		t.grip = lerpf(t.air, t.water, submerged_at(to_global(t.pos)))
-		if t.command != 0.0:
-			weight_total += t.grip
+	hovering = _can_hover()
+	for t in thrusters:
+		t.budget_weight = _budget_weight(t)
+		weight_total += t.budget_weight
 	var push_per_weight := budget / weight_total if weight_total > 0.0 else 0.0
 
 	var delivered := 0.0 # push (N) that actually goes somewhere, added up below
 	for w in wheels:
 		w.drive = push_per_weight * w.command if w.grounded else 0.0
 		delivered += absf(w.drive)
+	var left_for_propellers := maxf(budget - delivered, 0.0) if powered else 0.0
 	_apply_wheels(delta, up, com_global)
 	_run_buttons(delta)
 	_run_winches(delta)
 
-	_flight_computer(push_per_weight if powered else 0.0, com_global)
-
-	# Propellers push along their facing direction, at their position.
-	for t in thrusters:
-		var at := to_global(t.pos)
-		if t.tail_rotor and t.button == 0: # wired ones push like any propeller while held
-			delivered += _apply_tail_rotor(t, at, powered)
-			continue
-		# Its share of the power, but never more than the propeller itself can push
-		# ("force" in parts.json), times how well it works where it is (air or water).
-		var cap: float = t.thrust * t.grip
-		var push: float = clampf(push_per_weight * t.grip * t.command, -cap, cap)
-		if t.lift_rotor:
-			push = t.lift_push # the flight computer decides
-		var aim := _aim_propeller(t, push)
-		t.root.basis = aim
-		var dir: Vector3 = global_basis * (aim * Vector3.FORWARD)
-		apply_force(dir * push, at - global_position)
-		delivered += absf(push)
-		if t.has("spinner"):
-			t.spinner.rotate_z(t.command * delta * 25.0 if powered else 0.0)
+	# Propellers: the control allocator shares the wanted push and turn between them.
+	delivered += _run_propellers(push_per_weight if powered else 0.0, left_for_propellers, delta)
 
 	_apply_wings(com_global)
 	_drain_battery(delta, delivered, speed, throttle)
@@ -776,129 +765,204 @@ func _physics_process(delta: float) -> void:
 	apply_central_force(-linear_velocity * linear_velocity.length() * AIR_DRAG)
 
 
-## The battery drains in proportion to the power used: power = push x speed.
-## Below the "knee" speed (engine_power / engine_force) the engines are capped by
-## force, not power, but they're still working flat out, so we count them as full power.
-## What a wheel or propeller is told to do this tick, -1..1. Most follow W/S.
-## One wired to a button (button 1-3) ignores W/S and runs flat out while that
-## button is held, so you can fire up a group of propellers on their own.
-## Lift rotors are "on" (1) or "off" (0); the flight computer decides how hard.
+## What a wheel is told to do this tick, -1..1: W/S, or, if it's wired to a button
+## (1-3), flat out while that button is held and nothing otherwise.
 func _command(p: Dictionary) -> float:
-	if p.get("lift_rotor", false):
-		return 1.0 if p.button > 0 or _lift_armed else 0.0
 	if p.button > 0:
-		return 1.0 if held[p.button] else 0.0 # wired: the button is in charge, even of a tail rotor
-	if p.get("tail_rotor", false):
-		return 0.0 # steering drives an unwired tail rotor, not W/S (see _apply_tail_rotor)
+		return 1.0 if held[p.button] else 0.0
 	return throttle
 
 
-## Which way a propeller points this tick (in the vehicle's frame), including the
-## swivel from steering. `push` is the force it's about to give (N).
-##
-## A propeller that points along the ground (pushing forwards, backwards or
-## sideways) swivels round the vehicle's up line, like an outboard motor. One behind
-## the middle swivels the opposite way to one in front, so steering always turns the
-## right way.
-##
-## A propeller that points up or down (a lift rotor, like on a drone) can't steer by
-## swivelling round "up": that would just spin it in place. So instead it TILTS:
-##   - A/D tilt every rotor sideways round the middle of the vehicle, so together they
-##     spin the vehicle round to the left or right (like a drone turning). Let go and
-##     they tilt the other way just enough to stop the spin.
-##   - If the rotors are wired to a button (so W/S aren't their height control),
-##     W/S tilt them forwards or backwards, so the vehicle flies forwards or backwards.
-func _aim_propeller(t: Dictionary, push: float) -> Basis:
-	var facing: Vector3 = t.basis * Vector3.FORWARD
-	if not t.lift_rotor:
-		var behind: bool = t.pos.z > center_of_mass.z
-		var swivel: float = t.swivel * steer * (-1.0 if behind else 1.0)
-		return Basis(Vector3.UP, swivel) * t.basis
-	# "around" is sideways round the middle (seen from above, anticlockwise),
-	# so pushing that way turns the vehicle left.
-	var from_middle: Vector3 = t.pos - center_of_mass
-	from_middle.y = 0.0
-	var around := Vector3.UP.cross(from_middle).normalized() if from_middle.length() > 0.1 else Vector3.ZERO
-	# Turn at TURN_RATE while A/D are held, and stop turning when they're let go.
-	var spin_now := angular_velocity.dot(global_basis.y)
-	var turn := clampf((steer * TURN_RATE - spin_now) * TURN_GAIN, -1.0, 1.0)
-	var tilt := around * sin(t.swivel * turn)
+## True while the propellers are flying the vehicle like a drone or a helicopter:
+## they've been started (the first W, or a wired propeller's button), and together
+## they can lift more than the vehicle weighs. Otherwise they're "driving" propellers
+## that push it along (boats, planes, air sleds), and only help to steer.
+func _can_hover() -> bool:
+	for t in thrusters:
+		if t.button > 0 and held[t.button]:
+			_lift_armed = true
+	if throttle > 0.0:
+		_lift_armed = true
+	if not _lift_armed:
+		return false
+	var lift := 0.0
+	for t in thrusters:
+		var facing: Vector3 = t.basis * Vector3.FORWARD
+		lift += t.thrust * t.grip * absf(facing.y)
+	return lift >= mass * GRAVITY * HOVER_MARGIN
+
+
+## A propeller's share of the motor power this tick (see the budget in _physics_process).
+## Hovering: every propeller can be needed, so each counts as much as it can push.
+## Driving: a wired one counts while its button is held. An unwired one counts while W/S
+## are pressed, but only for the forwards part of its push: one pointing sideways or up
+## doesn't push you along, so it doesn't take power away from the wheels.
+func _budget_weight(t: Dictionary) -> float:
+	if hovering:
+		return t.grip
 	if t.button > 0:
-		tilt += Vector3.FORWARD * sin(t.swivel * throttle)
-	if push < 0.0:
-		tilt = -tilt # pushing the other way (a rotor pointing down): tilt the other way too
-	var aimed := (facing + tilt).normalized()
-	return Basis(Quaternion(facing, aimed)) * t.basis
+		return t.grip if held[t.button] else 0.0
+	if throttle == 0.0:
+		return 0.0
+	var facing: Vector3 = t.basis * Vector3.FORWARD
+	return t.grip * absf(facing.z)
 
 
-## The seat's flight computer: decides how hard each lift rotor pushes (t.lift_push).
-## Without it a drone tips over in a second, because its weight is never exactly in
-## the middle of its rotors. Real drones have one too. It does three things:
-##   1. Height. Not wired: W climbs, S goes down, let go and it hovers. (The rotors
-##      start the first time you press W.) Wired to a button: hold it to climb, let
-##      go and it floats gently down.
-##   2. Level. It gives the rotors on the low side a bit more push and the high
-##      side a bit less, so the vehicle stays flat.
-##   3. Balance. Rotors nearer the heavy side push harder, so it doesn't tip at all.
-## It can only use the motor power there is (the same budget as everything else).
-func _flight_computer(push_per_weight: float, com_global: Vector3) -> void:
-	var rotors: Array[Dictionary] = []
+## Decides how hard every propeller pushes this tick and pushes. Returns the total
+## push (N), for the battery. Nothing here asks "what kind of propeller is this?":
+## the control allocator (control_allocator.gd) works it out from where each one is
+## and which way it points. See "Propeller control allocation" in CLAUDE.md.
+##   push_per_weight: each budget share's push (N), from the power budget
+##   allowed: the most all the propellers together may push (what the wheels left)
+func _run_propellers(push_per_weight: float, allowed: float, delta: float) -> float:
+	if thrusters.is_empty():
+		return 0.0
+	var up := global_basis.y
+	var size := mass * GRAVITY # "one vehicle-weight": rows are measured in these
 	var any_wired := false
 	var any_held := false
 	for t in thrusters:
-		if t.lift_rotor:
-			t.lift_push = 0.0
-			if t.command != 0.0:
-				rotors.append(t)
-				if t.button > 0:
-					any_wired = true
-					any_held = any_held or held[t.button]
-	if rotors.is_empty() or push_per_weight <= 0.0:
-		return
+		if t.button > 0:
+			any_wired = true
+			any_held = any_held or held[t.button]
 
-	var up := global_basis.y
-	var target := throttle * CLIMB_SPEED
-	if any_wired:
-		target = CLIMB_SPEED if any_held else -0.5 * CLIMB_SPEED
-	# Push needed along the vehicle's up: hold up its weight, plus speed up or slow down
-	# towards the target climb speed. (More when it leans, since some push goes sideways.)
-	var need := mass * (GRAVITY + (target - linear_velocity.y) * CLIMB_GAIN) / maxf(up.y, 0.5)
-	need = maxf(need, 0.0)
-	var each := need / rotors.size()
+	# --- The one turn controller ---
+	# Turn at TURN_RATE while A/D are held. Hovering, also stop turning when they're
+	# let go. Driving, letting go leaves the turning to the wheels and the water.
+	var spin_now := angular_velocity.dot(up)
+	var turning := hovering or steer != 0.0
+	var spin_error := steer * TURN_RATE - spin_now if turning else 0.0
+	var tilt_amount := clampf(spin_error * TURN_GAIN, -1.0, 1.0)
 
-	# The turn (torque) it wants: back towards level, minus any wobble already going on.
-	var lean := up.cross(Vector3.UP) # points along the hinge it needs to turn round
-	var wobble := angular_velocity - up * angular_velocity.dot(up)
-	var heft := (inertia.x + inertia.z) * 0.5
-	var wanted := (lean * LEVEL_GAIN - wobble * LEVEL_DAMPING) * heft
-	# Each rotor's lever: how much turn it makes per newton of push.
-	# "spread" adds up how the levers point, so we can share the turn out fairly
-	# even when the rotors aren't in a neat square round the middle.
-	var levers: Array[Vector3] = []
-	var spread := Basis(up * up.x, up * up.y, up * up.z) # (up x up keeps it solvable: no rotor turns it round "up")
-	for t in rotors:
-		var lever := (to_global(t.pos) - com_global).cross(up)
-		levers.append(lever)
-		spread.x += lever * lever.x
-		spread.y += lever * lever.y
-		spread.z += lever * lever.z
-		wanted -= lever * each # cancel the tip from pushing evenly when the weight is off-centre
-	var share := spread.inverse() * wanted if rotors.size() > 1 else Vector3.ZERO
+	# --- What we want: forces and torques, in the vehicle's own directions ---
+	var want := PackedFloat64Array([0, 0, 0, 0, 0, 0])
+	var weight := PackedFloat64Array([0, 0, 0, 0, 0, 0])
+	if turning:
+		want[Allocator.TY] = inertia.y * YAW_GAIN * spin_error
+		weight[Allocator.TY] = W_TURN
+		weight[Allocator.FX] = W_SIDE # no shoving sideways while turning (see below for how much)
+	if hovering:
+		# Height: hold up the weight, plus speed up or slow down towards the target
+		# climb speed. (More when it leans, since some push goes sideways.)
+		var target := throttle * CLIMB_SPEED
+		if any_wired:
+			target = CLIMB_SPEED if any_held else -0.5 * CLIMB_SPEED
+		want[Allocator.FY] = maxf(mass * (GRAVITY + (target - linear_velocity.y) * CLIMB_GAIN) / maxf(up.y, 0.5), 0.0)
+		weight[Allocator.FY] = W_HEIGHT
+		# Level: a turn back towards upright, minus any wobble already going on.
+		var lean := up.cross(Vector3.UP) # the hinge it needs to turn round
+		var wobble := angular_velocity - up * angular_velocity.dot(up)
+		var heft := (inertia.x + inertia.z) * 0.5
+		var level := global_basis.inverse() * ((lean * LEVEL_GAIN - wobble * LEVEL_DAMPING) * heft)
+		want[Allocator.TX] = level.x
+		want[Allocator.TZ] = level.z
+		weight[Allocator.TX] = W_LEVEL
+		weight[Allocator.TZ] = W_LEVEL
+
+	# --- Each propeller: aim it, then its column, limits and preferred push ---
+	var free: Array[Dictionary] = [] # the ones the allocator decides
+	var cols := []
+	var lo := PackedFloat64Array()
+	var hi := PackedFloat64Array()
+	var prefer := PackedFloat64Array()
+	var scale := PackedFloat64Array()
+	var forward_wanted := 0.0
+	var side_wanted := 0.0
+	for t in thrusters:
+		var aim := _aim_propeller(t, tilt_amount, any_wired)
+		t.root.basis = aim
+		t["dir"] = aim * Vector3.FORWARD # which way it pushes now (vehicle's directions)
+		t["in_solve"] = false
+		var cap: float = t.thrust * t.grip # the most it can push right now
+		if not hovering and t.button > 0:
+			# Wired, driving: the pilot's. Its budget share while held, nothing otherwise.
+			# It isn't in the solve; the others balance its turn and shove while steering.
+			t.push = clampf(push_per_weight * t.budget_weight, -cap, cap) if held[t.button] else 0.0
+			want[Allocator.TY] -= Allocator.column(t.dir, t.pos - center_of_mass)[Allocator.TY] * t.push
+			continue
+		t.in_solve = true
+		free.append(t)
+		cols.append(Allocator.column(t.dir, t.pos - center_of_mass))
+		lo.append(-cap)
+		hi.append(cap)
+		scale.append(maxf(cap, 1.0))
+		# Driving, W wants the forwards part of its share (none if it points sideways or up).
+		var p := 0.0
+		if not hovering:
+			p = clampf(push_per_weight * t.budget_weight * throttle * signf(-t.dir.z), -cap, cap)
+			forward_wanted += p * -t.dir.z
+			side_wanted += p * t.dir.x
+		prefer.append(p)
+	if not hovering:
+		# Driving: keep the forwards push W asks for, and the sideways push the
+		# steering swivel makes anyway (that's how a boat's propellers steer). Only
+		# EXTRA sideways shove counts against turning, so a propeller at the middle,
+		# which could only turn the vehicle by shoving it sideways, stays still.
+		want[Allocator.FZ] = -forward_wanted # forward is -z
+		weight[Allocator.FZ] = W_FORWARD
+		want[Allocator.FX] = side_wanted
+
+	# Measure every row in vehicle-weights (force / m·g, torque / m·g·1 m), so the
+	# weights mean the same for a 100 kg drone and a 1000 kg boat.
+	for r in Allocator.ROWS:
+		weight[r] /= size * size
+	var u := Allocator.solve(cols, lo, hi, prefer, scale, want, weight, ALLOC_LAMBDA)
+
+	# Not enough power for all that? Every free propeller gives the same fraction less.
 	var total := 0.0
-	var allowed := 0.0
-	for i in rotors.size():
-		var t := rotors[i]
-		var f := each + levers[i].dot(share)
-		t.lift_push = clampf(f, 0.0, t.thrust * t.grip)
-		total += t.lift_push
-		allowed += push_per_weight * t.grip
-	# Not enough power for all that? Every rotor gives the same fraction less.
-	var scale := minf(1.0, allowed / total) if total > 0.0 else 0.0
-	for t in rotors:
-		# A rotor pointing down pushes "up" by running backwards.
-		t.lift_push *= scale * signf((t.basis * Vector3.FORWARD).y)
+	for t in thrusters:
+		if not t.in_solve:
+			total += absf(t.push)
+	for i in free.size():
+		total += absf(u[i])
+	var cut := minf(1.0, allowed / total) if total > 0.0 else 0.0
+	for i in free.size():
+		free[i].push = u[i] * cut
+
+	var delivered := 0.0
+	for t in thrusters:
+		if not t.in_solve:
+			t.push *= cut
+		apply_force(global_basis * t.dir * t.push, to_global(t.pos) - global_position)
+		delivered += absf(t.push)
+		if t.has("spinner"):
+			t.spinner.rotate_z(t.push / maxf(t.thrust, 1.0) * delta * 25.0)
+	return delivered
 
 
+## Which way a propeller points this tick (in the vehicle's frame).
+## Every propeller can tilt by up to its "steer" angle (thrust.steer):
+##   - Towards turning the vehicle: sideways round the middle (seen from above), by
+##     `turn` (-1..1). For one pointing along the ground that's the old outboard-motor
+##     swivel. For one pointing up it's a drone's sideways tilt. One that already
+##     points that way (a tail rotor) or sits in the middle doesn't move.
+##   - Hovering with wired propellers, W/S also tilt them forwards or back, so the
+##     vehicle flies forwards or backwards.
+## The allocator then sees the tilted direction, so the tilt is part of the sum.
+func _aim_propeller(t: Dictionary, turn: float, any_wired: bool) -> Basis:
+	var facing: Vector3 = t.basis * Vector3.FORWARD
+	# "around" is sideways round the middle (seen from above, anticlockwise), so
+	# pushing that way turns the vehicle left.
+	var from_middle: Vector3 = t.pos - center_of_mass
+	from_middle.y = 0.0
+	var around := Vector3.UP.cross(from_middle).normalized() if from_middle.length() > 0.1 else Vector3.ZERO
+	var tilt := around * sin(t.swivel * turn)
+	if hovering and any_wired:
+		tilt += Vector3.FORWARD * sin(t.swivel * throttle)
+	# Only the part of the tilt across its facing moves it. Its length is the sine
+	# of the angle to tip by, so a 30° "steer" really tips it 30°.
+	tilt -= facing * tilt.dot(facing)
+	var amount := tilt.length()
+	if amount < 1e-4:
+		return t.basis
+	var angle := asin(minf(amount, 1.0))
+	var aimed := facing * cos(angle) + tilt / amount * sin(angle)
+	return Basis(Quaternion(facing, aimed)) * t.basis
+
+
+## The battery drains in proportion to the power used: power = push x speed.
+## Below the "knee" speed (engine_power / engine_force) the engines are capped by
+## force, not power, but they're still working flat out, so we count them as full power.
 func _drain_battery(delta: float, delivered: float, speed: float, throttle_now: float) -> void:
 	engine_load = 0.0
 	if engine_power <= 0.0 or charge <= 0.0 or delivered <= 0.0:
@@ -1006,34 +1070,6 @@ func _apply_wings(com_global: Vector3) -> void:
 		if lift_dir.length_squared() > 1e-6:
 			force += lift_dir.normalized() * q * cl
 		apply_force(force, at - global_position)
-
-
-## A sideways propeller: steering (A/D) pushes it one way or the other, whichever
-## turns the vehicle the way you steer. Like the flight computer, it aims for a
-## turning speed of TURN_RATE and pushes only as hard as it needs to (up to its full
-## force); let go of A/D and it pushes the other way to stop the spin. Without that,
-## a helicopter in the air (nothing rubbing on the ground) spins round and round.
-## Returns the push (N).
-##
-## TEMPORARY: picking tail rotors by which way they face (and lift rotors by
-## |facing.y|) is a stop-gap. The plan is one control-allocation solver that
-## shares the wanted push and turn across every propeller by where it is and
-## which way it pushes (issue #55).
-func _apply_tail_rotor(t: Dictionary, at: Vector3, powered: bool) -> float:
-	var dir: Vector3 = t.basis * Vector3.FORWARD # which way it pushes, in the vehicle's directions
-	# How much pushing that way turns the vehicle left (+) or right (-). Zero for a
-	# propeller level with the middle: it can only push sideways, not turn.
-	var turn: float = (t.pos - center_of_mass).cross(dir).y
-	var push := 0.0
-	if powered and absf(turn) > 0.3:
-		var spin_now := angular_velocity.dot(global_basis.y) # + = turning left
-		var want := clampf((steer * TURN_RATE - spin_now) * TURN_GAIN, -1.0, 1.0) # steer: + = left
-		push = want * signf(turn) * t.thrust * t.grip
-	t.root.basis = t.basis # tail rotors don't swivel
-	apply_force(global_basis * dir * push, at - global_position)
-	if t.has("spinner"):
-		t.spinner.rotate_z(push / maxf(t.thrust, 1.0) * get_physics_process_delta_time() * 25.0)
-	return absf(push)
 
 
 ## How much lift a wing makes at a given angle of attack (radians).

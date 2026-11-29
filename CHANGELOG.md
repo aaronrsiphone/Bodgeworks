@@ -10,6 +10,18 @@ All the notable changes to Bodgeworks, newest first. We don't have version numbe
 ### Under the hood
 - `PondSpawn` marker in `world/test_map.tscn`; `Vehicle.water_only()` decides; `main.gd` picks the marker (not in missions). New drive scenario `submarine launch`, screenshot preset `submarine_start`.
 
+## 2026-11-28 — Propellers work out their own jobs (#55)
+
+### Changed
+- **No more "tail rotor" and "lift rotor" rules.** The flight computer now decides what every propeller does from **where it is and which way it points**. A propeller on a tail boom turns you when you steer; one in the middle of the vehicle isn't used for turning (it would only shove you sideways); propellers pointing up lift you once they're strong enough to fly the whole vehicle. Mixed builds just work, like a tail rotor on a drone.
+- A/D on a helicopter or drone now use every propeller that can help (tail rotor and tilting lift rotors together) through **one** turn controller.
+- Cars, boats and planes drive exactly as before when you aren't steering.
+- On a vehicle that can't fly, propellers pointing up stay off unless they're wired to a button (then they're boosters).
+
+### Under the hood
+- `vehicle/control_allocator.gd`: a bounded, weighted least-squares solve. Each propeller is a column (its force and torque per newton), and the vehicle asks for a wanted force and torque. Row weights, `YAW_GAIN`, `ALLOC_LAMBDA` and `HOVER_MARGIN` are in `vehicle.gd`. Design: `CLAUDE.md` → Physics model → Propeller control allocation.
+- New tests: `tests/allocator_test.gd` (the maths, headless) and the `middle_prop_buggy middle` drive scenario; `helicopter lift` now turns both ways.
+
 ## 2026-11-28 — Winch, grappling hook, and body parts that come complete (#69)
 
 ### Added

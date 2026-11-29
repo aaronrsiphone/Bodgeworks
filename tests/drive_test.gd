@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "winch", "grapple", "launch"]
+const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -12,7 +12,7 @@ const POWER_SWAP_FRAME := 300 # each one swims for 5 s
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "crane", "grapple_buggy"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy"]
 const BLUEPRINTS := {
 	"amphibian": "res://data/blueprints/amphibian.json",
 	"forklift": "res://tests/blueprints/forklift.json",
@@ -28,6 +28,7 @@ const BLUEPRINTS := {
 	"helicopter": "res://data/blueprints/helicopter.json",
 	"tail_rotor_buggy": "res://tests/blueprints/tail_rotor_buggy.json", # buggy + tail boom + sideways propeller
 	"tail_rotor_wired": "res://tests/blueprints/tail_rotor_wired.json", # ...with that propeller on button 1
+	"middle_prop_buggy": "res://tests/blueprints/middle_prop_buggy.json", # buggy + sideways propeller over its middle
 	"crane": "res://data/blueprints/crane.json", # buggy with a winch on an arm, button 1
 	"grapple_buggy": "res://data/blueprints/grapple_buggy.json", # buggy with a grappling hook, button 1
 }
@@ -70,10 +71,12 @@ var crate_start := Vector3.ZERO # kick: where the crate was before the kick
 var tail_turn := [0.0, 0.0, 0.0]
 const TAIL_PHASES := [[30, 180], [240, 390], [450, 600]] # a second's gap between, to stop spinning
 # lift: W until frame 210, then hover; the hover is measured from 270 to 420; A from 420 on.
-const LIFT_PHASES := [210, 270, 420]
+const LIFT_PHASES := [210, 270, 420, 510] # ...and D from 510 on
 var lift_hover_from := Vector3.ZERO
 var lift_hover_to := Vector3.ZERO
 var lift_heading := 0.0
+var lift_left := 0.0 # degrees turned while A was held
+var middle_push := 0.0 # middle: the hardest the middle propeller pushed while steering (N)
 var lowest := INF # swim: the lowest the vehicle got (did it sink?)
 # hover / drone / hold: heights and distances at key moments.
 var marks := {}
@@ -220,6 +223,14 @@ func _physics_process(_delta: float) -> bool:
 			_hold("steer_left", frame > TAIL_PHASES[0][0] and frame <= TAIL_PHASES[0][1])
 			_hold("steer_right", frame > TAIL_PHASES[1][0] and frame <= TAIL_PHASES[1][1])
 			_hold("accelerate", frame > TAIL_PHASES[2][0])
+		"middle":
+			# Standing still, steer left for 2.5 s: the sideways propeller over the middle
+			# can't turn the buggy, so the allocator should leave it (nearly) idle.
+			_hold("steer_left", frame > TAIL_PHASES[0][0] and frame <= TAIL_PHASES[0][1])
+			if frame > TAIL_PHASES[0][0] and frame <= TAIL_PHASES[0][1]:
+				tail_turn[0] = turned
+				for t in v.thrusters:
+					middle_push = maxf(middle_push, absf(t.push))
 		"tailbutton":
 			# Standing still, hold button 1 for 2.5 s: a wired sideways propeller pushes
 			# flat out while it's held (the button is in charge, not A/D).
@@ -230,9 +241,12 @@ func _physics_process(_delta: float) -> bool:
 			# Helicopter: hold W for 3 s to climb, let go to hover (the seat's flight
 			# computer holds it level and steady), then hold A to turn left.
 			_hold("accelerate", frame > 30 and frame <= LIFT_PHASES[0])
-			_hold("steer_left", frame > LIFT_PHASES[2])
+			_hold("steer_left", frame > LIFT_PHASES[2] and frame <= LIFT_PHASES[3])
+			_hold("steer_right", frame > LIFT_PHASES[3])
 			if frame == LIFT_PHASES[1]:
 				lift_hover_from = v.global_position
+			if frame == LIFT_PHASES[3]:
+				lift_left = turned - lift_heading
 			if frame == LIFT_PHASES[2]:
 				lift_hover_to = v.global_position
 				lift_heading = turned
@@ -522,6 +536,12 @@ func _check_expectations(v: Vehicle) -> void:
 			check(tail_turn[0] > 20.0, "the tail rotor turned it left with A, standing still (%.0f deg > 20)" % tail_turn[0])
 			check(tail_turn[1] < -20.0, "...and right with D (%.0f deg < -20)" % tail_turn[1])
 			check(absf(tail_turn[2]) < 10.0, "throttle alone didn't spin it (%.0f deg)" % tail_turn[2])
+		"middle":
+			var slid := Vector2(v.global_position.x - start_pos.x, v.global_position.z - start_pos.z).length()
+			print("steering: turned %.0f deg, slid %.2f m; the middle propeller pushed at most %.0f N (of 1800)" % [tail_turn[0], slid, middle_push])
+			check(absf(tail_turn[0]) < 10.0, "steering standing still didn't spin it (%.0f deg)" % tail_turn[0])
+			check(middle_push < 450.0, "the propeller over the middle stayed nearly idle (at most %.0f of 1800 N)" % middle_push)
+			check(slid < 1.0, "...and didn't shove it sideways (%.2f m)" % slid)
 		"tailbutton":
 			print("turned %.0f deg while button 1 was held" % tail_turn[0])
 			check(absf(tail_turn[0]) > 20.0, "holding button 1 made the wired sideways propeller spin it round (%.0f deg)" % tail_turn[0])
@@ -530,9 +550,11 @@ func _check_expectations(v: Vehicle) -> void:
 			print("height: start %.1f m, highest %.1f m" % [start_pos.y, max_height])
 			check(climb > 3.0, "the lift rotors took it up more than 3 m (%.1f m)" % climb)
 			var drift := lift_hover_to - lift_hover_from
-			print("hover: moved %.2f m up, %.2f m sideways in 2.5 s; turned %.0f deg holding A" % [drift.y, Vector2(drift.x, drift.z).length(), turned - lift_heading])
+			var right := turned - lift_heading - lift_left
+			print("hover: moved %.2f m up, %.2f m sideways in 2.5 s; turned %.0f deg holding A, then %.0f deg holding D" % [drift.y, Vector2(drift.x, drift.z).length(), lift_left, right])
 			check(absf(drift.y) < 1.0 and lift_hover_to.y > start_pos.y + 3.0, "letting go of W hovers: height changed %.2f m in 2.5 s" % drift.y)
-			check(turned - lift_heading > 30.0, "holding A turned it left in the air (%.0f deg > 30)" % (turned - lift_heading))
+			check(lift_left > 30.0, "holding A turned it left in the air (%.0f deg > 30)" % lift_left)
+			check(right < -30.0, "holding D turned it right (%.0f deg < -30)" % right)
 		"battery":
 			var speed := v.speed_kmh()
 			if v.has_batteries:

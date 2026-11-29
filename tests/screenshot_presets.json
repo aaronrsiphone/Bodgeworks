@@ -256,6 +256,13 @@
       "seconds": 2.0
     },
     {
+      "name": "camera_orbit",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://data/blueprints/buggy.json",
+      "hold": ["camera_right", "camera_up"],
+      "seconds": 0.9
+    },
+    {
       "name": "hopper_jump",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/hopper.json",
