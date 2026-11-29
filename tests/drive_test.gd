@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive"]
+const SCENARIOS := ["move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -72,6 +72,9 @@ var tail_turn := [0.0, 0.0, 0.0]
 const TAIL_PHASES := [[30, 180], [240, 390], [450, 600]] # a second's gap between, to stop spinning
 # lift: W until frame 210, then hover; the hover is measured from 270 to 420; A from 420 on.
 const LIFT_PHASES := [210, 270, 420, 510] # ...and D from 510 on
+# "move": climb with W, then hold the up arrow (fly forwards), then the right arrow,
+# then let go. Frames where each starts: forwards, right, let go.
+const MOVE_PHASES := [210, 360, 480]
 var lift_hover_from := Vector3.ZERO
 var lift_hover_to := Vector3.ZERO
 var lift_heading := 0.0
@@ -262,6 +265,21 @@ func _physics_process(_delta: float) -> bool:
 			if frame == LIFT_PHASES[2]:
 				lift_hover_to = v.global_position
 				lift_heading = turned
+		"move":
+			# Hovering helicopter: the arrows fly it about (it leans the way it goes).
+			_hold("accelerate", frame > 30 and frame <= 180)
+			_hold("fly_forward", frame > MOVE_PHASES[0] and frame <= MOVE_PHASES[1])
+			_hold("fly_right", frame > MOVE_PHASES[1] and frame <= MOVE_PHASES[2])
+			if frame == MOVE_PHASES[0]:
+				marks.move_start = v.global_position
+				var ahead := -v.global_basis.z
+				marks.move_ahead = Vector3(ahead.x, 0, ahead.z).normalized()
+			if frame == MOVE_PHASES[1]:
+				marks.move_mid = v.global_position
+				var ahead2 := -v.global_basis.z
+				marks.move_right_dir = Vector3(ahead2.x, 0, ahead2.z).normalized().cross(Vector3.UP)
+			if frame == MOVE_PHASES[2]:
+				marks.move_turn = v.global_position
 		"jump":
 			if frame - jump_start > 30: Input.action_press("accelerate")
 			if _track_jump(v):
@@ -569,6 +587,21 @@ func _check_expectations(v: Vehicle) -> void:
 		"tailbutton":
 			print("turned %.0f deg while button 1 was held" % tail_turn[0])
 			check(absf(tail_turn[0]) > 20.0, "holding button 1 made the wired sideways propeller spin it round (%.0f deg)" % tail_turn[0])
+		"move":
+			var start: Vector3 = marks.move_start
+			var mid: Vector3 = marks.move_mid
+			var turn: Vector3 = marks.move_turn
+			var ahead: Vector3 = marks.move_ahead
+			var right_dir: Vector3 = marks.move_right_dir
+			var went := (mid - start).dot(ahead)
+			var slid := (mid - start).dot(ahead.cross(Vector3.UP))
+			var right := (turn - mid).dot(right_dir)
+			var speed := Vector2(v.linear_velocity.x, v.linear_velocity.z).length()
+			print("move: %.1f m forwards (%.1f m sideways), %.1f m right, then %.2f m/s after letting go; height %.1f -> %.1f m" % [went, slid, right, speed, start.y, v.global_position.y])
+			check(went > 2.5 and absf(slid) < 1.5, "the up arrow flew it forwards (%.1f m, %.1f m off to the side)" % [went, slid])
+			check(right > 1.5, "the right arrow flew it to the right (%.1f m)" % right)
+			check(speed < 1.5, "letting go of the arrows, it slowed to a stop (%.2f m/s)" % speed)
+			check(absf(v.global_position.y - start.y) < 1.5, "it kept its height while flying about (%.1f -> %.1f m)" % [start.y, v.global_position.y])
 		"lift":
 			var climb := max_height - start_pos.y
 			print("height: start %.1f m, highest %.1f m" % [start_pos.y, max_height])

@@ -223,6 +223,6 @@
     "color": "#3d8bd9",
     "mount_only": true,
     "shape": [{"size": [0.4, 0.4, 0.7], "offset": [0, 0, 0.33]}],
-    "thrust": {"force": 7200, "steer": 0, "air": 1, "water": 0.3, "blade": 4.4, "cyclic": 12}
+    "thrust": {"force": 7200, "steer": 0, "air": 1, "water": 0.3, "blade": 4.4, "cyclic": 20}
   }
 }
