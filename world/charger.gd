@@ -150,17 +150,18 @@ func _make_sparks() -> void:
 	var c := CPUParticles3D.new()
 	c.name = "Sparks"
 	c.emitting = false
-	c.amount = 40
-	c.lifetime = 0.6
+	# A small trickle, not fireworks: a few sparks at a time that fall back quickly.
+	c.amount = 8
+	c.lifetime = 0.35
 	c.direction = Vector3.FORWARD
-	c.spread = 70.0
-	c.initial_velocity_min = 2.0
-	c.initial_velocity_max = 5.0
+	c.spread = 35.0
+	c.initial_velocity_min = 1.0
+	c.initial_velocity_max = 2.5
 	c.gravity = Vector3(0, -9.8, 0)
-	c.scale_amount_min = 0.6
-	c.scale_amount_max = 1.2
+	c.scale_amount_min = 0.5
+	c.scale_amount_max = 1.0
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.07, 0.07, 0.07)
+	mesh.size = Vector3(0.05, 0.05, 0.05)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
