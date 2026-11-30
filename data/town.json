@@ -18,15 +18,15 @@
 	"_roads": "Each road is a list of points (or a loop: center and radius). Roads are painted on the ground: you drive on the ground under them. Add \"lamps\": false for a road with no street lamps.",
 
 	"buildings": [
-		{"type": "workshop", "center": [-80, -25], "size": [44, 26, 13], "wall": "#e9e2d0", "roof": "#d9432f", "_": "the Garage"},
+		{"type": "workshop", "center": [-80, -25], "size": [44, 26, 13], "face": [-80, 60], "wall": "#e9e2d0", "roof": "#d9432f", "_": "the Garage: its big door faces the start"},
 		{"type": "tower", "center": [-50, -48], "radius": 2.0, "height": 26, "colors": ["#d9432f", "#f4f1e8"], "band": 3.0, "_": "the Garage chimney"},
 
-		{"type": "house", "center": [-150, -20], "size": [12, 10, 7], "face": [-80, 0], "wall": "#f2b233", "roof": "#2f78d0"},
-		{"type": "house", "center": [-140, 38], "size": [10, 10, 6], "face": [-80, 0], "wall": "#9fd6e8", "roof": "#d9432f"},
+		{"type": "house", "center": [-150, -20], "size": [12, 10, 7], "face": [-80, 0], "wall": "#f2b233", "roof": "#2f78d0", "roof_type": "hip"},
+		{"type": "cottage", "center": [-140, 38], "size": [10, 10, 6], "face": [-80, 0], "wall": "#9fd6e8", "roof": "#d9432f"},
 		{"type": "house", "center": [-25, 32], "size": [10, 12, 6], "face": [-80, 0], "wall": "#f4b6c2", "roof": "#7a828e"},
-		{"type": "house", "center": [-15, -38], "size": [12, 10, 8], "face": [-80, 0], "wall": "#b7e07a", "roof": "#d9432f"},
+		{"type": "house", "center": [-15, -38], "size": [12, 10, 8], "face": [-80, 0], "wall": "#b7e07a", "roof": "#d9432f", "solar": true},
 		{"type": "house", "center": [-125, -62], "size": [14, 10, 6], "face": [-80, 0], "wall": "#efe6d2", "roof": "#e8762b"},
-		{"type": "house", "center": [-45, -68], "size": [10, 10, 6], "face": [-80, 0], "wall": "#c9b6f0", "roof": "#2f78d0"},
+		{"type": "cottage", "center": [-45, -68], "size": [10, 10, 6], "face": [-80, 0], "wall": "#c9b6f0", "roof": "#2f78d0"},
 
 		{"type": "house", "center": [-205, -62], "size": [12, 10, 7], "face": [-80, 0], "wall": "#f2b233", "roof": "#d9432f"},
 		{"type": "house", "center": [-210, 45], "size": [10, 12, 6], "face": [-80, 0], "wall": "#efe6d2", "roof": "#2f78d0"},
@@ -43,13 +43,13 @@
 		{"type": "shop", "center": [-61, 130], "size": [12, 10, 6], "face": [-80, 130], "wall": "#b7e07a", "roof": "#d9432f"},
 		{"type": "shop", "center": [-61, 145], "size": [12, 10, 6], "face": [-80, 145], "wall": "#c9b6f0", "roof": "#f2b233"},
 
-		{"type": "house", "center": [-118, 72], "size": [10, 10, 6], "face": [-80, 0], "wall": "#e8762b", "roof": "#efe6d2"},
+		{"type": "cottage", "center": [-118, 72], "size": [10, 10, 6], "face": [-80, 0], "wall": "#e8762b", "roof": "#efe6d2"},
 		{"type": "house", "center": [-42, 72], "size": [10, 10, 6], "face": [-80, 0], "wall": "#2f78d0", "roof": "#f2b233"},
 		{"type": "house", "center": [-158, 0], "size": [10, 12, 7], "face": [-80, 0], "wall": "#f4b6c2", "roof": "#2f78d0"},
 		{"type": "house", "center": [-2, 0], "size": [10, 12, 7], "face": [-80, 0], "wall": "#f2b233", "roof": "#d9432f"},
 		{"type": "house", "center": [-232, -18], "size": [12, 10, 6], "face": [-217, 10], "wall": "#b7e07a", "roof": "#7a828e"},
-		{"type": "house", "center": [-275, 48], "size": [10, 10, 6], "face": [-260, 20], "wall": "#9fd6e8", "roof": "#d9432f"},
-		{"type": "house", "center": [-310, 10], "size": [12, 10, 7], "face": [-300, 30], "wall": "#efe6d2", "roof": "#e8762b"},
+		{"type": "cottage", "center": [-275, 48], "size": [10, 10, 6], "face": [-260, 20], "wall": "#9fd6e8", "roof": "#d9432f"},
+		{"type": "house", "center": [-310, 10], "size": [12, 10, 7], "face": [-300, 30], "wall": "#efe6d2", "roof": "#e8762b", "roof_type": "hip"},
 
 		{"type": "hut", "center": [-150, 168], "size": [5, 4, 3.5], "face": [-150, 260], "wall": "#d9432f", "roof": "#f4f1e8"},
 		{"type": "hut", "center": [-138, 170], "size": [5, 4, 3.5], "face": [-138, 260], "wall": "#2f78d0", "roof": "#f4f1e8"},
@@ -57,15 +57,19 @@
 		{"type": "hut", "center": [-36, 160], "size": [5, 4, 3.5], "face": [-36, 260], "wall": "#5fd35f", "roof": "#f4f1e8"},
 		{"type": "hut", "center": [-24, 158], "size": [5, 4, 3.5], "face": [-24, 260], "wall": "#e8762b", "roof": "#f4f1e8"},
 
-		{"type": "shed", "center": [-445, 38], "size": [30, 18, 10], "face": [-445, 120], "wall": "#2f78d0", "roof": "#7a828e", "_": "Harbor warehouses"},
+		{"type": "shed", "center": [-445, 38], "size": [30, 18, 10], "face": [-445, 120], "wall": "#2f78d0", "roof": "#c9ced6", "roof_type": "vault", "ridge": "z", "emblem": "anchor", "_": "the Harbor warehouse (blue, with an anchor, like the map)"},
 		{"type": "shed", "center": [-372, 24], "size": [24, 16, 9], "face": [-372, 120], "wall": "#e8762b", "roof": "#7a828e"},
-		{"type": "tower", "center": [-478, 272], "radius": 3.5, "height": 22, "colors": ["#f4f1e8", "#d9432f"], "band": 4.0, "light": true, "_": "the lighthouse"},
+		{"type": "crane", "center": [-385, 76], "ground": 1.6, "face": [-385, 200], "_": "the dockside crane, on the quay, its arm out over the water"},
+		{"type": "containers", "center": [-432, 74], "ground": 1.6, "yaw": 90, "count": 7, "seed": 2, "_": "shipping containers on the quay"},
+		{"type": "containers", "center": [262, -14], "yaw": 20, "count": 8, "seed": 5, "_": "the Scrapyard's container stack"},
+		{"type": "containers", "center": [246, -38], "yaw": -15, "count": 5, "seed": 9},
+		{"type": "lighthouse", "center": [-478, 272], "radius": 3.5, "height": 22, "colors": ["#f4f1e8", "#d9432f"], "band": 4.0, "light": true, "_": "the lighthouse"},
 
-		{"type": "shed", "center": [-300, -300], "size": [22, 14, 11], "face": [-300, -200], "wall": "#c0392b", "roof": "#efe6d2", "_": "the Farm barn"},
+		{"type": "barn", "center": [-300, -300], "size": [22, 14, 11], "face": [-300, -200], "wall": "#c0392b", "roof": "#4f5660", "_": "the Farm barn"},
 		{"type": "tower", "center": [-276, -306], "radius": 3.0, "height": 15, "colors": ["#c9ced6"], "band": 15.0, "_": "silo"},
 		{"type": "tower", "center": [-268, -296], "radius": 3.0, "height": 13, "colors": ["#c9ced6"], "band": 13.0, "_": "silo"}
 	],
-	"_buildings": "type: house, shop (flat roof, big window, awning), workshop (big door), shed (wide door), hut (beach hut) or tower (round: chimney, lighthouse, silo). size = [width, depth, height]. face = a spot the front door looks at (or yaw in degrees). Colours are wall, roof (towers: colors, a list of stripes, each band metres tall; light: true for a lamp on top).",
+	"_buildings": "type: a template from data/buildings.json (house, cottage, shop, workshop, shed, barn, hut, tower, lighthouse, crane, containers). size = [width, depth, height]. face = a spot the front door looks at (or yaw in degrees). Colours are wall, roof (towers: colors, a list of stripes, each band metres tall; light: true for a lamp on top). ground = a fixed floor height (for things on the quay). Any number from the template can be changed for one building, like roof_type, chimney, solar or emblem.",
 
 	"trees": {"count": 420, "seed": 3, "palms": 50},
 	"no_trees": [

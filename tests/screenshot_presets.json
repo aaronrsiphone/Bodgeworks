@@ -444,6 +444,66 @@
       "scene": "res://showcase/showcase.tscn",
       "camera": {"position": [23.5, 3.4, -2.2], "look_at": [18, 0.9, -8], "fov": 55},
       "seconds": 0.3
+    },
+    {
+      "name": "buildings_all",
+      "scene": "res://showcase/buildings.tscn",
+      "camera": {"position": [118, 95, 150], "look_at": [118, 0, 5], "fov": 60},
+      "seconds": 0.3
+    },
+    {
+      "name": "buildings_houses",
+      "scene": "res://showcase/buildings.tscn",
+      "camera": {"position": [32, 13, 40], "look_at": [32, 4, 0], "fov": 60},
+      "seconds": 0.3
+    },
+    {
+      "name": "buildings_fronts",
+      "scene": "res://showcase/buildings.tscn",
+      "camera": {"position": [55, 16, -48], "look_at": [55, 4, 0], "fov": 60},
+      "seconds": 0.3
+    },
+    {
+      "name": "buildings_farm_harbor",
+      "scene": "res://showcase/buildings.tscn",
+      "camera": {"position": [100, 18, 52], "look_at": [100, 5, 0], "fov": 60},
+      "seconds": 0.3
+    },
+    {
+      "name": "buildings_garage",
+      "scene": "res://showcase/buildings.tscn",
+      "camera": {"position": [157, 12, -44], "look_at": [157, 6, 0], "fov": 60},
+      "seconds": 0.3
+    },
+    {
+      "name": "buildings_towers",
+      "scene": "res://showcase/buildings.tscn",
+      "camera": {"position": [205, 14, 44], "look_at": [205, 9, 0], "fov": 60},
+      "seconds": 0.3
+    },
+    {
+      "name": "buildings_nature",
+      "scene": "res://showcase/buildings.tscn",
+      "camera": {"position": [117, 9, 44], "look_at": [117, 3, 22], "fov": 60},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_garage",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-62, 14, 22], "look_at": [-80, 6, -25]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_farm",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-280, 16, -255], "look_at": [-295, 5, -300]},
+      "seconds": 0.3
+    },
+    {
+      "name": "island_harbor",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-395, 20, 120], "look_at": [-420, 5, 55]},
+      "seconds": 0.3
     }
   ]
 }
