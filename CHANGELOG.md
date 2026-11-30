@@ -2,6 +2,14 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-11-30 — R flips a tipper back onto its wheels
+
+### Fixed
+- Pressing **R** on an upside-down vehicle with a **Hinge** (like the **Tipper**) left it lying on its side. Now the tray (and anything else on a hinge) flips over with it, and it lands on its wheels.
+
+### Under the hood
+- `Vehicle._integrate_forces` moves every body joined through hinges (`_hinged_bodies()`) by the same turn and lift. New drive scenarios `tipper flip` and `buggy flip`.
+
 ## 2026-11-30 — Things that move: hinges and detachers (#15)
 
 ### Added

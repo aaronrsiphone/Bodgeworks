@@ -348,9 +348,38 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if flat_fwd.length() < 0.1:
 		flat_fwd = Vector3.FORWARD
 	var t := Transform3D(Basis.looking_at(flat_fwd.normalized(), Vector3.UP), state.transform.origin + Vector3.UP * 2.0)
+	# Everything swinging on our hinges (a tipper's tray) has to come along, turned
+	# and lifted exactly the same way. Flip only this body and the hinge drags the
+	# tray back from where it was, which tips the vehicle over again (it ended up on
+	# its side). A piece a Detacher let go of isn't joined any more, so it stays put.
+	var move := t * state.transform.affine_inverse()
+	for b in _hinged_bodies():
+		var rid := b.get_rid()
+		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, move * b.global_transform)
+		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
+		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
 	state.transform = t
 	state.linear_velocity = Vector3.ZERO
 	state.angular_velocity = Vector3.ZERO
+
+
+## The other bodies joined to this one through hinges, however many hinges away
+## (a tray on an arm on the chassis), but not ones that have come off.
+func _hinged_bodies() -> Array[RigidBody3D]:
+	var found: Array[RigidBody3D] = []
+	var reached := {self: true}
+	var grew := true
+	while grew:
+		grew = false
+		for j in joints:
+			var a: RigidBody3D = j.a
+			var b: RigidBody3D = j.b
+			for pair in [[a, b], [b, a]]:
+				if reached.has(pair[0]) and not reached.has(pair[1]) and is_instance_valid(pair[1]):
+					reached[pair[1]] = true
+					found.append(pair[1])
+					grew = true
+	return found
 
 
 ## Adds up the battery numbers for a list of part definitions (from parts.json).
