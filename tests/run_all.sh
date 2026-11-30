@@ -59,6 +59,8 @@ DRIVE_SCENARIOS=(
 	"crane winch"
 	"grapple_buggy grapple"
 	"tipper tip"
+	"tipper flip"
+	"buggy flip"
 	"tractor detach"
 )
 
