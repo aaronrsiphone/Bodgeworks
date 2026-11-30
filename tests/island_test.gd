@@ -22,9 +22,13 @@ extends SceneTree
 ##            with it done.
 ##     ball   an autopilot pushes the giant ball into the goal (#19's chase-the-ball steering).
 ##     race   an autopilot drives the gates round the pond in order (#18) -> done.
+##     charge the charging mats (#93): all five are there, on the ground. Parked on the
+##            Garage pad with a nearly flat battery, it fills to 90% in time; reversing off
+##            stops the charging; driving across the pad without stopping adds nothing.
 ## Exits 1 if a check fails. The island takes a second or two to build before anything moves.
 
-const SCENARIOS := ["reach", "move", "swim", "dive", "climb", "props", "farm", "hay", "ball", "race"]
+const SCENARIOS := ["reach", "move", "swim", "dive", "climb", "props", "farm", "hay", "ball", "race", "charge"]
+const CHARGERS := ["garage", "farm", "harbor", "scrapyard", "airstrip"]
 const FARM_SETTLE := 60 * 4 # frames the Farm's props get to settle
 const BALL_TIME := 60.0
 const RACE_TIME := 120.0
@@ -62,6 +66,9 @@ var props: Array = [] # props: the loose containers
 var tasks: Node # the island's Tasks node (world/tasks.gd)
 var task: Node # the task this scenario is about
 var prop_start: Array = [] # ...where each was before they were woken
+var charger: Node # charge: the Garage's charging mat (world/charger.gd)
+var phase := "" # charge: park, off, through
+var phase_at := 0 # ...the frame it started
 
 
 func _initialize() -> void:
@@ -117,7 +124,7 @@ func _physics_process(_delta: float) -> bool:
 		print("vehicle: %s  %.0f kg  starts at %s (ground %.1f m)%s" % [v.blueprint_name, v.mass, start, _ground(v), "  water only: beach spawn" if v.water_only() else ""])
 		if scenario == "props":
 			_props_start()
-		if scenario not in ["dive", "props", "farm", "hay", "ball", "race"]:
+		if scenario not in ["dive", "props", "farm", "hay", "ball", "race", "charge"]:
 			Input.action_press("accelerate")
 		if wired_propeller and scenario == "move":
 			Input.action_press("accessory_1")
@@ -173,6 +180,9 @@ func _physics_process(_delta: float) -> bool:
 			if task.done or t > RACE_TIME:
 				check(task.done, "drove through all %d gates in order within %.0f s (%s)" % [task.need, RACE_TIME, "%.1f s" % t if task.done else "passed %d" % task.count])
 				check(min_upright > 0.5, "didn't flip on the way round (min upright %.2f)" % min_upright)
+				return _finish()
+		"charge":
+			if _charge_step(v):
 				return _finish()
 		"dive":
 			if frame == FLOOD_FRAME: Input.action_press("accessory_1")
@@ -307,6 +317,83 @@ func _hay_step() -> bool:
 		check(again.done and not again.bubble.visible, "back from the garage, the hay task is still done")
 		check(not main.get_node("Tasks").task("farm_race").done, "...and the race still isn't")
 		return true
+	return false
+
+
+## Charge: find the stations, park on the Garage one, reverse off, then drive
+## across it without stopping. True when done.
+func _charge_step(v: Vehicle) -> bool:
+	var f := frame - phase_at
+	var cap := v.charge_capacity
+	match phase:
+		"":
+			var found := main.get_tree().get_nodes_in_group("charger")
+			check(found.size() == CHARGERS.size(), "the island has %d charging mats (%d)" % [CHARGERS.size(), found.size()])
+			for id: String in CHARGERS:
+				var ch: Node = main.get_node_or_null("Town/Charger_" + id)
+				if ch == null:
+					check(false, "there's a charging mat at the %s" % id)
+					continue
+				var pad: Transform3D = ch.pad_transform()
+				var g: float = terrain.height_at(pad.origin.x, pad.origin.z)
+				check(absf(pad.origin.y - g) < 0.4, "the %s charger's pad sits on the ground (pad %.2f, ground %.2f)" % [id, pad.origin.y, g])
+			charger = main.get_node("Town/Charger_garage")
+			var pad: Transform3D = charger.pad_transform()
+			_place(v, pad.origin, pad.basis.z)
+			v.charge = cap * 0.03
+			print("        parked on the Garage pad: %.0f of %.0f charge, filling at %.0f/s" % [v.charge, cap, charger.rate])
+			phase = "park"
+			phase_at = frame
+		"park":
+			# Time to fill it from empty, plus a second or two to settle after the drop.
+			var allowed: float = cap * 0.9 / charger.rate + 2.5
+			if f == 30:
+				check(charger.parked and charger.charging, "standing on the pad, it's charging")
+			if v.charge >= cap * 0.9 or f > allowed * 60:
+				check(v.charge >= cap * 0.9, "parked, the battery filled to 90%% within %.1f s (%.0f of %.0f after %.1f s)" % [allowed, v.charge, cap, f / 60.0])
+				phase = "full"
+				phase_at = frame
+		"full":
+			if f == 90:
+				check(is_equal_approx(v.charge, cap) and charger.parked and not charger.charging, "...then it's full and stops (%.1f of %.0f)" % [v.charge, cap])
+				check(charger.fraction > 0.99, "...and the battery picture shows full (%.2f)" % charger.fraction)
+				v.charge = cap * 0.3
+				Input.action_press("reverse")
+				phase = "off"
+				phase_at = frame
+		"off":
+			if f == 60 * 3:
+				Input.action_release("reverse")
+			if f == 60 * 4:
+				marks.off_charge = v.charge
+				check(not charger.on_pad(v.global_position), "reversing took it off the pad (%.1f m from the middle)" % v.global_position.distance_to(charger.pad_transform().origin))
+				check(not charger.charging, "...and it stopped charging")
+			if f == 60 * 6:
+				check(v.charge <= marks.off_charge + 0.01, "...and the battery doesn't fill up off the pad (%.1f -> %.1f)" % [marks.off_charge, v.charge])
+				# Now a run-up from the side, straight across the pad without stopping.
+				var pad: Transform3D = charger.pad_transform()
+				var hw: float = charger.pad_half().x
+				_place(v, pad * Vector3(-hw - 25.0, 0, 0), pad.basis.x)
+				v.linear_velocity = Vector3.ZERO
+				v.charge = cap * 0.3
+				marks.through_start = v.charge
+				marks.charged = false
+				marks.crossed = false
+				Input.action_press("accelerate")
+				phase = "through"
+				phase_at = frame
+		"through":
+			var local: Vector3 = charger.pad_transform().affine_inverse() * v.global_position
+			if charger.on_pad(v.global_position):
+				marks.crossed = true
+				marks.speed = maxf(marks.get("speed", 0.0), v.linear_velocity.length())
+			marks.charged = marks.charged or charger.charging
+			if local.x > charger.pad_half().x + 5.0 or f > 60 * 12:
+				Input.action_release("accelerate")
+				check(marks.crossed, "drove across the pad (at up to %.1f m/s)" % marks.get("speed", 0.0))
+				check(not marks.charged, "...without stopping, so it didn't charge")
+				check(v.charge <= marks.through_start + cap * 0.01, "...and the battery didn't fill (%.1f -> %.1f)" % [marks.through_start, v.charge])
+				return true
 	return false
 
 

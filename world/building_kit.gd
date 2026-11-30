@@ -7,8 +7,8 @@ extends RefCounted
 ##   windows  laid out by themselves: as many as fit each wall and floor
 ##   door     house, roll (roll-up with hazard stripes), barn or shop (shop window + awning)
 ##   extras   plinth, corner boards, chimney, solar panels, attic window, roof vent,
-##            skylights, a round emblem sign (gear, anchor, wheat)
-##   others   tower (chimney, silo, lighthouse), crane, containers, bridge
+##            skylights, a round emblem sign (gear, anchor, wheat, bolt)
+##   others   tower (chimney, silo, lighthouse), crane, containers, bridge, charger
 ##
 ## data/buildings.json holds the TEMPLATES: which pieces a kind of building uses,
 ## and their numbers. A building in data/town.json names its template and can
@@ -87,6 +87,8 @@ static func build(b: Baker, p: Dictionary, below: float) -> Array:
 			return containers(b, p)
 		"bridge":
 			return bridge(b, p, below)
+		"charger":
+			return charger(b, p, below)
 	return house(b, p, below)
 
 
@@ -386,7 +388,7 @@ static func hazard(b: Baker, origin: Vector3, along: Vector3, across: Vector3, l
 
 
 ## A round sign with a picture: a gear for the Garage, an anchor for the harbour,
-## wheat for the farm. Drawn facing +z, radius r.
+## wheat for the farm, a lightning bolt for a charging station. Drawn facing +z, radius r.
 static func emblem(b: Baker, kind: String, r: float, plate: Color) -> void:
 	var ink := DARK
 	b.cyl(r, 0.16, plate, Vector3.ZERO, Vector3.BACK, 0.05, 24)
@@ -405,11 +407,22 @@ static func emblem(b: Baker, kind: String, r: float, plate: Color) -> void:
 			for k in 7: # the curved bottom, as a row of short bars
 				var a := lerpf(PI * 1.15, PI * 1.85, k / 6.0)
 				b.box(Vector3(r * 0.22, r * 0.12, 0.1), ink, z + Vector3(cos(a) * r * 0.55, sin(a) * r * 0.55 - r * 0.02, 0), Basis(Vector3.BACK, a + PI / 2.0))
+		"bolt":
+			lightning(b, z, r, HAZARD, Vector3.BACK)
 		"wheat":
 			b.box(Vector3(r * 0.08, r * 1.2, 0.1), ink, z)
 			for k in 4:
 				for s: float in [-1.0, 1.0]:
 					b.box(Vector3(r * 0.14, r * 0.26, 0.1), ink, z + Vector3(s * r * 0.13, r * (0.45 - k * 0.24), 0), Basis(Vector3.BACK, -s * 0.5))
+
+
+## A lightning bolt (the "power" picture), `r` tall from its middle, drawn in the
+## x-y plane at `at`, facing `out`. Two pieces: a slanted bar on top and a
+## pointed tail below, the way you'd draw one.
+static func lightning(b: Baker, at: Vector3, r: float, col: Color, out: Vector3) -> void:
+	var q := func(x: float, y: float) -> Vector3: return at + Vector3(x, y, 0) * r
+	b.quad(q.call(-0.32, 0.06), q.call(0.12, 0.06), q.call(0.42, 0.82), q.call(0.02, 0.82), out, col)
+	b.tri(q.call(-0.12, 0.16), q.call(0.36, 0.16), q.call(-0.24, -0.86), out, col)
 
 
 # --- roofs ---------------------------------------------------------------------------
@@ -944,3 +957,34 @@ static func bridge(b: Baker, p: Dictionary, below: float) -> Array:
 	for s: float in [-1.0, 1.0]: # the railings keep you on
 		out.append({"box": Vector3(0.4, 1.4, l), "xf": Transform3D(Basis.IDENTITY, Vector3(s * (w / 2.0 - 0.2), 0.7, 0))})
 	return out
+
+
+# --- charging mats (#93) ----------------------------------------------------------------
+
+## Where a charging mat is, in its own frame: its middle (on top of it) and half
+## its width and depth. world/charger.gd charges whatever parks on it.
+static func charger_pad(p: Dictionary) -> Dictionary:
+	return {"center": Vector3(0, float(p.get("pad_top", 0.04)), 0), "half": Vector2(float(p.size[0]) / 2.0, float(p.size[1]) / 2.0)}
+
+
+## A charging mat: a big flat dark mat built into the ground with a thin yellow
+## edge. That's all: no posts, no roof, no
+## wires, and no colliders, so you just drive onto it and anything fits. You find
+## it rather than see it from far away. The edge glow, the sparkles and the battery
+## bubble belong to world/charger.gd: they change.
+static func charger(b: Baker, p: Dictionary, below: float) -> Array:
+	var pad := charger_pad(p)
+	var top: float = pad.center.y
+	var hx: float = pad.half.x
+	var hz: float = pad.half.y
+	var mat := Color(p.get("wall", "#3a4048"))
+	var edge := Color(p.get("trim_color", "#d9a63a"))
+	# The mat, reaching down into the ground so it never floats on a bump.
+	b.box(Vector3(hx * 2.0, top + below, hz * 2.0), mat, Vector3(0, (top - below) / 2.0, 0))
+	# A thin painted edge, like a parking bay.
+	var t := 0.15
+	var y := top + 0.004
+	for s: float in [-1.0, 1.0]:
+		b.quad(Vector3(-hx, y, s * hz), Vector3(hx, y, s * hz), Vector3(hx, y, s * (hz - t)), Vector3(-hx, y, s * (hz - t)), Vector3.UP, edge)
+		b.quad(Vector3(s * hx, y, -hz + t), Vector3(s * hx, y, hz - t), Vector3(s * (hx - t), y, hz - t), Vector3(s * (hx - t), y, -hz + t), Vector3.UP, edge)
+	return []

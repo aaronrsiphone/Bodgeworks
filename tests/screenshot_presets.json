@@ -518,6 +518,34 @@
       "seconds": 0.3
     },
     {
+      "name": "charger_closeup",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-75, 10, 33], "look_at": [-61, 6, 45]},
+      "action": "charging",
+      "charge": 0.1,
+      "seconds": 1.8
+    },
+    {
+      "name": "charger_chase",
+      "scene": "res://world/island.tscn",
+      "action": "charging",
+      "charge": 0.1,
+      "seconds": 1.8
+    },
+    {
+      "name": "charger_empty",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-92, 9, 32], "look_at": [-62, 4, 45]},
+      "vehicle": {"position": [-90, 7, 70], "yaw": 180},
+      "seconds": 0.5
+    },
+    {
+      "name": "charger_airstrip",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [340, 64, -262], "look_at": [360, 57, -298]},
+      "seconds": 0.3
+    },
+    {
       "name": "island_farm",
       "scene": "res://world/island.tscn",
       "camera": {"position": [-280, 16, -255], "look_at": [-295, 5, -300]},

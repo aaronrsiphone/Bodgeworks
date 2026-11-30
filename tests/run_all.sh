@@ -83,6 +83,7 @@ ISLAND_SCENARIOS=(
 	"buggy hay"
 	"buggy ball"
 	"buggy race"
+	"buggy charge"
 )
 
 names=()
@@ -113,6 +114,8 @@ for s in "${ISLAND_SCENARIOS[@]}"; do
 	# shellcheck disable=SC2086
 	run "island_${s// /_}" "$GODOT" --headless --path . --script res://tests/island_test.gd -- $s
 done
+# A buggy with a Battery part: the charger fills its bigger battery too.
+run island_buggy_battery_charge "$GODOT" --headless --path . --script res://tests/island_test.gd -- res://tests/blueprints/buggy_battery.json charge
 run grid "$GODOT" --headless --path . --script res://tests/grid_test.gd
 run graph "$GODOT" --headless --path . --script res://tests/graph_test.gd
 run input "$GODOT" --headless --path . --script res://tests/input_test.gd

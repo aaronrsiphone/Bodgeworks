@@ -92,6 +92,7 @@ func _test_templates() -> void:
 		"crane": {},
 		"containers": {"count": 7, "seed": 2},
 		"bridge": {"size": [6, 30]},
+		"charger": {},
 	}
 	for t: String in data.templates:
 		check(specs.has(t), "template '%s' is covered by this test" % t)
@@ -107,7 +108,10 @@ func _test_templates() -> void:
 		var m := b.commit()
 		var box := bounds(m)
 		check(b.triangles > 0 and b.triangles < BUILDING_BUDGET, "%s: %d triangles (budget %d)" % [t, b.triangles, BUILDING_BUDGET])
-		check(not colliders.is_empty(), "%s: has colliders" % t)
+		if t == "charger": # a flat mat: nothing to bump into, wheels roll on the ground under it
+			check(colliders.is_empty(), "charger: a flat mat with no colliders")
+		else:
+			check(not colliders.is_empty(), "%s: has colliders" % t)
 		# It stays on its own patch of ground: roofs, awnings and cranes may reach out a bit.
 		var reach := 2.5 if t != "crane" else float(p.jib) + 1.0
 		if t == "bridge":
