@@ -959,114 +959,32 @@ static func bridge(b: Baker, p: Dictionary, below: float) -> Array:
 	return out
 
 
-# --- charging stations (#93) -------------------------------------------------------------
+# --- charging mats (#93) ----------------------------------------------------------------
 
-## Where a charging station's pad is, in the station's frame: its middle (on top
-## of the pad) and half its width and depth. world/charger.gd charges whatever
-## parks inside it. The back `post_room` metres of the footprint hold the post.
+## Where a charging mat is, in its own frame: its middle (on top of it) and half
+## its width and depth. world/charger.gd charges whatever parks on it.
 static func charger_pad(p: Dictionary) -> Dictionary:
-	var w := float(p.size[0])
-	var d := float(p.size[1])
-	var room := float(p.get("post_room", 2.0))
-	return {"center": Vector3(0, float(p.get("pad_top", 0.12)), -room / 2.0), "half": Vector2(w / 2.0, (d - room) / 2.0)}
+	return {"center": Vector3(0, float(p.get("pad_top", 0.04)), 0), "half": Vector2(float(p.size[0]) / 2.0, float(p.size[1]) / 2.0)}
 
 
-## A charging station: a dark pad with hazard stripes round it and a lightning
-## bolt painted on it, a chunky yellow charging post at the back (a grey socket,
-## a coiled orange cable, a bolt sign), and a shelter roof on two legs so you can
-## spot it from far away ("shelter": false leaves it off). The glowing strip,
-## the sparks and the battery bubble belong to world/charger.gd: they change.
+## A charging mat: a big flat dark mat built into the ground with a thin yellow
+## edge. That's all: no posts, no roof, no
+## wires, and no colliders, so you just drive onto it and anything fits. You find
+## it rather than see it from far away. The edge glow, the sparkles and the battery
+## bubble belong to world/charger.gd: they change.
 static func charger(b: Baker, p: Dictionary, below: float) -> Array:
-	var w := float(p.size[0])
-	var d := float(p.size[1])
-	var h := float(p.size[2])
 	var pad := charger_pad(p)
 	var top: float = pad.center.y
-	var pz: float = pad.center.z
-	var hd: float = pad.half.y
-	var post_col := Color(p.get("wall", "#f2b233"))
-	var roof_col := Color(p.get("roof", "#2f78d0"))
-	var out := []
-
-	# The pad, reaching down to the ground so it never floats on a slope.
-	b.rbox(Vector3(w, top + below, hd * 2.0), DARK.lightened(0.12), Vector3(0, (top - below) / 2.0, pz), 0.04, Basis.IDENTITY, 1)
-	out.append({"box": Vector3(w, top + below, hd * 2.0), "xf": Transform3D(Basis.IDENTITY, Vector3(0, (top - below) / 2.0, pz))})
-	var s := 0.6 # hazard stripes round the edge
-	var y := top + 0.005
-	var front := pz - hd
-	var back := pz + hd
-	hazard(b, Vector3(-w / 2.0, y, front), Vector3.RIGHT, Vector3.BACK, w, s, Vector3.UP)
-	hazard(b, Vector3(-w / 2.0, y, back - s), Vector3.RIGHT, Vector3.BACK, w, s, Vector3.UP)
-	hazard(b, Vector3(-w / 2.0, y, front + s), Vector3.BACK, Vector3.RIGHT, hd * 2.0 - s * 2.0, s, Vector3.UP)
-	hazard(b, Vector3(w / 2.0 - s, y, front + s), Vector3.BACK, Vector3.RIGHT, hd * 2.0 - s * 2.0, s, Vector3.UP)
-	# A big bolt painted in the middle, pointing at the post.
-	b.push_at(Vector3(0, top + 0.02, pz), Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -PI / 2.0)) # flat, facing up
-	lightning(b, Vector3.ZERO, minf(w, hd * 2.0) * 0.3, Color(p.get("trim_color", "#f4f1e8")), Vector3.BACK)
-	b.pop()
-
-	# The charging post, just behind the pad, facing it.
-	var room := float(p.get("post_room", 2.0))
-	var post := Vector3(0, 0, back + room / 2.0)
-	var ph := 2.6
-	b.rbox(Vector3(1.8, 0.3, 1.2), Kit.GREY, post + Vector3(0, 0.1, 0), 0.06, Basis.IDENTITY, 1)
-	b.rbox(Vector3(1.4, ph, 0.9), post_col, post + Vector3(0, ph / 2.0 + 0.2, 0), 0.12, Basis.IDENTITY, 2)
-	b.rbox(Vector3(1.55, 0.25, 1.05), post_col.darkened(0.25), post + Vector3(0, ph + 0.3, 0), 0.08, Basis.IDENTITY, 1)
-	b.box(Vector3(0.9, 0.18, 0.1), Color("#7be36a"), post + Vector3(0, ph + 0.05, -0.46), Basis.IDENTITY, "glow")
-	var face := post.z - 0.46 # the post's front, towards the pad
-	b.push_at(Vector3(0, ph - 0.35, face), Basis(Vector3.UP, PI)) # the sign faces the pad (-z)
-	emblem(b, "bolt", 0.42, Color("#f4f1e8"))
-	b.pop()
-	var sock := Vector3(0, 1.25, face)
-	b.hardpoint(sock, Vector3.FORWARD, 0.5)
-	b.cyl(0.13, 0.25, DARK, sock + Vector3(0, 0, -0.1), Vector3.BACK, 0.03, 12)
-	# The cable: out of the socket, down, and coiled up on a hook on the post's side.
-	var orange := Kit.ORANGE
-	var hook := Vector3(-0.78, 1.55, post.z - 0.1)
-	b.box(Vector3(0.18, 0.12, 0.12), Kit.GREY, hook + Vector3(0.06, 0.32, 0), Basis.IDENTITY, "metal")
-	var loops := 4
-	var r := 0.34
-	var seg := 10
-	var prev := Vector3.ZERO
-	for k in loops * seg + 1:
-		var a := TAU * k / seg
-		var q := hook + Vector3(-0.05 - 0.07 * k / seg, -cos(a) * r, sin(a) * r)
-		if k > 0:
-			_bar(b, prev, q, 0.08, orange)
-		prev = q
-	var c0 := sock + Vector3(0, 0, -0.22)
-	var c1 := Vector3(-0.5, 0.55, face - 0.25)
-	var c2 := hook + Vector3(-0.1, -r, 0)
-	_bar(b, c0, c1, 0.09, orange)
-	_bar(b, c1, c2, 0.09, orange)
-	out.append({"box": Vector3(1.6, ph + 0.4, 1.0), "xf": Transform3D(Basis.IDENTITY, post + Vector3(0, (ph + 0.4) / 2.0, 0))})
-
-	# The shelter: two legs behind the pad, a roof reaching out over it, and a
-	# big bolt sign on its front edge (what you see from down the road).
-	if p.get("shelter", true):
-		var leg_x := w / 2.0 - 0.35
-		var leg_z := back + room - 0.35
-		var roof_y := h
-		var roof_front := front + hd * 0.5
-		for sx: float in [-1.0, 1.0]:
-			var foot := Vector3(sx * leg_x, 0, leg_z)
-			b.cyl(0.42, 0.3, Kit.GREY, foot + Vector3(0, 0.1, 0), Vector3.UP, 0.05, 12)
-			b.cyl(0.22, roof_y + below, post_col, foot + Vector3(0, (roof_y - below) / 2.0, 0), Vector3.UP, 0.04, 12)
-			b.hardpoint(foot + Vector3(0, roof_y - 0.55, -0.23), Vector3.FORWARD, 0.36)
-			_bar(b, foot + Vector3(0, roof_y - 1.6, 0), Vector3(sx * leg_x, roof_y - 0.2, leg_z - 2.4), 0.16, Kit.GREY)
-			out.append({"cyl": [0.22, roof_y + below], "xf": Transform3D(Basis.IDENTITY, foot + Vector3(0, (roof_y - below) / 2.0, 0))})
-		var rd := leg_z + 0.5 - roof_front
-		var rc := Vector3(0, roof_y + 0.18, (leg_z + 0.5 + roof_front) / 2.0)
-		b.rbox(Vector3(w + 0.6, 0.36, rd), roof_col, rc, 0.1, Basis.IDENTITY, 1)
-		b.box(Vector3(w + 0.7, 0.14, 0.3), Color(p.get("trim_color", "#f4f1e8")), Vector3(0, roof_y + 0.08, roof_front + 0.1))
-		b.rbox(Vector3(0.5, 0.2, rd - 0.6), post_col, rc + Vector3(-w * 0.25, -0.28, 0), 0.05, Basis.IDENTITY, 1)
-		b.rbox(Vector3(0.5, 0.2, rd - 0.6), post_col, rc + Vector3(w * 0.25, -0.28, 0), 0.05, Basis.IDENTITY, 1)
-		out.append({"box": Vector3(w + 0.6, 0.36, rd), "xf": Transform3D(Basis.IDENTITY, rc)})
-		var sign_at := Vector3(0, roof_y + 1.35, roof_front + 0.4)
-		b.rbox(Vector3(0.3, 0.9, 0.2), Kit.GREY, sign_at + Vector3(0, -0.85, 0.1), 0.04, Basis.IDENTITY, 1)
-		b.push_at(sign_at, Basis(Vector3.UP, PI))
-		emblem(b, "bolt", 1.0, Color("#f4f1e8"))
-		b.pop()
-		b.push_at(sign_at + Vector3(0, 0, 0.2), Basis.IDENTITY) # the same on the back
-		emblem(b, "bolt", 1.0, Color("#f4f1e8"))
-		b.pop()
-	return out
+	var hx: float = pad.half.x
+	var hz: float = pad.half.y
+	var mat := Color(p.get("wall", "#3a4048"))
+	var edge := Color(p.get("trim_color", "#d9a63a"))
+	# The mat, reaching down into the ground so it never floats on a bump.
+	b.box(Vector3(hx * 2.0, top + below, hz * 2.0), mat, Vector3(0, (top - below) / 2.0, 0))
+	# A thin painted edge, like a parking bay.
+	var t := 0.15
+	var y := top + 0.004
+	for s: float in [-1.0, 1.0]:
+		b.quad(Vector3(-hx, y, s * hz), Vector3(hx, y, s * hz), Vector3(hx, y, s * (hz - t)), Vector3(-hx, y, s * (hz - t)), Vector3.UP, edge)
+		b.quad(Vector3(s * hx, y, -hz + t), Vector3(s * hx, y, hz - t), Vector3(s * (hx - t), y, hz - t), Vector3(s * (hx - t), y, -hz + t), Vector3.UP, edge)
+	return []

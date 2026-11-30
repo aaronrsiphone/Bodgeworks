@@ -22,7 +22,7 @@ extends SceneTree
 ##            with it done.
 ##     ball   an autopilot pushes the giant ball into the goal (#19's chase-the-ball steering).
 ##     race   an autopilot drives the gates round the pond in order (#18) -> done.
-##     charge the charging stations (#93): all five are there, on the ground. Parked on the
+##     charge the charging mats (#93): all five are there, on the ground. Parked on the
 ##            Garage pad with a nearly flat battery, it fills to 90% in time; reversing off
 ##            stops the charging; driving across the pad without stopping adds nothing.
 ## Exits 1 if a check fails. The island takes a second or two to build before anything moves.
@@ -66,7 +66,7 @@ var props: Array = [] # props: the loose containers
 var tasks: Node # the island's Tasks node (world/tasks.gd)
 var task: Node # the task this scenario is about
 var prop_start: Array = [] # ...where each was before they were woken
-var charger: Node # charge: the Garage's charging station (world/charger.gd)
+var charger: Node # charge: the Garage's charging mat (world/charger.gd)
 var phase := "" # charge: park, off, through
 var phase_at := 0 # ...the frame it started
 
@@ -328,18 +328,18 @@ func _charge_step(v: Vehicle) -> bool:
 	match phase:
 		"":
 			var found := main.get_tree().get_nodes_in_group("charger")
-			check(found.size() == CHARGERS.size(), "the island has %d charging stations (%d)" % [CHARGERS.size(), found.size()])
+			check(found.size() == CHARGERS.size(), "the island has %d charging mats (%d)" % [CHARGERS.size(), found.size()])
 			for id: String in CHARGERS:
 				var ch: Node = main.get_node_or_null("Town/Charger_" + id)
 				if ch == null:
-					check(false, "there's a charging station at the %s" % id)
+					check(false, "there's a charging mat at the %s" % id)
 					continue
 				var pad: Transform3D = ch.pad_transform()
 				var g: float = terrain.height_at(pad.origin.x, pad.origin.z)
 				check(absf(pad.origin.y - g) < 0.4, "the %s charger's pad sits on the ground (pad %.2f, ground %.2f)" % [id, pad.origin.y, g])
 			charger = main.get_node("Town/Charger_garage")
 			var pad: Transform3D = charger.pad_transform()
-			_place(v, pad.origin, pad.basis.z) # facing the post
+			_place(v, pad.origin, pad.basis.z)
 			v.charge = cap * 0.03
 			print("        parked on the Garage pad: %.0f of %.0f charge, filling at %.0f/s" % [v.charge, cap, charger.rate])
 			phase = "park"

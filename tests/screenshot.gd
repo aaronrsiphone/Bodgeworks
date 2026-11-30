@@ -237,8 +237,8 @@ func _action(scene: Node, action: String, p: Dictionary) -> void:
 			scene.add_child(crate)
 			_winch_later(int(w.button), float(p.get("hold_after", 1.5)))
 		"charging":
-			# Island: park the vehicle on charging station "charger" (default the
-			# Garage's), facing its post, with its battery at "charge" (0..1), so it's charging.
+			# Island: park the vehicle on charging mat "charger" (default the
+			# Garage's), with its battery at "charge" (0..1), so it's charging.
 			var ch: Node = scene.get_node_or_null("Town/Charger_" + String(p.get("charger", "garage")))
 			if ch == null or scene.get("vehicle") == null:
 				_fail("%s: charging needs the island and a vehicle" % p.name)
