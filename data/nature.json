@@ -1,0 +1,54 @@
+{
+	"_about": "TREE AND PLANT TEMPLATES. world/nature_kit.gd grows these from the numbers here; world/town.gd decides where they go (data/town.json says how many). Sizes are metres. Colours fade from the first (underneath, in shade) to the second (on top, in the sun). Keys starting with _ are comments.",
+
+	"tree": {
+		"_": "a round leafy tree: a tapering trunk with a few branches, and a crown made of bumpy balls",
+		"trunk": "#7a5534",
+		"trunk_radius": 0.32,
+		"crown_balls": [3, 5],
+		"_crown_balls": "how many balls make the crown (picked between these two)",
+		"bumpy": 0.16,
+		"leaves": [["#2f7a35", "#6fbf4a"], ["#3a8a3a", "#86c94f"], ["#2e7440", "#5fb35a"], ["#4a8a2e", "#a6cf4a"]],
+		"birch_chance": 0.12,
+		"birch_trunk": "#ece8dc",
+		"birch_leaves": ["#7aa83a", "#c9dc5a"]
+	},
+
+	"pine": {
+		"_": "a pine: a short trunk under layers of drooping cones, narrower as they go up",
+		"trunk": "#6b4a2e",
+		"layers": [3, 5],
+		"width": 2.5,
+		"height": 7.0,
+		"droop": 0.45,
+		"leaves": [["#1f5a34", "#3f8a4a"], ["#24603a", "#4f9a52"]]
+	},
+
+	"palm": {
+		"_": "a palm: a curving ringed trunk and drooping fronds",
+		"trunk": "#a5845a",
+		"segments": 6,
+		"fronds": 8,
+		"frond_length": 3.4,
+		"leaves": ["#2f8a3a", "#6cc04a"],
+		"coconuts": "#6b4a2e"
+	},
+
+	"bush": {
+		"_": "a low round bush, scattered near trees (no collider: you can drive through)",
+		"count": 500,
+		"seed": 11,
+		"size": [0.7, 1.4],
+		"leaves": [["#2f7035", "#62ad45"], ["#3b7a2e", "#86b84a"]],
+		"flowers": ["#f4d03f", "#f28cb1", "#ffffff", "#e8762b"],
+		"flower_chance": 0.35
+	},
+
+	"rock": {
+		"_": "grey rocks on steep slopes and cliffs, half buried (no collider: they're just bumps)",
+		"count": 260,
+		"seed": 7,
+		"size": [1.0, 3.5],
+		"colors": [["#55524d", "#86817a"], ["#5c5850", "#8f887d"]]
+	}
+}

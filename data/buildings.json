@@ -1,0 +1,157 @@
+{
+	"_about": "BUILDING TEMPLATES. world/building_kit.gd snaps buildings together from pieces (walls, a roof, windows, a door, a chimney...). Each template below says which pieces a kind of building uses and their numbers. In data/town.json a building just names its type, where it goes, its size and colours, and can change any number here for that one building (e.g. \"roof_type\": \"hip\" or \"chimney\": true). A new kind of building = a new template here, no code. Keys starting with _ are comments.",
+
+	"_pieces": "walls: plaster (plain), planks (wooden boards), corrugated (metal ribs), stripes (beach hut). roof_type: gable (two slopes), hip (four slopes), flat (a low wall round it), shed (one slope), barn (bent slopes), vault (curved, like a hangar). ridge: x (the roof's top runs side to side) or z (front to back). door: house, roll (a big roll-up door with hazard stripes), barn (doors with white crosses), shop (a big shop window and an awning). emblem: a round sign over the door: gear, anchor, wheat or none.",
+
+	"_chances": "Numbers between 0 and 1 for chimney, shutters, solar, vent and attic are CHANCES: 0.5 = half of these buildings get one. true or false means always or never. Each building rolls its own dice from where it stands, so the town is the same every time.",
+
+	"defaults": {
+		"walls": "plaster",
+		"roof_type": "gable",
+		"ridge": "x",
+		"pitch": 0.6,
+		"_pitch": "how steep the roof is: rise over half the depth (1 = 45 degrees)",
+		"overhang": 0.6,
+		"floor_height": 3.2,
+		"plinth": 0.5,
+		"plinth_color": "#8e8a82",
+		"trim_color": "#f4f1e8",
+		"window_color": "#9fd3f0",
+		"window_spacing": 3.2,
+		"window_size": [1.4, 1.5],
+		"windows_front": true,
+		"windows_back": true,
+		"window_rows": 0,
+		"_window_rows": "how many rows of windows (0 = one row per floor)",
+		"skylights": false,
+		"windows_sides": true,
+		"shutters": 0.0,
+		"door": "house",
+		"door_size": [1.5, 2.4],
+		"door_side": 0.4,
+		"_door_side": "chance the door is off to one side instead of in the middle",
+		"canopy": true,
+		"corners": true,
+		"chimney": 0.0,
+		"chimney_color": "#b5523b",
+		"solar": 0.0,
+		"attic": 0.0,
+		"vent": 0.0,
+		"tiles": true,
+		"emblem": "none"
+	},
+
+	"templates": {
+		"house": {
+			"chimney": 0.6,
+			"shutters": 0.5,
+			"solar": 0.25,
+			"attic": 0.7,
+			"_": "a family house: gable or hip roof, windows on every floor"
+		},
+		"cottage": {
+			"extends": "house",
+			"walls": "planks",
+			"pitch": 0.9,
+			"plinth": 0.7,
+			"window_size": [1.2, 1.3],
+			"shutters": 0.8,
+			"_": "a small wooden house with a steep roof"
+		},
+		"shop": {
+			"roof_type": "flat",
+			"door": "shop",
+			"windows_back": false,
+			"vent": 0.7,
+			"plinth": 0.3,
+			"_": "flat roof with a low wall round it, a big shop window, a striped awning and a sign board"
+		},
+		"workshop": {
+			"walls": "corrugated",
+			"roof_type": "vault",
+			"ridge": "z",
+			"pitch": 0.32,
+			"overhang": 1.2,
+			"door": "roll",
+			"door_size": [0.55, 0.72],
+			"_door_size": "for roll and barn doors: a share of the wall's width and height",
+			"window_spacing": 6.0,
+			"window_size": [2.6, 1.8],
+			"windows_front": false,
+			"window_rows": 1,
+			"trim_color": "#f2b233",
+			"skylights": true,
+			"solar": true,
+			"emblem": "gear",
+			"tiles": false,
+			"corners": true,
+			"_": "the Garage: a big hangar with a curved roof, a roll-up door and a gear sign"
+		},
+		"shed": {
+			"walls": "corrugated",
+			"pitch": 0.3,
+			"door": "roll",
+			"door_size": [0.45, 0.66],
+			"window_spacing": 7.0,
+			"window_size": [2.0, 1.2],
+			"windows_front": false,
+			"window_rows": 1,
+			"tiles": false,
+			"trim_color": "#d9dde2",
+			"_": "a metal warehouse or harbour shed"
+		},
+		"barn": {
+			"walls": "planks",
+			"roof_type": "barn",
+			"door": "barn",
+			"door_size": [0.42, 0.6],
+			"window_spacing": 6.0,
+			"window_size": [1.3, 1.3],
+			"windows_front": false,
+			"window_rows": 2,
+			"trim_color": "#f4f1e8",
+			"tiles": false,
+			"emblem": "wheat",
+			"_": "the farm barn: bent roof, big doors with white crosses"
+		},
+		"hut": {
+			"walls": "stripes",
+			"pitch": 0.9,
+			"overhang": 0.4,
+			"plinth": 0.4,
+			"plinth_color": "#c8a46a",
+			"door_side": 0.0,
+			"window_spacing": 99.0,
+			"windows_back": false,
+			"windows_sides": false,
+			"canopy": false,
+			"corners": false,
+			"tiles": false,
+			"_": "a beach hut: stripy walls, a steep little roof, just a door"
+		},
+		"tower": {
+			"_": "round buildings: a chimney, a silo or a lighthouse (set by style, or worked out from the colours and light). Uses radius, height, colors (stripes, band metres tall each) and light from town.json",
+			"taper": 0.0,
+			"rings": true
+		},
+		"lighthouse": {
+			"extends": "tower",
+			"style": "lighthouse",
+			"taper": 0.22,
+			"_": "a tapering striped tower with a balcony and a glowing lamp room"
+		},
+		"crane": {
+			"_": "a harbour crane: a lattice tower, a cab, a long arm (jib) with a hook, a counterweight. height and jib are metres; colors [frame, cab]",
+			"height": 22.0,
+			"jib": 18.0,
+			"colors": ["#f2b233", "#d9432f"],
+			"section": 2.5
+		},
+		"containers": {
+			"_": "a stack of shipping containers. count, seed and colors from town.json; each is 6 x 2.5 x 2.6 m",
+			"count": 6,
+			"seed": 1,
+			"colors": ["#d9432f", "#2f78d0", "#3f9a5a", "#e8762b", "#7a828e"]
+		}
+	}
+}

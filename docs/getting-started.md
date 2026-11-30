@@ -224,7 +224,7 @@ After take-off it climbs about 12 m and then **holds its height**. Let go of the
 
 ## The island
 
-The **blue button with an island on it** (next to the green Test Drive button in the garage) takes your build to the **island**: a big open world, about 1.3 km across, with a little seaside town: a ring road round the Garage (the big building with the red roof and the striped chimney), houses, a row of shops on the road down to the beach, beach huts, street lamps, harbour sheds, a lighthouse, a farm barn, and lots of trees and palms. Roads lead to the Harbor, the Farm, the bridge, the Scrapyard and up the mountain.
+The **blue button with an island on it** (next to the green Test Drive button in the garage) takes your build to the **island**: a big open world, about 1.3 km across, with a little seaside town: a ring road round the Garage (the big building with the red roof and the striped chimney), houses, a row of shops on the road down to the beach, beach huts, street lamps, harbour sheds, a lighthouse, a farm barn, a crane and shipping containers on the quay, and lots of trees, palms and bushes. Roads lead to the Harbor, the Farm, the bridge, the Scrapyard and up the mountain.
 
 You start by the Garage, facing south, with the beach straight ahead. Boats and the Submarine start in the sea just off that beach. Tab, G and R work like on the test map.
 
@@ -258,9 +258,16 @@ The numbers are in `data/island.json`:
 
 ### Change the town
 
-The town is in `data/town.json`. Every building is one line: its `type` (`house`, `shop`, `workshop`, `shed`, `hut` or `tower`), where it goes (`center`, as `[x, z]` in metres), how big it is (`size`: width, depth, height), which spot its front door looks at (`face`), and its colours (`wall` and `roof`). Copy a line, change the numbers, and you have a new house. It sits on the ground by itself.
+The town is in `data/town.json`. Every building is one line: its `type`, where it goes (`center`, as `[x, z]` in metres), how big it is (`size`: width, depth, height), which spot its front door looks at (`face`), and its colours (`wall` and `roof`). Copy a line, change the numbers, and you have a new house. It sits on the ground by itself, and its windows, door and roof sort themselves out.
 
-Roads are lists of points; the ring road is a `loop` with a middle and a radius. `trees` sets how many trees and palms there are (change `seed` to scatter them differently), and `no_trees` keeps some places open.
+The types are **templates** in `data/buildings.json`: `house`, `cottage`, `shop`, `workshop` (the Garage), `shed`, `barn`, `hut`, `tower`, `lighthouse`, `crane` and `containers`. A template says which pieces a building is made of: plank or metal walls, the roof's shape, what kind of door, a chimney, solar panels, a sign with a picture on it.
+
+- **Change one building:** add a template's word to its line, like `"roof_type": "hip"`, `"chimney": true` or `"emblem": "anchor"`.
+- **Make a new kind of building:** add a template to `data/buildings.json` (start from another one with `"extends": "house"`).
+
+To see every kind of building and tree side by side, open `showcase/buildings.tscn` and press **F6**. `docs/design-language.md` explains all the pieces.
+
+Roads are lists of points; the ring road is a `loop` with a middle and a radius. `trees` sets how many trees and palms there are (change `seed` to scatter them differently), and `no_trees` keeps some places open. What the trees, palms, bushes and rocks look like (and how many bushes and rocks) is in `data/nature.json`.
 
 The quay, the jetty and the bridge are boxes in `world/island.tscn`. Move them in the editor like on the test map.
 
@@ -330,7 +337,7 @@ To change the island, see **Change the island** above. For the test map, open `w
 
 ## The design kit
 
-Open `showcase/showcase.tscn` and press **F6** to see the Bodgeworks look: every kit part (blocks, beams, wheels, wings, propellers and more) and five starter platforms (a rover, a submarine, a plane, a helicopter and a boat). Right-drag or use the arrow keys to look round, scroll to zoom, and press **Space** to jump to the next one. The propellers spin.
+How things should look (rounded edges, bolts where parts join, colour says the job) is written down in `docs/design-language.md`. Open `showcase/buildings.tscn` and press **F6** to see every building and tree. Open `showcase/showcase.tscn` and press **F6** to see the Bodgeworks look for vehicles: every kit part (blocks, beams, wheels, wings, propellers and more) and five starter platforms (a rover, a submarine, a plane, a helicopter and a boat). Right-drag or use the arrow keys to look round, scroll to zoom, and press **Space** to jump to the next one. The propellers spin.
 
 The platforms are just for looking at. But their bodies (the submarine hull, the plane body, the helicopter cabin and the tail boom) are real parts in the garage: see **Body parts** above.
 
@@ -355,14 +362,17 @@ missions/              delivery missions, the crate and its floating
 world/test_map.tscn    the test level
 world/island.tscn      the island (open world); its ground is world/island/heightmap.png,
                        its numbers are in data/island.json, built by world/terrain.gd;
-                       its town is data/town.json, built by world/town.gd
+                       its town is data/town.json, built by world/town.gd from the building
+                       kit (world/building_kit.gd, data/buildings.json) and the nature kit
+                       (world/nature_kit.gd, data/nature.json)
 tools/make_island*.py  made the island's heightmap and river (you don't need them to repaint it)
 world/main.gd          spawns the vehicle and reads your controls
 world/input_setup.gd   the key and gamepad bindings
 world/water.gd         the pond (anything inside it gets buoyancy)
 camera/chase_camera.gd the follow camera
-kit/                   the design kit: the concept-art look, built in code (parts and vehicle platforms)
-showcase/              a scene that shows off the design kit
+kit/                   the design kit: the concept-art look, built in code (parts and vehicle platforms);
+                       kit/baker.gd is the shape toolbox everything is built with
+showcase/              scenes that show off the design kit (showcase.tscn) and every building and tree (buildings.tscn)
 tests/                 automated checks that run without a screen
 docs/spec/             the design spec and architecture (a starting point, not gospel)
 ```

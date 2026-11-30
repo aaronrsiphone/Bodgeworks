@@ -40,7 +40,10 @@ vehicle/control_allocator.gd  shares the wanted push and turn between propellers
                          preload()ed, no class_name; tested by tests/allocator_test.gd
 vehicle/part_catalog.gd  PartCatalog: loads parts/blueprints JSON, saves to user://blueprints, lists files;
                          shape_boxes() (thin parts), rot_basis()/rot_count() (facings), BUTTON_BEHAVIOURS, uses_button()
-vehicle/part_visuals.gd  PartVisuals: meshes per part (shared by garage and test map), icon()
+vehicle/part_visuals.gd  PartVisuals: each part's look (shared by garage and test map), drawn with the Baker in the design
+                         language and baked ONCE per part id + def (cached), so 60 blocks share one mesh. Moving bits are
+                         their own nodes: Spinner (propellers), Coil/Foot (spring), Drum (winch). Body parts and the air
+                         propeller, ducted screw and main rotor still use kit/ nodes; icon()
 garage/garage.gd         garage editor (parts = Array of placed parts; part_at()/parts_in() look up cells): modes (build / remove (X) / wire (B): what a left click does), ghost placement,
                          red highlight in remove mode (with what would fall off), falling-off parts, rotate, mirror mode (M), undo, save, load gallery (photos),
                          status pictures (_update_info), missions, saving (`Game.save_slot` = the file the build came from; saving over a DIFFERENT file asks first: replace / keep both / don't, `_ask_replace`), gamepad (on-screen cursor pad_cursor goes through the same _pick() as the mouse;
@@ -65,14 +68,33 @@ world/terrain.gd         island ground from a greyscale PNG (no class_name: prel
                          HeightMapShape3D (layer world; square picture, scaled by metres_per_pixel), a mesh in 64x64 chunks
                          with vertex colours (height bands, patches, steep = rock), the Water nodes from the JSON, invisible
                          edge walls, a far sea floor; height_at(x, z); drops `on_ground` markers (Spawn) onto the ground
-world/town.gd            the island's town from data/town.json (no class_name): roads painted on the ground (draped
-                         on height_at, dashed centre line, not colliders), street lamps, buildings (house, shop, workshop =
-                         the Garage, shed, hut, tower = chimney/silo/lighthouse), trees/pines/palms scattered by seed
-                         (kept off roads, buildings, rivers, no_trees ovals and the Spawn-to-beach corridor x -96..-64).
-                         All baked into ONE vertex-coloured mesh (~54k tris) + one unshaded glow mesh; box/cylinder
-                         colliders (layer world) for buildings and trunks. Town node must come after Terrain
-data/town.json           town layout: roads (points or loop), lamp spacing, buildings (type, center, size, face/yaw, colours),
-                         trees (count, seed, palms), no_trees ovals
+world/town.gd            the island's town from data/town.json (no class_name): decides WHERE things go. Roads painted on
+                         the ground (draped on height_at, dashed centre line + edge lines, not colliders), street lamps,
+                         buildings (via building_kit; floor level with the highest corner, walls down to the lowest;
+                         "ground" in the JSON fixes it, for the quay), trees/pines/palms scattered by seed (kept off roads,
+                         buildings, rivers, no_trees ovals and the Spawn-to-beach corridor x -96..-64; the rng draws are
+                         the same as before the nature kit, so trunks and colliders didn't move), then bushes and rocks
+                         (their own rng, no colliders). One Baker: a few vertex-coloured meshes (~360k tris); box/cylinder
+                         colliders (layer world) from the kit for buildings, and for trunks. Town node must come after Terrain
+world/building_kit.gd    THE BUILDING KIT (see docs/design-language.md; no class_name: preload): settings(spec) = defaults <- template
+                         chain ("extends") <- the town.json line, chances (0..1) rolled from a seed made from `center`;
+                         footprint(), build(baker, p, below) -> colliders [{box|cyl, xf}]. Pieces: walls (plaster, planks,
+                         corrugated, stripes), plinth, corners, windows (laid out per wall/floor, clear of the door), door
+                         (house, roll, barn, shop), emblem (gear, anchor, wheat), roof (gable, hip, flat, shed, barn, vault;
+                         ridge "z" turns it) + chimney/solar/attic/vent/skylights/tiles; tower (chimney, silo, lighthouse),
+                         crane, containers. Drawn in the building's frame: floor middle at 0, front door -Z
+data/buildings.json      building TEMPLATES: defaults + one block per type (house, cottage, shop, workshop, shed, barn,
+                         hut, tower, lighthouse, crane, containers). The roof's SHAPE is `roof_type`; `roof` is its colour
+world/nature_kit.gd      THE NATURE KIT (no class_name): tree (+ birch), pine, palm, bush, rock, each from data/nature.json
+                         and a seed (same seed = same plant)
+data/nature.json         plant numbers: colours (shade, sun), sizes, crown balls, pine layers, palm fronds, bush/rock count+seed
+kit/baker.gd             THE BAKER (no class_name): shape toolbox shared by parts, buildings and plants: box, rbox, cyl, cone,
+                         lathe, blob, slab, tri/quad/poly, bolt, socket, hardpoint; push()/pop() frames; shapes go into
+                         one list per finish (paint, metal, glass, glow; greys -> metal unless auto_metal = false), commit()
+                         = one ArrayMesh each with vertex colours and the material ON THE MESH (not material_override,
+                         so the garage's red highlight can be cleared); meshes made by add_cached() are cached by key
+data/town.json           town layout: roads (points or loop), lamp spacing, buildings (type = a template, center, size,
+                         face/yaw, colours, any template key), trees (count, seed, palms), no_trees ovals
 world/island/heightmap.png  512x512 greyscale, black = lowest, white = highest (sea level = grey 64); a kid can repaint it
 data/island.json         island numbers: heightmap, metres_per_pixel (2.5 = 1.28 km), lowest/highest, smoothing passes,
                          colours by height, colour patches, waters (sea 8 km, 11 river pieces written by make_island_eroded.py,
@@ -105,6 +127,9 @@ kit/platforms.gd         Platforms: rover, submarine, plane, helicopter, boat, s
                          (looks only), plus BODY_SIZES/body(): the grid-fitted body parts (sub_hull, fuselage,
                          heli_cabin, tail_boom) that PartVisuals uses for those garage parts
 showcase/showcase.tscn   shows every kit part and platform (F6; Space jumps between them); presets showcase_*
+showcase/buildings.tscn  the building catalogue: one of every building template and plant with names (F6); presets buildings_*
+docs/design-language.md  the design language: the rules (chunky, soft edges, bolted, colour = job, pictures not words) and how
+                         to make buildings, plants and part looks with the kits
 tests/                   headless/xvfb test scripts (see Testing)
 tests/blueprints/        test-only vehicles (forklift.json = pusher with forks, carrier.json = 2×2 tray bed, plate_deck.json = seat/motor/block sitting on plates, six_propellers.json = power-budget test, air_sled/water_sled.json = airprop test, buggy_battery.json = buggy + Battery, winged_buggy.json = jump test, drone_wd.json = drone with unwired lift rotors, button_sled.json = air sled with its propeller on button 1, tail_rotor_buggy.json = buggy + tail boom + sideways air propeller, tail_rotor_wired.json = the same with the propeller on button 1, middle_prop_buggy.json = buggy + sideways propeller over its middle, tractor.json = buggy towing a trailer on a Detacher, bare_sub.json = a Submarine Hull with its screw mount free)
 tests/screenshot_presets.json  named camera presets for tests/screenshot.gd (see Visual review)
@@ -236,6 +261,7 @@ Individual tests (run `godot --headless --path . --import` once first; it genera
 | Flight recorder (not a test: writes every tick to CSV for `tests/plot_flight.py`; plans `heli`, `plane`) | `godot --headless --path . --script res://tests/flight_log.gd -- <blueprint> <out.csv> <heli\|plane>`, then `python3 tests/plot_flight.py [--plane] out.csv -o out.png` (needs matplotlib) | no |
 | Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|crane\|grapple_buggy\|forklift\|buggy_battery\|winged_buggy\|plane\|hopper\|plate_deck\|drone\|drone_wd\|button_sled\|submarine\|helicopter\|tail_rotor_buggy\|tail_rotor_wired\|middle_prop_buggy\|tipper\|tractor\|res://path.json> <arrows\|reverse\|move\|straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|battery\|jump\|fly\|hop\|kick\|hover\|drone\|hold\|tail\|lift\|tailbutton\|middle\|winch\|grapple\|launch\|dive\|tip\|detach\|bank\|climb\|steady\|flip>` | no |
 | Garage clicks (mounts: sockets glow, ghost snaps, screw goes on, removing the hull drops it, mount-only stays off the grid; build helpers: centre-of-mass ball matches the physics, thrust arrows, tippy Crane, hover outline, part card above the part bar; thin parts, wiring a spring, save/load, test drive, the island button, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, the Submarine Hull (cells, seat/motor, remove), every blueprint attached, gamepad: cursor, A/B/X/Y, LB/RB, A on a button, camera, badges, Start) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
+| Design kits (unit test: the Baker, every building template builds, has colliders, stays on its footprint, within a triangle budget; overrides, extends, more windows when wider; every plant; every part has a look, keeps Spinner/Coil/Foot/Drum, blocks share one mesh, material on the mesh) | `godot --headless --path . --script res://tests/kit_test.gd` (a few seconds) | no |
 | Control allocation (unit test: a sideways propeller at the middle vs on a boom, an impossible demand keeps level, a wired propeller's turn is balanced, rows off = preferred pushes, limits) | `godot --headless --path . --script res://tests/allocator_test.gd` (under 1 s) | no |
 | Vehicle graph (unit test: edges, strength, islands, mounts, remove_edge/remove_part, to_blueprint, main island = garage's main_group for every blueprint, compiler mass/COM/colliders) | `godot --headless --path . --script res://tests/graph_test.gd` (under 1 s) | no |
 | Key bindings (unit test: the arrow keys and the number pad's 8/2/4/6, with Num Lock on or off, reach the fly_* and garage_orbit_* actions; W/S/A/D) | `godot --headless --path . --script res://tests/input_test.gd` (under 1 s) | no |
@@ -281,7 +307,7 @@ Presets live in `tests/screenshot_presets.json`. Each one loads its scene fresh.
 | `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `remove_mode` (garage: red highlight on the part at `cell`), `load_gallery` (garage: opens the load pictures), `part_card` (garage: the info card for `part`), `hover_part` (garage: the build-mode outline on the part at `cell`), `replace_question` (garage: the "replace it?" box; its temporary save is deleted at once), `pick_part` (garage: picks `part`, so a mount part's sockets glow; optional `mouse` [x, y, z] points at that spot), `gamepad` (garage: pad cursor and badges; `"wire": true` adds wire mode), `press_button` (test map: presses accessory `button` after `after` seconds), `winch_lift` (test map: a crate under the first winch's hook, tap its button, then hold it from `hold_after` s). |
 | `seconds` | How long to simulate before the shot. |
 
-The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_crane`, `garage_grapple`, `garage_wiring`, `garage_remove`, `garage_part_card`, `garage_hover`, `garage_replace`, `garage_screw_socket`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `submarine_pond`, `submarine_start`, `submarine_dive`, `helicopter_lift`, `crane_lifting`, `grapple_shot`, `tipper_tipping`, `camera_orbit`, `hopper_jump`, `test_map_overview`, the island's `island_overview`, `island_spawn`, `island_town`, `island_street`, `island_shops`, `island_lighthouse`, `island_beach`, `island_dock`, `island_scrapyard`, `island_peaks`, `island_river`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
+The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_crane`, `garage_grapple`, `garage_wiring`, `garage_remove`, `garage_part_card`, `garage_hover`, `garage_replace`, `garage_screw_socket`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `submarine_pond`, `submarine_start`, `submarine_dive`, `helicopter_lift`, `crane_lifting`, `grapple_shot`, `tipper_tipping`, `camera_orbit`, `hopper_jump`, `test_map_overview`, the island's `island_overview`, `island_spawn`, `island_town`, `island_street`, `island_shops`, `island_lighthouse`, `island_beach`, `island_dock`, `island_scrapyard`, `island_peaks`, `island_river`, `island_garage`, `island_farm`, `island_harbor`, the building catalogue's `buildings_all`, `buildings_houses`, `buildings_fronts`, `buildings_farm_harbor`, `buildings_garage`, `buildings_towers`, `buildings_nature`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
 
 **Colours look flatter than on real hardware.** Under xvfb, Godot runs the Compatibility (OpenGL) renderer on llvmpipe (software rendering): no Forward+ lighting, weaker shading, and distant ground washes out in the fog. Judge layout, framing, UI and presence of objects, not exact colour or lighting quality.
 
@@ -295,7 +321,7 @@ The look from `docs/concept-art/`, built in GDScript (no Blender: the cloud sand
 - `KitMesh._tri` fixes triangle winding from an "outward" direction, so builders never worry about clockwise order.
 - Check new parts with `tests/screenshot.gd -- res://showcase/showcase.tscn <dir>`.
 
-The kit isn't wired into the game yet. `PartVisuals` still draws the in-game parts.
+The in-game parts (`PartVisuals`), buildings and plants are drawn with `kit/baker.gd` in the same language; `docs/design-language.md` is the guide. Use the Baker (not one MeshInstance per shape) for anything that appears many times: it bakes to one mesh per finish.
 
 ## Bugs left in on purpose
 

@@ -1,7 +1,14 @@
 class_name PartVisuals
 ## Builds the 3D look of each part. Shared by the garage and the driving game,
-## so a part looks the same in both. Parts with no special look are a plain
-## coloured cube, so a new part in parts.json shows up without any code.
+## so a part looks the same in both. Parts with no special look are a rounded
+## box in their colour, so a new part in parts.json shows up without any code.
+##
+## The looks follow the design language (docs/design-language.md): rounded
+## edges, grey metal and bolts where parts join, and each part's own colour
+## from parts.json for its main body. They're baked with kit/baker.gd, once per
+## kind of part, and shared, so a big vehicle stays cheap to draw.
+
+const Baker := preload("res://kit/baker.gd")
 
 
 ## Returns a Node3D centred on the part's grid cell. Turn it with its basis
@@ -11,12 +18,6 @@ static func create(id: String, def: Dictionary) -> Node3D:
 	var color := Color(def.get("color", "#cccccc"))
 	var root := Node3D.new()
 	root.name = id.capitalize()
-
-	if def.has("wheel"):
-		var r := float(def.wheel.get("radius", 0.45))
-		root.add_child(cylinder(r, 0.4, color, Vector3(0, 0, PI / 2)))
-		root.add_child(cylinder(r * 0.45, 0.42, Color("#9a9a9a"), Vector3(0, 0, PI / 2)))
-		return root
 
 	# Big body parts (submarine hull, plane body...) use the design kit's models
 	# (kit/platforms.gd). The model is centred on the part's footprint, but this
@@ -60,136 +61,324 @@ static func create(id: String, def: Dictionary) -> Node3D:
 		Kit.hardpoint(root, Vector3(0, 0, 0.66), Vector3.BACK, 0.34)
 		return root
 
-	# The Hinge: its box (front half of the cell) comes from "shape"; on top of it the
-	# orange pin the tray swings round, with two knuckles holding it. The pin runs
-	# left-right (the part's local x), at the "anchor" from parts.json.
-	if id == "hinge":
-		var h: Dictionary = def.hinge
-		var a: Array = h.get("anchor", [0, 0.5, 0])
-		var at := Vector3(a[0], a[1], a[2])
-		root.add_child(box(Vector3(0.98, 0.98, 0.48), Vector3(0, 0, -0.25), color))
-		root.add_child(cylinder(0.07, 1.02, Color("#e8a33d"), Vector3(0, 0, PI / 2), at))
-		for x: float in [-0.34, 0.34]:
-			root.add_child(box(Vector3(0.2, 0.24, 0.2), Vector3(x, at.y - 0.12, at.z), Color("#5a6270")))
-		return root
-
-	# The Detacher: a coupling with an orange seam where it splits, and a button on
-	# the front face you press to let go.
-	if id == "detacher":
-		root.add_child(box(Vector3(0.98, 0.98, 0.98), Vector3(0, 0, 0), color))
-		root.add_child(box(Vector3(1.0, 1.0, 0.16), Vector3(0, 0, 0), Color("#5a6270")))
-		root.add_child(cylinder(0.12, 0.1, Color("#d94f3d"), Vector3(PI / 2, 0, 0), Vector3(0, 0, -0.5)))
-		return root
-
-	# Thin parts (plates, walls, trays) look exactly like their collision boxes.
-	# The first box is the main piece; the rest (like a tray's rim) are a bit darker.
-	if def.has("shape"):
-		var first := true
-		for b in PartCatalog.shape_boxes(def):
-			var size: Vector3 = b.size
-			root.add_child(box((size - Vector3.ONE * 0.02).max(Vector3.ONE * 0.02), b.offset, color if first else color.darkened(0.25)))
-			first = false
-		return root
-
-	# Winch and grappling hook: a rope drum between two grey cheeks (the grappling
-	# hook adds a launcher tube). The drum is called "Drum" so the vehicle can turn
-	# it as rope goes in and out. The hook on the rope is its own body (hook_model).
-	if def.has("winch"):
-		_winch(root, float(def.winch.get("shoot_speed", 0)) > 0.0)
-		return root
-
+	# Every other part is baked (kit/baker.gd) into a few meshes, once per kind of
+	# part: build a vehicle of 60 blocks and they all share one block mesh.
+	var key := "%s %d" % [id, def.hash()]
+	_bake(root, key, func(b: Baker) -> void: _static_look(b, id, def, color))
+	# The bits that move get their own nodes: the propeller's Spinner, the
+	# spring's Coil and Foot, the winch's Drum (the vehicle turns and stretches them).
 	if def.has("thrust"):
-		# Any propeller: a hub and two blades. "blade" in parts.json sets their length.
+		var blades := Kit.group("Spinner", root, Vector3(0, 0, 0.34))
 		var blade := float(def.thrust.get("blade", 0.9))
-		root.add_child(cylinder(0.15, 0.6, Color("#5a6270"), Vector3(PI / 2, 0, 0)))
-		var blades := Node3D.new()
-		blades.name = "Spinner"
-		blades.position = Vector3(0, 0, 0.3)
-		blades.add_child(box(Vector3(blade, 0.12, 0.05), Vector3.ZERO, color))
-		blades.add_child(box(Vector3(0.12, blade, 0.05), Vector3.ZERO, color))
-		root.add_child(blades)
-		return root
-
-	match id:
-		"seat":
-			root.add_child(box(Vector3(0.9, 0.3, 0.9), Vector3(0, -0.35, 0), color))
-			root.add_child(box(Vector3(0.9, 0.8, 0.2), Vector3(0, 0.05, 0.35), color))
-		"float":
-			root.add_child(cylinder(0.45, 0.95, color, Vector3(PI / 2, 0, 0)))
-		"ballast_tank":
-			# A blue tank lying front-to-back, with grey bands and a valve on top.
-			root.add_child(cylinder(0.45, 0.95, color, Vector3(PI / 2, 0, 0)))
-			for z in [-0.3, 0.3]:
-				root.add_child(cylinder(0.47, 0.08, Color("#5a6270"), Vector3(PI / 2, 0, 0), Vector3(0, 0, z)))
-			root.add_child(cylinder(0.08, 0.2, Color("#5a6270"), Vector3.ZERO, Vector3(0, 0.5, 0)))
-		"wing", "flat_wing":
-			# A thin board with a rounder front edge. (It still collides like a full cube.)
-			root.add_child(box(Vector3(0.98, 0.08, 0.98), Vector3(0, -0.2, 0), color))
-			root.add_child(cylinder(0.06, 0.98, color, Vector3(0, 0, PI / 2), Vector3(0, -0.2, -0.46)))
-		"spring":
-			# A base plate at the back, a coil, and a foot that kicks out forwards
-			# (the part's facing). The vehicle moves "Foot" and stretches "Coil" when it fires.
-			root.add_child(box(Vector3(0.95, 0.95, 0.2), Vector3(0, 0, 0.38), Color("#5a6270")))
-			var coil := Node3D.new()
-			coil.name = "Coil"
-			coil.position = Vector3(0, 0, 0.28) # the coil grows forwards from the base
-			var rings := 4
-			for i in rings:
-				var ring := cylinder(0.3, 0.08, color, Vector3(PI / 2, 0, 0), Vector3(0, 0, -(i + 0.5) * 0.55 / rings))
-				coil.add_child(ring)
-			coil.add_child(cylinder(0.08, 0.55, Color("#9a9a9a"), Vector3(PI / 2, 0, 0), Vector3(0, 0, -0.275)))
-			root.add_child(coil)
-			var foot := box(Vector3(0.8, 0.8, 0.12), Vector3(0, 0, -0.38), Color("#e8a33d"))
-			foot.name = "Foot"
-			root.add_child(foot)
-		"engine":
-			# An electric motor: a round body lying front-to-back on a mounting plate,
-			# with cooling rings, a copper shaft sticking out the front and a wire box on top.
-			var copper := Color("#d08a4a")
-			root.add_child(box(Vector3(0.9, 0.12, 0.9), Vector3(0, -0.44, 0), Color("#4a4f58")))
-			root.add_child(cylinder(0.34, 0.8, color, Vector3(PI / 2, 0, 0), Vector3(0, -0.04, 0.02)))
-			for z in [-0.22, 0.02, 0.26]:
-				root.add_child(cylinder(0.37, 0.06, color.darkened(0.3), Vector3(PI / 2, 0, 0), Vector3(0, -0.04, z)))
-			root.add_child(cylinder(0.08, 0.2, copper, Vector3(PI / 2, 0, 0), Vector3(0, -0.04, -0.46)))
-			root.add_child(box(Vector3(0.26, 0.16, 0.3), Vector3(0, 0.36, 0.1), Color("#4a4f58")))
-			root.add_child(box(Vector3(0.06, 0.06, 0.06), Vector3(-0.07, 0.47, 0.1), Color("#d94f3d")))
-			root.add_child(box(Vector3(0.06, 0.06, 0.06), Vector3(0.07, 0.47, 0.1), Color("#222222")))
-		"battery":
-			# A battery: a box with a red (+) and a black (-) knob on top, and a stripe
-			# that shows how much charge, like on a phone.
-			root.add_child(box(Vector3(0.9, 0.8, 0.9), Vector3(0, -0.1, 0), Color("#34383f")))
-			root.add_child(box(Vector3(0.92, 0.3, 0.92), Vector3(0, -0.05, 0), color))
-			root.add_child(cylinder(0.09, 0.16, Color("#d94f3d"), Vector3.ZERO, Vector3(-0.22, 0.36, 0)))
-			root.add_child(cylinder(0.09, 0.16, Color("#222222"), Vector3.ZERO, Vector3(0.22, 0.36, 0)))
-		_:
-			# A plain box (bigger than one cell for parts with a "footprint").
-			var b: Dictionary = PartCatalog.shape_boxes(def)[0]
-			root.add_child(box(b.size - Vector3.ONE * 0.02, b.offset, color))
+		_bake(blades, key + " spinner", func(b: Baker) -> void: _blades(b, blade / 2.0, 3, color))
+	elif id == "spring":
+		var coil := Kit.group("Coil", root, Vector3(0, 0, 0.28)) # the coil grows forwards from the base
+		_bake(coil, key + " coil", func(b: Baker) -> void: _coil(b, color))
+		var foot := Kit.group("Foot", root, Vector3(0, 0, -0.38))
+		_bake(foot, key + " foot", func(b: Baker) -> void: _foot(b))
+	elif def.has("winch"):
+		var grapple := float(def.winch.get("shoot_speed", 0)) > 0.0
+		var drum := Kit.group("Drum", root, Vector3(0, -0.05, 0.2 if grapple else 0.08))
+		_bake(drum, key + " drum", func(b: Baker) -> void: _drum(b))
 	return root
 
 
-## The winch body, in design-kit style (grey = mechanism, orange = rope).
-## The rope leaves through the front face (-Z), where the hook parks.
-static func _winch(root: Node3D, grapple: bool) -> void:
-	Kit.rbox(root, Vector3(0.9, 0.12, 0.9), Kit.GREY, Vector3(0, -0.43, 0), 0.04) # base plate
-	Kit.hardpoint(root, Vector3(0, -0.37, 0.12), Vector3.UP, 0.22)
-	Kit.hardpoint(root, Vector3(0, 0, 0.45), Vector3.BACK, 0.36) # where it bolts on at the back
+static var _baked := {}
+
+
+## Adds the meshes `make` draws to `parent`, baking them the first time this `key` is seen.
+static func _bake(parent: Node3D, key: String, make: Callable) -> void:
+	if not _baked.has(key):
+		var b := Baker.new()
+		make.call(b)
+		_baked[key] = b.commit()
+	Baker.instance(parent, _baked[key])
+
+
+## The part's look, in the design language: rounded edges, grey metal where
+## parts join, bolts, and the part's own colour (from parts.json) for its main body.
+static func _static_look(b: Baker, id: String, def: Dictionary, color: Color) -> void:
+	if def.has("wheel"):
+		_wheel(b, float(def.wheel.get("radius", 0.45)), color)
+		return
+	if def.has("winch"):
+		_winch(b, float(def.winch.get("shoot_speed", 0)) > 0.0)
+		return
+	if def.has("thrust"):
+		# A water propeller: a grey pod with a fin, bolted on at the front. The
+		# blades at the back are the Spinner (made in create()).
+		b.cyl(0.17, 0.62, Kit.GREY, Vector3.ZERO, Vector3.BACK, 0.06, 14)
+		b.cyl(0.12, 0.12, Kit.DARK, Vector3(0, 0, 0.3), Vector3.BACK, 0.02, 12)
+		b.rbox(Vector3(0.06, 0.42, 0.3), color.darkened(0.2), Vector3(0, -0.2, -0.05), 0.02, Basis.IDENTITY, 1)
+		b.hardpoint(Vector3(0, 0, -0.44), Vector3.FORWARD, 0.32)
+		return
+	match id:
+		"block":
+			_block(b, color)
+		"seat":
+			_seat(b, color)
+		"engine":
+			_motor(b, color)
+		"battery":
+			_battery(b, color)
+		"float":
+			_tank(b, color, Kit.GREY, false)
+		"ballast_tank":
+			_tank(b, color, Kit.YELLOW, true)
+		"wing", "flat_wing":
+			_wing(b, color, float(def.wing.get("camber", 0.0)))
+		"spring":
+			# A base plate at the back; the coil and foot are their own nodes.
+			b.rbox(Vector3(0.94, 0.94, 0.18), Kit.GREY, Vector3(0, 0, 0.39), 0.05, Basis.IDENTITY, 1)
+			for c in _corners(0.34):
+				b.bolt(Vector3(c.x, c.y, 0.3), Vector3.FORWARD, 0.04)
+			b.socket(Vector3(0, 0, 0.3), Vector3.FORWARD, 0.1)
+		"hinge":
+			_hinge(b, def, color)
+		"detacher":
+			_detacher(b, color)
+		_:
+			if def.has("shape"):
+				_thin(b, def, color)
+			else:
+				_plain(b, def, color)
+
+
+## The four corners of a square `half` from its middle, for bolts.
+static func _corners(half: float) -> Array:
+	return [Vector2(half, half), Vector2(-half, half), Vector2(-half, -half), Vector2(half, -half)]
+
+
+## The Wooden Block: a wooden crate with planks and grey metal corner caps.
+## The caps line up with the next block's, so a frame looks bolted together.
+static func _block(b: Baker, wood: Color) -> void:
+	b.rbox(Vector3.ONE * 0.96, wood, Vector3.ZERO, 0.05, Basis.IDENTITY, 2, "paint")
+	for y: float in [-0.16, 0.16]: # the gaps between planks, round all four sides
+		b.box(Vector3(0.965, 0.025, 0.965), wood.darkened(0.3), Vector3(0, y, 0), Basis.IDENTITY, "paint")
+	b.box(Vector3(0.025, 0.965, 0.965), wood.darkened(0.3), Vector3.ZERO, Basis.IDENTITY, "paint") # and across the top
+	for x: float in [-0.39, 0.39]:
+		for y: float in [-0.39, 0.39]:
+			for z: float in [-0.39, 0.39]:
+				b.rbox(Vector3.ONE * 0.22, Kit.GREY, Vector3(x, y, z), 0.04, Basis.IDENTITY, 1, "metal")
+
+
+## The seat: red cushions on a dark frame, with a headrest.
+static func _seat(b: Baker, color: Color) -> void:
+	b.rbox(Vector3(0.9, 0.14, 0.9), Kit.DARK, Vector3(0, -0.42, 0), 0.04, Basis.IDENTITY, 1)
+	for c in _corners(0.36):
+		b.bolt(Vector3(c.x, -0.35, c.y), Vector3.UP, 0.03)
+	b.rbox(Vector3(0.74, 0.22, 0.7), color, Vector3(0, -0.24, -0.04), 0.09)
+	b.rbox(Vector3(0.74, 0.72, 0.2), color, Vector3(0, 0.12, 0.32), 0.09, Basis(Vector3.RIGHT, -0.12))
+	b.rbox(Vector3(0.44, 0.22, 0.16), color, Vector3(0, 0.6, 0.37), 0.07)
+	b.rbox(Vector3(0.5, 0.04, 0.5), color.lightened(0.15), Vector3(0, -0.12, -0.04), 0.02, Basis.IDENTITY, 1) # a stitched seam
+	for s: float in [-1.0, 1.0]:
+		b.rbox(Vector3(0.12, 0.34, 0.74), Kit.DARK, Vector3(s * 0.4, -0.18, 0.0), 0.04, Basis.IDENTITY, 1)
+
+
+## The Electric Motor: a round body with cooling fins lying front-to-back on a
+## bolted plate, grey end caps, a copper shaft out of the front and a wire box on top.
+static func _motor(b: Baker, color: Color) -> void:
+	b.rbox(Vector3(0.92, 0.12, 0.92), Kit.GREY, Vector3(0, -0.44, 0), 0.04, Basis.IDENTITY, 1)
+	for c in _corners(0.38):
+		b.bolt(Vector3(c.x, -0.38, c.y), Vector3.UP, 0.035)
+	for z: float in [-0.25, 0.25]: # the feet it sits on
+		b.rbox(Vector3(0.5, 0.18, 0.12), Kit.GREY, Vector3(0, -0.3, z), 0.03, Basis.IDENTITY, 1)
+	b.cyl(0.33, 0.7, color, Vector3(0, -0.02, 0.02), Vector3.BACK, 0.05, 16)
+	for k in 5:
+		b.lathe(KitMesh.ring_profile(0.34, 0.05, 0.05, 0.015, 1), color.darkened(0.25), Vector3(0, -0.02, -0.2 + k * 0.1), Vector3.BACK, 16, "paint")
+	for z: float in [-0.36, 0.38]:
+		b.cyl(0.3, 0.08, Kit.GREY, Vector3(0, -0.02, z), Vector3.BACK, 0.03, 16)
+	b.lathe(KitMesh.ring_profile(0.335, 0.02, 0.08, 0.01, 1), Kit.CREAM, Vector3(0, -0.02, 0.28), Vector3.BACK, 16, "paint")
+	b.cyl(0.07, 0.2, Color("#d08a4a"), Vector3(0, -0.02, -0.46), Vector3.BACK, 0.02, 10, "metal")
+	b.rbox(Vector3(0.28, 0.16, 0.3), Kit.DARK, Vector3(0, 0.36, 0.08), 0.04, Basis.IDENTITY, 1)
+	b.cyl(0.04, 0.08, Kit.RED, Vector3(-0.07, 0.47, 0.08), Vector3.UP, 0.01, 8)
+	b.cyl(0.04, 0.08, Color("#1d1f24"), Vector3(0.07, 0.47, 0.08), Vector3.UP, 0.01, 8)
+
+
+## The Battery: a dark case with corners in the part's colour, red (+) and
+## black (-) terminals on top and glowing charge bars on the front.
+static func _battery(b: Baker, color: Color) -> void:
+	b.rbox(Vector3(0.9, 0.82, 0.9), Kit.DARK.lightened(0.08), Vector3(0, -0.08, 0), 0.08)
+	for x: float in [-0.39, 0.39]:
+		for z: float in [-0.39, 0.39]:
+			b.rbox(Vector3(0.16, 0.86, 0.16), color, Vector3(x, -0.08, z), 0.05, Basis.IDENTITY, 1)
+	b.rbox(Vector3(0.6, 0.06, 0.6), Kit.GREY, Vector3(0, 0.34, 0), 0.02, Basis.IDENTITY, 1)
+	b.cyl(0.08, 0.14, Kit.RED, Vector3(-0.2, 0.42, 0), Vector3.UP, 0.02, 10)
+	b.cyl(0.08, 0.14, Color("#1d1f24"), Vector3(0.2, 0.42, 0), Vector3.UP, 0.02, 10)
+	b.rbox(Vector3(0.42, 0.3, 0.04), Color("#1d1f24"), Vector3(0, -0.06, -0.455), 0.02, Basis.IDENTITY, 1)
+	for k in 3:
+		b.box(Vector3(0.08, 0.2, 0.03), color.lightened(0.35), Vector3(-0.12 + k * 0.12, -0.06, -0.47), Basis.IDENTITY, "glow")
+
+
+## A tank lying front-to-back: the Float (grey straps) or the Ballast Tank
+## (yellow bands and a valve on top, so you can see it fills and empties).
+static func _tank(b: Baker, color: Color, band: Color, valve: bool) -> void:
+	b.lathe(KitMesh.cylinder_profile(0.44, 0.96, 0.3, 4), color, Vector3.ZERO, Vector3.BACK, 24, "paint")
+	for z: float in [-0.24, 0.24]:
+		b.lathe(KitMesh.ring_profile(0.445, 0.05, 0.12, 0.02, 1), band, Vector3(0, 0, z), Vector3.BACK, 24, "metal" if band == Kit.GREY else "paint")
+	b.rbox(Vector3(0.4, 0.1, 0.62), Kit.GREY, Vector3(0, 0.44, 0), 0.03, Basis.IDENTITY, 1)
+	for c in _corners(0.14):
+		b.bolt(Vector3(c.x, 0.49, c.y * 1.8), Vector3.UP, 0.025)
+	if valve:
+		b.cyl(0.05, 0.14, Kit.STEEL, Vector3(0, 0.55, 0), Vector3.UP, 0.01, 8, "metal")
+		b.lathe(KitMesh.ring_profile(0.09, 0.04, 0.04, 0.01, 1), Kit.RED, Vector3(0, 0.63, 0), Vector3.UP, 12, "paint")
+
+
+## A wing board: an airfoil the width of the cell. Cambered (lifting) wings are
+## curved on top; flat ones (tails, fins) are the same both sides.
+static func _wing(b: Baker, color: Color, camber: float) -> void:
+	var foil := KitMesh.airfoil(0.98, 0.12 if camber > 0.0 else 0.09, 0.04 if camber > 0.0 else 0.0, 10)
+	var sections := []
+	for x: float in [-0.49, 0.49]:
+		sections.append(Transform3D(Basis(Vector3(0, 0, 1), Vector3(0, 1, 0), Vector3(1, 0, 0)), Vector3(x, -0.2, 0)))
+	b.add_mesh(KitMesh.loft(foil, sections), color, Transform3D.IDENTITY, "paint")
+	b.box(Vector3(0.98, 0.02, 0.1), color.darkened(0.2), Vector3(0, -0.2 + (0.05 if camber > 0.0 else 0.045), 0.3)) # the flap line
+
+
+## A propeller's blades (the Spinner): twisted blades round a pointed hub, pushing along -Z.
+static func _blades(b: Baker, radius: float, blades: int, color: Color) -> void:
+	var hr := maxf(0.1, radius * 0.22)
+	var hub := PackedVector2Array([Vector2(0, -hr * 0.6)])
+	for k in 9:
+		var a := 0.5 * PI * k / 8
+		hub.append(Vector2(hr * cos(a), -hr * 0.6 + hr * 1.5 * sin(a)))
+	b.lathe(hub, Kit.GREY, Vector3.ZERO, Vector3.BACK, 16, "metal")
+	var foil := KitMesh.airfoil(1.0, 0.2, 0.04, 8)
+	var sections := []
+	for k in 5:
+		var t := k / 4.0
+		var r := lerpf(hr * 0.6, radius, t)
+		var chord := lerpf(radius * 0.5, radius * 0.3, t) * (0.6 if k == 4 else 1.0)
+		var pitch := deg_to_rad(lerpf(55, 20, t))
+		var cd := Vector3(0, cos(pitch), sin(pitch)) * chord
+		var td := Vector3(0, -sin(pitch), cos(pitch)) * chord
+		sections.append(Transform3D(Basis(cd, td, Vector3.RIGHT), Vector3(r, 0, 0)))
+	var blade := KitMesh.loft(foil, sections)
+	for i in blades:
+		b.add_mesh(blade, color, Transform3D(Basis(Vector3.BACK, TAU * i / blades), Vector3.ZERO), "paint")
+
+
+## The spring's coil: rings and a rod, grown forwards (-Z) from its base.
+static func _coil(b: Baker, color: Color) -> void:
+	for i in 4:
+		b.lathe(KitMesh.ring_profile(0.28, 0.07, 0.07, 0.03, 2), color, Vector3(0, 0, -(i + 0.5) * 0.55 / 4.0), Vector3.BACK, 16, "metal")
+	b.cyl(0.07, 0.55, Kit.STEEL, Vector3(0, 0, -0.275), Vector3.BACK, 0.02, 10, "metal")
+
+
+## The spring's foot: an orange pad that kicks out.
+static func _foot(b: Baker) -> void:
+	b.rbox(Vector3(0.8, 0.8, 0.12), Kit.ORANGE, Vector3.ZERO, 0.05, Basis.IDENTITY, 1)
+	b.rbox(Vector3(0.6, 0.6, 0.04), Kit.ORANGE.darkened(0.25), Vector3(0, 0, -0.06), 0.02, Basis.IDENTITY, 1)
+
+
+## The winch's drum: rope wound on a dark drum, with a stripe so you see it turn.
+static func _drum(b: Baker) -> void:
+	b.cyl(0.19, 0.64, Kit.DARK, Vector3.ZERO, Vector3.RIGHT, 0.03, 20)
+	b.cyl(0.25, 0.48, Kit.ORANGE, Vector3.ZERO, Vector3.RIGHT, 0.08, 20)
+	b.rbox(Vector3(0.5, 0.05, 0.06), Kit.ORANGE.darkened(0.3), Vector3(0, 0.25, 0), 0.02, Basis.IDENTITY, 1)
+
+
+## The Hinge: a grey box in the front half of the cell, with the orange pin it
+## swings round on top and two knuckles holding it. The pin runs left-right (x),
+## at the "anchor" from parts.json.
+static func _hinge(b: Baker, def: Dictionary, color: Color) -> void:
+	var a: Array = def.hinge.get("anchor", [0, 0.5, 0])
+	var at := Vector3(a[0], a[1], a[2])
+	b.rbox(Vector3(0.96, 0.96, 0.46), color, Vector3(0, 0, -0.25), 0.05)
+	for c in _corners(0.36):
+		b.bolt(Vector3(c.x, c.y, -0.48), Vector3.FORWARD, 0.03)
+	b.cyl(0.07, 1.02, Color("#e8a33d"), at, Vector3.RIGHT, 0.02, 12, "metal")
+	for x: float in [-0.34, 0.34]:
+		b.rbox(Vector3(0.2, 0.24, 0.22), Kit.DARK.lightened(0.2), Vector3(x, at.y - 0.1, at.z), 0.04, Basis.IDENTITY, 1)
+		b.cyl(0.12, 0.2, Kit.DARK.lightened(0.2), at + Vector3(x, 0, 0), Vector3.RIGHT, 0.03, 12)
+
+
+## The Detacher: two halves of a coupling with an orange seam where it splits,
+## and a red button on the front you press to let go.
+static func _detacher(b: Baker, color: Color) -> void:
+	for z: float in [-0.26, 0.26]:
+		b.rbox(Vector3(0.96, 0.96, 0.44), color, Vector3(0, 0, z), 0.07)
+	b.rbox(Vector3(1.0, 1.0, 0.12), Kit.DARK.lightened(0.2), Vector3.ZERO, 0.03, Basis.IDENTITY, 1)
+	for c in _corners(0.4):
+		b.bolt(Vector3(c.x, c.y, 0.065), Vector3.BACK, 0.03)
+		b.bolt(Vector3(c.x, c.y, -0.065), Vector3.FORWARD, 0.03)
+	b.cyl(0.14, 0.08, Kit.GREY, Vector3(0, 0, -0.49), Vector3.BACK, 0.02, 14)
+	b.cyl(0.1, 0.08, Kit.RED, Vector3(0, 0, -0.53), Vector3.BACK, 0.03, 14)
+
+
+## Thin parts (plates, walls, trays) look like their collision boxes, rounded a
+## little, with a bolt near each corner of the big faces. The first box is the
+## main piece; the rest (like a tray's rim) are a bit darker.
+static func _thin(b: Baker, def: Dictionary, color: Color) -> void:
+	var first := true
+	for bx in PartCatalog.shape_boxes(def):
+		var size: Vector3 = (bx.size as Vector3 - Vector3.ONE * 0.02).max(Vector3.ONE * 0.02)
+		var c := color if first else color.darkened(0.25)
+		b.rbox(size, c, bx.offset, minf(0.03, size[size.min_axis_index()] * 0.4), Basis.IDENTITY, 1, "paint")
+		if first:
+			var axis := size.min_axis_index() # the thin direction: bolts go on those faces
+			var u := (axis + 1) % 3
+			var v := (axis + 2) % 3
+			for s: float in [-1.0, 1.0]:
+				var n := Vector3.ZERO
+				n[axis] = s
+				for corner in _corners(1.0):
+					var p: Vector3 = bx.offset + n * size[axis] / 2.0
+					p[u] += corner.x * (size[u] / 2.0 - 0.1)
+					p[v] += corner.y * (size[v] / 2.0 - 0.1)
+					b.bolt(p, n, 0.03)
+		first = false
+
+
+## Any other part: a rounded box in its colour, with bolts on top (bigger for
+## parts with a "footprint").
+static func _plain(b: Baker, def: Dictionary, color: Color) -> void:
+	var bx: Dictionary = PartCatalog.shape_boxes(def)[0]
+	var size: Vector3 = bx.size - Vector3.ONE * 0.02
+	b.rbox(size, color, bx.offset, 0.07)
+	for c in _corners(0.36):
+		b.bolt(bx.offset + Vector3(c.x * size.x, size.y, c.y * size.z) / 2.0 * 0.9 + Vector3(0, 0.02, 0), Vector3.UP, 0.035)
+
+
+## A wheel: a tyre with chunky tread, a yellow hub and bolts. Its axle runs along X.
+static func _wheel(b: Baker, radius: float, tyre: Color) -> void:
+	var width := 0.4
+	var tread := 0.07
+	var ro := radius - tread
+	var ri := radius * 0.55
+	b.lathe(KitMesh.ring_profile((ri + ro) * 0.5, ro - ri, width, 0.08, 2), tyre, Vector3.ZERO, Vector3.RIGHT, 24, "paint")
+	var count := int(radius * 28)
+	for i in count:
+		var a := TAU * i / count
+		var radial := Vector3(0, cos(a), sin(a))
+		var x := width * 0.2 * (1 if i % 2 == 0 else -1)
+		b.rbox(Vector3(width * 0.55, tread * 1.6, 0.12 * radius / 0.5), tyre, Vector3(x, 0, 0) + radial * (ro + tread * 0.3), 0.03, Basis(Vector3.RIGHT, a), 1, "paint")
+	b.cyl(ri * 1.02, width * 0.8, Kit.YELLOW, Vector3.ZERO, Vector3.RIGHT, 0.04, 20, "paint")
+	b.cyl(ri * 0.38, width * 0.95, Kit.GREY, Vector3.ZERO, Vector3.RIGHT, 0.03, 14)
+	for s: float in [-1.0, 1.0]:
+		for i in 5:
+			var a := TAU * i / 5
+			b.bolt(Vector3(s * width * 0.4, cos(a) * ri * 0.66, sin(a) * ri * 0.66), Vector3(s, 0, 0), 0.03)
+
+
+## The winch body (grey = mechanism, orange = rope). The rope leaves through
+## the front face (-Z), where the hook parks. The drum is its own node (create()).
+static func _winch(b: Baker, grapple: bool) -> void:
+	b.rbox(Vector3(0.9, 0.12, 0.9), Kit.GREY, Vector3(0, -0.43, 0), 0.04, Basis.IDENTITY, 1) # base plate
+	b.hardpoint(Vector3(0, -0.37, 0.12), Vector3.UP, 0.22)
+	b.hardpoint(Vector3(0, 0, 0.45), Vector3.BACK, 0.36) # where it bolts on at the back
 	var drum_z := 0.2 if grapple else 0.08
 	for x: float in [-0.37, 0.37]: # the two cheeks that hold the drum
-		Kit.rbox(root, Vector3(0.1, 0.62, 0.56), Kit.GREY, Vector3(x, -0.1, drum_z), 0.04)
-		Kit.bolt(root, Vector3(x * 1.15, -0.05, drum_z), Vector3(signf(x), 0, 0), 0.04)
-	var drum := Kit.group("Drum", root, Vector3(0, -0.05, drum_z))
-	Kit.turned(drum, KitMesh.cylinder_profile(0.19, 0.64, 0.03), Kit.DARK, Vector3.ZERO, Vector3.RIGHT, 20)
-	Kit.turned(drum, KitMesh.cylinder_profile(0.25, 0.48, 0.08), Kit.ORANGE, Vector3.ZERO, Vector3.RIGHT, 20) # the rope, wound on
-	Kit.rbox(drum, Vector3(0.5, 0.05, 0.06), Kit.ORANGE.darkened(0.3), Vector3(0, 0.25, 0), 0.02) # a stripe, so you see it turn
+		b.rbox(Vector3(0.1, 0.62, 0.56), Kit.GREY, Vector3(x, -0.1, drum_z), 0.04, Basis.IDENTITY, 1)
+		b.bolt(Vector3(x * 1.15, -0.05, drum_z), Vector3(signf(x), 0, 0), 0.04)
 	if grapple:
 		# A launcher tube pointing forwards, with a red ring round its mouth.
-		Kit.turned(root, KitMesh.cylinder_profile(0.15, 0.5, 0.04), Kit.GREY, Vector3(0, 0, -0.22), Vector3.FORWARD, 18)
-		Kit.turned(root, KitMesh.ring_profile(0.16, 0.06, 0.1, 0.02), Kit.RED, Vector3(0, 0, -0.44), Vector3.FORWARD, 18)
+		b.cyl(0.15, 0.5, Kit.GREY, Vector3(0, 0, -0.22), Vector3.FORWARD, 0.04, 18)
+		b.lathe(KitMesh.ring_profile(0.16, 0.06, 0.1, 0.02, 1), Kit.RED, Vector3(0, 0, -0.44), Vector3.FORWARD, 18, "paint")
 	else:
 		# The fairlead: a grey guide the rope runs out through.
-		Kit.rbox(root, Vector3(0.32, 0.18, 0.12), Kit.GREY, Vector3(0, -0.05, -0.4), 0.04)
-		Kit.socket(root, Vector3(0, -0.05, -0.465), Vector3.FORWARD, 0.05)
+		b.rbox(Vector3(0.32, 0.18, 0.12), Kit.GREY, Vector3(0, -0.05, -0.4), 0.04, Basis.IDENTITY, 1)
+		b.socket(Vector3(0, -0.05, -0.465), Vector3.FORWARD, 0.05)
 
 
 ## The hook on the end of a winch rope. The rope ties on at the node's middle.
