@@ -61,8 +61,8 @@
 		{"type": "shed", "center": [-372, 24], "size": [24, 16, 9], "face": [-372, 120], "wall": "#e8762b", "roof": "#7a828e"},
 		{"type": "crane", "center": [-385, 76], "ground": 1.6, "face": [-385, 200], "_": "the dockside crane, on the quay, its arm out over the water"},
 		{"type": "containers", "center": [-432, 74], "ground": 1.6, "yaw": 90, "count": 7, "seed": 2, "_": "shipping containers on the quay"},
-		{"type": "containers", "center": [262, -14], "yaw": 20, "count": 8, "seed": 5, "_": "the Scrapyard's container stack"},
-		{"type": "containers", "center": [246, -38], "yaw": -15, "count": 5, "seed": 9},
+		{"type": "containers", "center": [262, -14], "yaw": 20, "count": 8, "seed": 5, "loose": true, "_": "the Scrapyard's container stack: loose, so you can push, tow and lift them"},
+		{"type": "containers", "center": [246, -38], "yaw": -15, "count": 5, "seed": 9, "loose": true},
 		{"type": "lighthouse", "center": [-478, 272], "radius": 3.5, "height": 22, "colors": ["#f4f1e8", "#d9432f"], "band": 4.0, "light": true, "_": "the lighthouse"},
 
 		{"type": "barn", "center": [-300, -300], "size": [22, 14, 11], "face": [-300, -200], "wall": "#c0392b", "roof": "#4f5660", "_": "the Farm barn"},

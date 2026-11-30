@@ -25,6 +25,7 @@ const DARK := Color("#2c3038")
 const STEEL := Color("#a9b0ba")
 const HAZARD := Color("#f2b233")
 const SOLAR := Color("#24406b")
+const CONTAINER := Vector3(6.0, 2.6, 2.44) # one shipping container (metres)
 
 static var _data := {}
 
@@ -69,8 +70,7 @@ static func footprint(p: Dictionary) -> Vector2:
 		"crane":
 			return Vector2(4.0, 4.0)
 		"containers":
-			var cols := ceili(float(p.count) / 3.0)
-			return Vector2(6.4, 2.8 * cols)
+			return Vector2(6.4, 2.8 * _container_layout(p).size())
 	return Vector2(float(p.size[0]), float(p.size[1]))
 
 
@@ -837,27 +837,58 @@ static func _truss(b: Baker, a: Vector3, c: Vector3, s: float, sec: float, col: 
 
 
 ## A stack of shipping containers (6 x 2.6 x 2.44 m), up to three high.
+## With "loose": true they aren't baked into the town: each comes back as
+## {"loose": true, "box", "xf", "color"} and world/town.gd makes it a prop you
+## can push, tow and lift (world/loose_prop.gd).
 static func containers(b: Baker, p: Dictionary) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(p.seed)
+	var size := CONTAINER
+	var layout := _container_layout(p)
+	var cols: int = layout.size()
 	var colors: Array = p.colors
-	var count := int(p.count)
-	var cols := ceili(count / 3.0)
-	var size := Vector3(6.0, 2.6, 2.44)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(p.seed) + 1
 	var out := []
-	var placed := 0
 	for c in cols:
 		var z := (c + 0.5 - cols / 2.0) * 2.8
-		var high := mini(3, count - placed)
-		if c < cols - 1:
-			high = mini(high, rng.randi_range(1, 3))
-		for k in high:
+		for k in int(layout[c]):
 			var at := Vector3(rng.randf_range(-0.2, 0.2), size.y * (k + 0.5), z)
 			var col := Color(colors[rng.randi() % colors.size()])
-			_container(b, at, size, col)
-			out.append({"box": size, "xf": Transform3D(Basis.IDENTITY, at)})
-			placed += 1
+			if p.get("loose", false):
+				out.append({"loose": true, "box": size, "xf": Transform3D(Basis.IDENTITY, at), "color": col})
+			else:
+				_container(b, at, size, col)
+				out.append({"box": size, "xf": Transform3D(Basis.IDENTITY, at)})
 	return out
+
+
+## How high each column of the stack is: random, 1 to 3 high, adding up to exactly "count".
+static func _container_layout(p: Dictionary) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(p.seed)
+	var left := int(p.count)
+	var out := []
+	while left > 0:
+		var high := mini(left, rng.randi_range(1, 3))
+		out.append(high)
+		left -= high
+	return out
+
+
+static var _container_looks := {}
+
+
+## One container's look on its own, centred, for a loose one. Baked once per colour.
+static func container_look(size: Vector3, col: Color) -> Node3D:
+	var key := "%s %s" % [size, col.to_html()]
+	if not _container_looks.has(key):
+		var b := Baker.new()
+		b.auto_metal = false
+		_container(b, Vector3.ZERO, size, col)
+		_container_looks[key] = b.commit()
+	var n := Node3D.new()
+	n.name = "Look"
+	Baker.instance(n, _container_looks[key])
+	return n
 
 
 static func _container(b: Baker, at: Vector3, size: Vector3, col: Color) -> void:

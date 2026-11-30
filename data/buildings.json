@@ -151,7 +151,14 @@
 			"_": "a stack of shipping containers. count, seed and colors from town.json; each is 6 x 2.5 x 2.6 m",
 			"count": 6,
 			"seed": 1,
-			"colors": ["#d9432f", "#2f78d0", "#3f9a5a", "#e8762b", "#7a828e"]
+			"colors": ["#d9432f", "#2f78d0", "#3f9a5a", "#e8762b", "#7a828e"],
+			"loose": false,
+			"_loose": "true = you can push, tow, lift and stack them (they're props, not part of the town). Then these count:",
+			"mass": 400,
+			"_mass": "kg each. A real one is 2300, too heavy for our vehicles; 400 is about a Crane's winch",
+			"buoyancy": 1500,
+			"_buoyancy": "kg it holds up in water: more than its mass, so an empty container floats",
+			"friction": 0.6
 		}
 	}
 }

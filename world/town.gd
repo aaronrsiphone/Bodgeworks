@@ -22,6 +22,7 @@ const LAMP_LIGHT := Color("#ffe7a3")
 const Baker := preload("res://kit/baker.gd")
 const BuildingKit := preload("res://world/building_kit.gd")
 const NatureKit := preload("res://world/nature_kit.gd")
+const LooseProp := preload("res://world/loose_prop.gd")
 
 @export_file("*.json") var settings_path := "res://data/town.json"
 @export var terrain_path: NodePath = ^"../Terrain"
@@ -33,7 +34,7 @@ var _body: StaticBody3D
 var _road_lines: Array[PackedVector2Array] = [] # road centre lines, to keep trees off them
 var _road_boxes: Array[Rect2] = [] # ...and a box round each, to skip far-away roads quickly
 var _keep_clear: Array = [] # [centre Vector2, radius] round each building, to keep trees off them
-var _counts := {"buildings": 0, "lamps": 0, "trees": 0, "palms": 0, "bushes": 0, "rocks": 0}
+var _counts := {"buildings": 0, "lamps": 0, "trees": 0, "palms": 0, "bushes": 0, "rocks": 0, "props": 0}
 
 
 func _ready() -> void:
@@ -59,9 +60,9 @@ func _ready() -> void:
 	_trees()
 	_undergrowth()
 	var triangles := _finish()
-	print("town: %d buildings, %d roads, %d lamps, %d trees, %d palms, %d bushes, %d rocks, %dk triangles, built in %d ms" % [
+	print("town: %d buildings, %d roads, %d lamps, %d trees, %d palms, %d bushes, %d rocks, %d loose props, %dk triangles, built in %d ms" % [
 		_counts.buildings, _road_lines.size(), _counts.lamps, _counts.trees, _counts.palms, _counts.bushes,
-		_counts.rocks, triangles / 1000, Time.get_ticks_msec() - started])
+		_counts.rocks, _counts.props, triangles / 1000, Time.get_ticks_msec() - started])
 
 
 func _ground(x: float, z: float) -> float:
@@ -187,6 +188,9 @@ func _building(spec: Dictionary) -> void:
 	var colliders := BuildingKit.build(_baker, p, hi - lo + 1.0)
 	_baker.pop()
 	for col: Dictionary in colliders:
+		if col.get("loose", false): # a prop you can move, not part of the town
+			_loose_prop(p, col, frame)
+			continue
 		var shape: Shape3D
 		if col.has("cyl"):
 			var cyl := CylinderShape3D.new()
@@ -203,6 +207,18 @@ func _building(spec: Dictionary) -> void:
 		_body.add_child(node)
 	_keep_clear.append([c, fp.length() / 2.0])
 	_counts.buildings += 1
+
+
+## A loose container (or any prop the kit hands back as "loose"): its own body
+## on the props layer, so vehicles, winches and springs can move it.
+func _loose_prop(p: Dictionary, col: Dictionary, frame: Transform3D) -> void:
+	var prop := LooseProp.new()
+	prop.name = "Container%d" % _counts.props
+	var size: Vector3 = col.box
+	prop.setup(size, float(p.mass), float(p.buoyancy), float(p.friction), BuildingKit.container_look(size, col.color))
+	prop.transform = frame * (col.xf as Transform3D)
+	add_child(prop)
+	_counts.props += 1
 
 
 # --- trees ----------------------------------------------------------------------

@@ -27,6 +27,7 @@ func _initialize() -> void:
 	_test_baker()
 	_test_templates()
 	_test_overrides()
+	_test_loose()
 	_test_nature()
 	_test_parts()
 	print("RESULT kit: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
@@ -113,6 +114,18 @@ func _test_templates() -> void:
 		b2.auto_metal = false
 		BuildingKit.build(b2, BuildingKit.settings(spec), 1.0)
 		check(b2.triangles == b.triangles, "%s: builds the same every time" % t)
+
+
+## Loose containers aren't baked into the town: they come back as props to make.
+func _test_loose() -> void:
+	var b := Baker.new()
+	var spec := {"type": "containers", "center": [0, 0], "count": 8, "seed": 5, "loose": true}
+	var out := BuildingKit.build(b, BuildingKit.settings(spec), 1.0)
+	check(out.size() == 8 and out.all(func(c): return c.get("loose", false)), "loose containers: exactly 'count' of them, all loose (%d)" % out.size())
+	check(b.triangles == 0, "...and nothing baked into the town for them")
+	var look := BuildingKit.container_look(out[0].box, out[0].color)
+	check(not look.find_children("*", "MeshInstance3D", true, false).is_empty(), "...each gets its own look")
+	look.free()
 
 
 ## Changing one number in town.json changes that building only.

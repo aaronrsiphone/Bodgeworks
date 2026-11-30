@@ -83,7 +83,7 @@ No code needed. Look at it in `showcase/buildings.tscn` (add it to `BUILDINGS` i
 | `emblem` | `gear`, `anchor`, `wheat`, `none` |
 | extras | `chimney`, `solar`, `attic`, `vent`, `skylights`, `shutters`, `corners`, `plinth`, `tiles`, `canopy` |
 | round | `tower` (chimney or silo, from its colours), `lighthouse` (taper, balcony, lamp room) |
-| harbour | `crane` (lattice tower, jib, counterweight, hook), `containers` (a stack, `count` and `seed`) |
+| harbour | `crane` (lattice tower, jib, counterweight, hook), `containers` (a stack, `count` and `seed`; `"loose": true` makes each one a prop you can push, tow, lift and float: `world/loose_prop.gd`, with `mass`, `buoyancy` and `friction` from the template) |
 
 **A new piece** (a porch, a balcony, a water tank) is one function in `world/building_kit.gd` that draws into the Baker in the building's frame (floor middle at 0, front door towards −Z). Add a key for it in `defaults` and call it from `house()` or `roof()`.
 
