@@ -500,6 +500,12 @@
       "seconds": 0.3
     },
     {
+      "name": "island_containers",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [278, 12, 8], "look_at": [254, 2, -26]},
+      "seconds": 1.5
+    },
+    {
       "name": "island_harbor",
       "scene": "res://world/island.tscn",
       "camera": {"position": [-395, 20, 120], "look_at": [-420, 5, 55]},

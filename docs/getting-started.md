@@ -234,7 +234,7 @@ You start by the Garage, facing south, with the beach straight ahead. Boats and 
 | **The Basin** | the deep sea to the south-east, with small islands | Dive the Submarine (it's 28 m deep). Land on the big flat island. |
 | **The Harbor** | south-west: a bay with a stone quay, a wooden jetty and a boat ramp | Sail in through the gap, or drive down the ramp into the bay |
 | **The river** | from the Peaks, down a waterfall, past the Garage to the Basin | Cross it on the wooden bridge north-east of the start |
-| **The Scrapyard** | east: a sunken quarry with steps round its sides | Drive down one of the three dirt ramps |
+| **The Scrapyard** | east: a sunken quarry with steps round its sides, and stacks of shipping containers | Drive down one of the three dirt ramps. Push the containers over, tow one with the Grapple Buggy, lift one with the Crane, or knock one into the sea (they float) |
 | **The Peaks** | north-east mountains with snow on top | Find the brown switchback road up to the flat shelf (a future airstrip) |
 | **The Farm** | north-west: a big flat field and a pond | Space to build things later |
 
@@ -264,6 +264,7 @@ The types are **templates** in `data/buildings.json`: `house`, `cottage`, `shop`
 
 - **Change one building:** add a template's word to its line, like `"roof_type": "hip"`, `"chimney": true` or `"emblem": "anchor"`.
 - **Make a new kind of building:** add a template to `data/buildings.json` (start from another one with `"extends": "house"`).
+- **Loose containers:** `"loose": true` on a `containers` line makes them things you can push, tow and lift, like the Scrapyard's. How heavy they are and how well they float are `mass` and `buoyancy` in the `containers` template.
 
 To see every kind of building and tree side by side, open `showcase/buildings.tscn` and press **F6**. `docs/design-language.md` explains all the pieces.
 

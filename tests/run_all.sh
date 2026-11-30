@@ -78,6 +78,7 @@ ISLAND_SCENARIOS=(
 	"submarine move"
 	"submarine dive"
 	"buggy climb"
+	"buggy props"
 )
 
 names=()

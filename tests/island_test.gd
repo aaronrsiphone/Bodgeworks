@@ -12,9 +12,16 @@ extends SceneTree
 ##            pond), press 1 again to blow the tanks, come back up.
 ##     climb  an autopilot drives up the switchback road in the Peaks (CLIMB_ROUTE, the same corners
 ##            as tools/make_island.py) and must reach the airstrip shelf within CLIMB_TIME s.
+##     props  the Scrapyard's loose containers (world/loose_prop.gd): there are PROP_COUNT, they're
+##            props (layer 2); the stacks stand still and fall asleep; a shove slides one; one
+##            dropped into the Basin floats.
 ## Exits 1 if a check fails. The island takes a second or two to build before anything moves.
 
-const SCENARIOS := ["reach", "move", "swim", "dive", "climb"]
+const SCENARIOS := ["reach", "move", "swim", "dive", "climb", "props"]
+const PROP_COUNT := 13 # the two loose container stacks in data/town.json (8 + 5)
+const PROP_SETTLE := 180 # frames the woken stacks get to stand still
+const PROP_PUSH := 60 * 5 # frames the shoved one gets to slide
+const PROP_FLOAT := 60 * 10 # frames the one in the sea gets to bob
 # The road's corners (x, z), from the bottom to the airstrip shelf (56 m up).
 const CLIMB_ROUTE := [Vector2(105, -160), Vector2(320, -190), Vector2(190, -230), Vector2(330, -268), Vector2(400, -285)]
 const CLIMB_TIME := 90.0
@@ -41,6 +48,8 @@ var reached_at := -1.0 # seconds when it got to the beach
 var swim_frames := 0 # frames spent out in deep water, floating
 var marks := {}
 var waypoint := 1 # climb: the corner it's driving towards
+var props: Array = [] # props: the loose containers
+var prop_start: Array = [] # ...where each was before they were woken
 
 
 func _initialize() -> void:
@@ -83,7 +92,9 @@ func _physics_process(_delta: float) -> bool:
 			v.global_transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(a.x, terrain.height_at(a.x, a.y) + 1.5, a.y))
 		start = v.global_position
 		print("vehicle: %s  %.0f kg  starts at %s (ground %.1f m)%s" % [v.blueprint_name, v.mass, start, _ground(v), "  water only: beach spawn" if v.water_only() else ""])
-		if scenario != "dive":
+		if scenario == "props":
+			_props_start()
+		if scenario not in ["dive", "props"]:
 			Input.action_press("accelerate")
 		if wired_propeller and scenario == "move":
 			Input.action_press("accessory_1")
@@ -119,6 +130,9 @@ func _physics_process(_delta: float) -> bool:
 			if v.global_position.y > SHELF_HEIGHT or t > CLIMB_TIME:
 				marks.time = t
 				return _done(v)
+		"props":
+			if _props_step():
+				return _finish()
 		"dive":
 			if frame == FLOOD_FRAME: Input.action_press("accessory_1")
 			if frame == FLOOD_FRAME + 4: Input.action_release("accessory_1")
@@ -131,6 +145,52 @@ func _physics_process(_delta: float) -> bool:
 	if v.global_position.y < -40.0:
 		check(false, "didn't fall out of the world (y %.1f)" % v.global_position.y)
 		return _finish()
+	return false
+
+
+## Props: count them, check they're props, and note where they start.
+func _props_start() -> void:
+	props = main.get_tree().get_nodes_in_group("prop")
+	check(props.size() == PROP_COUNT, "the Scrapyard has %d loose containers (got %d)" % [PROP_COUNT, props.size()])
+	check(props.all(func(b): return b is RigidBody3D and b.collision_layer == 2), "they're rigid bodies on the props layer")
+	for b: RigidBody3D in props:
+		prop_start.append(b.global_position)
+
+
+## Props: let the stacks stand, shove one, drop one in the sea. True when done.
+func _props_step() -> bool:
+	if props.is_empty():
+		return true
+	var f := frame - 2
+	if f == PROP_SETTLE:
+		var worst := 0.0
+		for i in props.size():
+			worst = maxf(worst, (props[i] as Node3D).global_position.distance_to(prop_start[i]))
+		check(worst < 1.0, "the stacks stand still (most moved: %.2f m)" % worst)
+		check(props.all(func(b): return b.sleeping), "...and go to sleep (%d of %d asleep)" % [props.filter(func(b): return b.sleeping).size(), props.size()])
+		# Shove the lowest one sideways, and drop the top one into the Basin.
+		props.sort_custom(func(a, b): return a.global_position.y < b.global_position.y)
+		var low: RigidBody3D = props[0] # a bottom one with nothing on it (stacks are 1-3 high)
+		for b: RigidBody3D in props:
+			if b.global_position.y < props[0].global_position.y + 1.0 and not props.any(func(o): return o != b and o.global_position.y > b.global_position.y + 1.0 and Vector2(o.global_position.x - b.global_position.x, o.global_position.z - b.global_position.z).length() < 1.5):
+				low = b
+				break
+		props.erase(low)
+		props.push_front(low)
+		marks.shoved_from = low.global_position
+		low.apply_central_impulse(low.global_basis.x * low.mass * 4.0) # along its length: the next column is beside it
+		var top: RigidBody3D = props[-1]
+		top.global_transform = Transform3D(Basis.IDENTITY, DIVE_AT + Vector3(0, 3, 0))
+		top.linear_velocity = Vector3.ZERO
+		top.angular_velocity = Vector3.ZERO
+	if f == PROP_SETTLE + PROP_PUSH:
+		var moved: float = (props[0] as Node3D).global_position.distance_to(marks.shoved_from)
+		check(moved > 0.5, "a shove slides a container (%.2f m)" % moved)
+	if f == PROP_SETTLE + PROP_FLOAT:
+		var top: RigidBody3D = props[-1]
+		check(top.global_position.y > -1.5 and absf(top.linear_velocity.y) < 0.5,
+			"a container in the sea floats (y %.2f, sinking %.2f m/s)" % [top.global_position.y, -top.linear_velocity.y])
+		return true
 	return false
 
 
