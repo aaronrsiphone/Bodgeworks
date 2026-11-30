@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady"]
+const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady", "flip"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -454,6 +454,32 @@ func _physics_process(_delta: float) -> bool:
 				crate_start = crate.global_position
 				Input.action_press("accessory_2")
 			if frame == 94: Input.action_release("accessory_2")
+		"flip":
+			# Turn the whole vehicle upside down (every body, so the hinges stay put),
+			# let it land on its roof, then press R at frame 120.
+			if frame == 10:
+				var roof := Transform3D(Basis(Vector3.FORWARD, PI), Vector3(0, 3, 0))
+				var undo := v.global_transform.affine_inverse()
+				for b in v.bodies:
+					if b != v:
+						b.global_transform = roof * undo * b.global_transform
+				v.global_transform = roof
+			if frame == 115:
+				marks.flip_upside = v.global_basis.y.y
+			# R: what main.gd calls on the reset_vehicle key (pressing an action from
+			# code sends no input event, so _unhandled_input wouldn't see it).
+			if frame == 120: v.request_reset()
+			if frame > 125:
+				for b in v.bodies:
+					# Spin and how far each body moved against the chassis: R lifts it
+					# 2 m so it falls back fast, but nothing should tumble or come adrift.
+					marks.flip_spin = maxf(marks.get("flip_spin", 0.0), b.angular_velocity.length())
+					var here: Vector3 = v.to_local(b.global_position)
+					marks.flip_adrift = maxf(marks.get("flip_adrift", 0.0), here.distance_to(marks.flip_rel.get(b, here)))
+			if frame == 115:
+				marks.flip_rel = {}
+				for b in v.bodies:
+					marks.flip_rel[b] = v.to_local(b.global_position)
 		"tip":
 			# Sit still for 1 s, then hold button 1: the two hinge motors lift the tray.
 			# Let go at frame 300 and it settles back down.
@@ -490,7 +516,8 @@ func _physics_process(_delta: float) -> bool:
 		speed_samples.append(Vector2(frame / 60.0, -(v.global_position.z - start_pos.z)))
 	if frame > 2:
 		max_height = maxf(max_height, v.global_position.y)
-	min_upright = minf(min_upright, v.global_basis.y.y)
+	if scenario != "flip" or frame > 180: # flip: upside down on purpose until R
+		min_upright = minf(min_upright, v.global_basis.y.y)
 	if frame > 2:
 		var h := _heading(v)
 		var dh := wrapf(h - last_heading, -180.0, 180.0)
@@ -801,6 +828,14 @@ func _check_expectations(v: Vehicle) -> void:
 			var kicked := Vector2(crate.global_position.x - crate_start.x, crate.global_position.z - crate_start.z)
 			check(kicked.length() > 3.0, "the spring kicked the crate more than 3 m (%.1f m)" % kicked.length())
 			check(kicked.x < 0.0, "the crate went forwards (west), not backwards")
+		"flip":
+			var ups: Array = v.bodies.map(func(b): return "%.2f" % b.global_basis.y.y)
+			print("before R up %.2f; after, every body's up: %s; most spin after R %.1f rad/s, most adrift %.2f m" % [marks.flip_upside, ", ".join(ups), marks.flip_spin, marks.flip_adrift])
+			check(marks.flip_upside < -0.9, "it was lying on its roof before R (up %.2f)" % marks.flip_upside)
+			for b in v.bodies:
+				check(b.global_basis.y.y > 0.9, "after R, %s is the right way up (up %.2f)" % ["the chassis" if b == v else "the tray", b.global_basis.y.y])
+			check(marks.flip_spin < 3.0, "nothing got flung round (most spin %.1f rad/s < 3)" % marks.flip_spin)
+			check(marks.flip_adrift < 0.3, "every piece stayed where it was on the chassis (most %.2f m < 0.3)" % marks.flip_adrift)
 		"tip":
 			print("tray swung up to %.0f°, ended at %.0f°, %d bodies, %.0f of %.0f charge" % [tip_max, tip_at_end, v.bodies.size(), v.charge, v.charge_capacity])
 			check(v.bodies.size() == 2, "the tipper is two bodies: chassis and tray (%d)" % v.bodies.size())
