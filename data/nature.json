@@ -50,5 +50,13 @@
 		"seed": 7,
 		"size": [1.0, 3.5],
 		"colors": [["#55524d", "#86817a"], ["#5c5850", "#8f887d"]]
+	},
+
+	"crops": {
+		"_": "what grows in the Farm's fields (\"fields\" in data/town.json): clumps along the rows. No colliders: you can drive through them",
+		"soil": "#7a5a3a",
+		"wheat": {"height": 1.0, "colors": ["#c79a3a", "#f2d264"], "gap": 1.4},
+		"cabbage": {"height": 0.5, "colors": ["#3f8a3a", "#a6d65a"], "gap": 1.5},
+		"corn": {"height": 2.0, "colors": ["#3a7a2e", "#8cc84a"], "gap": 1.3, "cob": "#f2c84a"}
 	}
 }

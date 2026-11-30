@@ -446,6 +446,30 @@
       "seconds": 0.3
     },
     {
+      "name": "props_all",
+      "scene": "res://showcase/props.tscn",
+      "camera": {"position": [0, 14, -26], "look_at": [0, 0, 1], "fov": 60},
+      "seconds": 4.0
+    },
+    {
+      "name": "props_left",
+      "scene": "res://showcase/props.tscn",
+      "camera": {"position": [-11, 4.5, -13], "look_at": [-11, 0.3, -4], "fov": 55},
+      "seconds": 4.0
+    },
+    {
+      "name": "props_right",
+      "scene": "res://showcase/props.tscn",
+      "camera": {"position": [10, 4.5, -13], "look_at": [10, 0.3, -4], "fov": 55},
+      "seconds": 4.0
+    },
+    {
+      "name": "props_pool",
+      "scene": "res://showcase/props.tscn",
+      "camera": {"position": [0, 9, -6], "look_at": [0, -1, 8], "fov": 60},
+      "seconds": 6.0
+    },
+    {
       "name": "buildings_all",
       "scene": "res://showcase/buildings.tscn",
       "camera": {"position": [118, 95, 150], "look_at": [118, 0, 5], "fov": 60},
@@ -498,6 +522,42 @@
       "scene": "res://world/island.tscn",
       "camera": {"position": [-280, 16, -255], "look_at": [-295, 5, -300]},
       "seconds": 0.3
+    },
+    {
+      "name": "farm_overview",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-230, 110, -110], "look_at": [-320, 5, -230], "fov": 60},
+      "seconds": 1.5
+    },
+    {
+      "name": "farm_top",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-300, 330, -205], "look_at": [-300, 0, -206], "fov": 60},
+      "seconds": 0.5
+    },
+    {
+      "name": "farm_hay",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-360, 14, -238], "look_at": [-330, 5, -282]},
+      "seconds": 1.5
+    },
+    {
+      "name": "farm_ball",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-370, 9, -215], "look_at": [-410, 4, -222]},
+      "seconds": 1.5
+    },
+    {
+      "name": "farm_race",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-270, 12, -192], "look_at": [-320, 6, -168]},
+      "seconds": 1.5
+    },
+    {
+      "name": "farm_bridge",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-225, 16, -230], "look_at": [-245, 4, -272]},
+      "seconds": 1.5
     },
     {
       "name": "island_containers",

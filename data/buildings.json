@@ -129,6 +129,13 @@
 			"tiles": false,
 			"_": "a beach hut: stripy walls, a steep little roof, just a door"
 		},
+		"bridge": {
+			"deck_color": "#a0723f",
+			"rail_color": "#d9432f",
+			"pier_color": "#8e8a82",
+			"pier_spacing": 12.0,
+			"_": "a wooden bridge: size = [width, length], the deck runs towards the 'face' spot. Set ground to the height of the banks"
+		},
 		"tower": {
 			"_": "round buildings: a chimney, a silo or a lighthouse (set by style, or worked out from the colours and light). Uses radius, height, colors (stripes, band metres tall each) and light from town.json",
 			"taper": 0.0,

@@ -1,0 +1,16 @@
+{
+	"_about": "World tasks (world/world_task.gd): jobs that are always there in the world, with a picture bubble over them. No timer, no score: when one's done a flag goes up. Places are [x, z] in metres (x = east, z = SOUTH). Keys starting with _ are comments.",
+	"_kinds": "deliver: get 'need' props of kind 'prop' (data/props.json) into the zone (center, size [width, depth], height; 'face' = the spot its open side looks at). decor: pen (fence on three sides) or goal (a goal frame with a net). flag = where its flagpole stands. gates: drive through the gates in order (each [x, z], on the track); 'width' = metres between the posts. If the last gate is the first one again, it's a lap.",
+
+	"tasks": [
+		{"id": "farm_hay", "kind": "deliver", "prop": "hay_bale", "need": 3,
+			"zone": {"center": [-300, -284], "size": [16, 11], "height": 4}, "face": [-300, -200], "decor": "pen", "flag": [-289, -281],
+			"_": "Hay in the pen: three round bales into the pen in front of the barn"},
+		{"id": "farm_ball", "kind": "deliver", "prop": "big_ball", "need": 1,
+			"zone": {"center": [-419, -222], "size": [8, 3.2], "height": 3.6}, "face": [-380, -222], "decor": "goal", "flag": [-417, -232],
+			"_": "Goal! Push the giant ball into the goal at the west end of the Build Field"},
+		{"id": "farm_race", "kind": "gates", "width": 11,
+			"gates": [[-292, -178], [-340, -172], [-368, -150], [-355, -112], [-300, -101], [-262, -130], [-266, -160], [-292, -178]],
+			"_": "Round the pond: drive through every gate on the dirt track, starting and finishing at the chequered one"}
+	]
+}

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://world/main.gd" id="main"]
 [ext_resource type="Script" path="res://world/terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://world/town.gd" id="town"]
+[ext_resource type="Script" path="res://world/tasks.gd" id="tasks"]
 [ext_resource type="Script" path="res://camera/chase_camera.gd" id="cam"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
@@ -49,6 +50,9 @@ on_ground = [NodePath("../Spawn")]
 
 [node name="Town" type="Node3D" parent="."]
 script = ExtResource("town")
+
+[node name="Tasks" type="Node3D" parent="."]
+script = ExtResource("tasks")
 
 [node name="Dock" type="CSGCombiner3D" parent="."]
 use_collision = true

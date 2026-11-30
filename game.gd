@@ -24,6 +24,10 @@ var save_slot := ""
 ## The mission scene to play in the test map, or "" for free driving.
 var mission_scene := ""
 var save := {"missions": {}}
+## The world as you left it, kept while the game runs (not saved to disk yet):
+## "tasks" = {task id: true} for the world tasks you've done (world/world_task.gd),
+## so a trip to the garage doesn't undo them.
+var world_state := {"tasks": {}}
 ## False keeps results in memory only (tools that stage results set this).
 var persist := true
 
