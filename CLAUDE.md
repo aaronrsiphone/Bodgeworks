@@ -18,7 +18,8 @@ A father–son hackathon game. Players build vehicles from parts on a grid, like
 ```
 project.godot            settings: Jolt, autoload Game, layer names, main scene = garage
 game.gd                  autoload Game: current blueprint, mission list (MISSIONS), save file
-                         (user://save.json, best times), tier_for(), format_time(), scene switching
+                         (user://save.json, best times), tier_for(), format_time(), scene switching;
+                         world_state {"tasks": {id: true}} = world tasks done this run (in memory, not saved yet)
 data/parts.json          PART CATALOG: every part's numbers; behaviours are keys (see below)
 data/blueprints/*.json   starter vehicles (Buggy, Amphibian, Plane, Hopper, Drone, Submarine, Helicopter, Crane, Grapple Buggy, Tipper); appear in garage Load and test-map Tab
 vehicle/vehicle.gd       Vehicle (RigidBody3D): thin coordinator. build() = graph -> compiler -> force model + accessories;
@@ -61,7 +62,7 @@ garage/garage_camera.gd  orbit camera (right-drag, scroll, middle-drag, Q/E and 
 garage/garage.tscn       floor grid, light, FRONT arrow; parts go under the Build node
 world/test_map.tscn      driving level: CSG ground (pond pit 4.4 m deep + boat ramps, hills, walls), jump ramp,
                          Pond (Water), crate stacks, Spawn, PondSpawn (boats start here), ChaseCamera, HUD
-world/island.tscn        the open world (#74/#75): reuses main.gd; Terrain node (terrain.gd), Town (town.gd), Dock (CSG quay,
+world/island.tscn        the open world (#74/#75): reuses main.gd; Terrain node (terrain.gd), Town (town.gd), Tasks (tasks.gd), Dock (CSG quay,
                          jetty), Bridge over the river, Spawn by the Garage (facing south to the beach), PondSpawn in the
                          sea off the beach (water-only boats); fog 0.0001, camera far 4000, shadows 150 m
 world/terrain.gd         island ground from a greyscale PNG (no class_name: preload it): reads data/island.json, builds one
@@ -69,7 +70,10 @@ world/terrain.gd         island ground from a greyscale PNG (no class_name: prel
                          with vertex colours (height bands, patches, steep = rock), the Water nodes from the JSON, invisible
                          edge walls, a far sea floor; height_at(x, z); drops `on_ground` markers (Spawn) onto the ground
 world/town.gd            the island's town from data/town.json (no class_name): decides WHERE things go. Roads painted on
-                         the ground (draped on height_at, dashed centre line + edge lines, not colliders), street lamps,
+                         the ground (draped on height_at, dashed centre line + edge lines, not colliders; "dirt": true =
+                         brown track with ruts, no lamps), street lamps, fields (soil grid + NatureKit.crop rows + fence
+                         with a gate), fences (posts, rails, one box collider per span), props (PropKit.spawn, named
+                         <kind>_<n>, from "props": type/at/yaw/count/gap/stack),
                          buildings (via building_kit; floor level with the highest corner, walls down to the lowest;
                          "ground" in the JSON fixes it, for the quay), trees/pines/palms scattered by seed (kept off roads,
                          buildings, rivers, no_trees ovals and the Spawn-to-beach corridor x -96..-64; the rng draws are
@@ -85,26 +89,48 @@ world/building_kit.gd    THE BUILDING KIT (see docs/design-language.md; no class
                          crane, containers (exactly `count`, in columns 1-3 high; with "loose": true they come back as
                          {loose, box, xf, color} and town.gd makes each a LooseProp, look from container_look(), baked
                          once per colour). Drawn in the building's frame: floor middle at 0, front door -Z
-world/loose_prop.gd      LooseProp (no class_name): a RigidBody3D prop (layer props, group "prop"): box collider, a look,
-                         floats like the cargo (lift up to `buoyancy` kg, critically damped up/down so it settles), falls
-                         asleep so stacks stay stacked. The Scrapyard's 13 containers (town.json "loose": true; mass 400,
-                         buoyancy 1500 in the containers template); winches, springs and vehicles move them
+world/loose_prop.gd      LooseProp (no class_name): a RigidBody3D prop (layer props, group "prop", `kind`): one collider
+                         (setup() = box, setup_shape() = any shape), a look, floats like the cargo (lift up to `buoyancy`
+                         kg, critically damped up/down so it settles; sinkers get the same drag), falls asleep.
+                         start_asleep: containers yes (stacks stay stacked, group "container"), PropKit props no (settle
+                         first). The Scrapyard's 13 containers (town.json "loose": true; mass 400, buoyancy 1500 in the
+                         containers template); winches, springs and vehicles move them
+world/prop_kit.gd        PropKit (no class_name): data/props.json kinds -> spawn(kind) a LooseProp (box, cylinder lying
+                         on x or standing, or ball collider; mass, buoyancy, friction, bounce, roll_damp = angular_damp),
+                         looks drawn with the Baker (draw(b, kind), baked once per kind): crate (strapped), barrel, plank,
+                         beam (I-beam), big_battery, pallet, tyre, hay_bale, milk_churn, big_ball; size_of(def)
+data/props.json          loose things (#60): shape/size/radius/length/axis, mass, buoyancy, friction, bounce, roll_damp, color
+world/world_task.gd      WorldTask (no class_name, #63 minimal): an always-there job with a picture bubble (white disc
+                         turning to face the camera, the prop's look rocking in it, a pip per thing needed), no timer.
+                         deliver = `need` props of `kind` in a zone (counted every CHECK_EVERY frames: in_zone()); decor pen
+                         (fence on 3 sides) or goal (frame + net, solid). gates = drive through them in order (crossing
+                         each gate's plane between the posts; next one's light glows, bobbing arrow; last = first is a
+                         lap); next_gate(), gates(). Done: flag up (tween), confetti (CPUParticles3D), bubble pops,
+                         Game.world_state.tasks[id] = true (and a rebuilt island starts done)
+world/tasks.gd           the island's Tasks node: one WorldTask per line of data/tasks.json; task(id)
+data/tasks.json          the Farm's three tasks: farm_hay (3 hay bales -> pen by the barn), farm_ball (big ball -> goal at
+                         the west end of the Build Field), farm_race (8 gates round the pond on the dirt track)
 data/buildings.json      building TEMPLATES: defaults + one block per type (house, cottage, shop, workshop, shed, barn,
-                         hut, tower, lighthouse, crane, containers). The roof's SHAPE is `roof_type`; `roof` is its colour
-world/nature_kit.gd      THE NATURE KIT (no class_name): tree (+ birch), pine, palm, bush, rock, each from data/nature.json
-                         and a seed (same seed = same plant)
+                         hut, tower, lighthouse, crane, containers, bridge). The roof's SHAPE is `roof_type`; `roof` is its
+                         colour. bridge: size [width, length], deck runs towards `face`, deck top at `ground`, piers down
+world/nature_kit.gd      THE NATURE KIT (no class_name): tree (+ birch), pine, palm, bush, rock, crop (wheat, cabbage, corn),
+                         each from data/nature.json and a seed (same seed = same plant)
 data/nature.json         plant numbers: colours (shade, sun), sizes, crown balls, pine layers, palm fronds, bush/rock count+seed
 kit/baker.gd             THE BAKER (no class_name): shape toolbox shared by parts, buildings and plants: box, rbox, cyl, cone,
                          lathe, blob, slab, tri/quad/poly, bolt, socket, hardpoint; push()/pop() frames; shapes go into
                          one list per finish (paint, metal, glass, glow; greys -> metal unless auto_metal = false), commit()
                          = one ArrayMesh each with vertex colours and the material ON THE MESH (not material_override,
                          so the garage's red highlight can be cleared); meshes made by add_cached() are cached by key
-data/town.json           town layout: roads (points or loop), lamp spacing, buildings (type = a template, center, size,
-                         face/yaw, colours, any template key), trees (count, seed, palms), no_trees ovals
+data/town.json           town layout: roads (points or loop; "dirt": true), lamp spacing, buildings (type = a template, center,
+                         size, face/yaw, colours, any template key), fields, fences, props, trees (count, seed, palms),
+                         no_trees ovals. The Farm (#24): barn, silos, tool shed, three fields, the dirt track round the
+                         pond, a dirt track to the brook bridge, and its props (hay, ball, churns, pallets, crates, battery,
+                         barrels, tyres, planks, beam). Adding roads, fields and props moved some trees (the scatter
+                         re-draws past them); the island tests still pass
 world/island/heightmap.png  512x512 greyscale, black = lowest, white = highest (sea level = grey 64); a kid can repaint it
 data/island.json         island numbers: heightmap, metres_per_pixel (2.5 = 1.28 km), lowest/highest, smoothing passes,
                          colours by height, colour patches, waters (sea 8 km, 11 river pieces written by make_island_eroded.py,
-                         farm pond: center, size, level, yaw)
+                         farm pond, FarmBrook_1/2 in the valley east of the Build Field (hand-placed): center, size, level, yaw)
 tools/make_island.py     Python (numpy, Pillow) that made the first heightmap from the World v1 map: coastline polygon
                          (cliff/beach edges), peaks, switchback road, quarry, harbour, Basin, islands; digs river beds under
                          the JSON's waters (those with a depth). Re-running overwrites the PNG. tools/ has a .gdignore
@@ -134,6 +160,7 @@ kit/platforms.gd         Platforms: rover, submarine, plane, helicopter, boat, s
                          heli_cabin, tail_boom) that PartVisuals uses for those garage parts
 showcase/showcase.tscn   shows every kit part and platform (F6; Space jumps between them); presets showcase_*
 showcase/buildings.tscn  the building catalogue: one of every building template and plant with names (F6); presets buildings_*
+showcase/props.tscn      every prop kind on land and dropped in a pool (F6); presets props_*; tests/props_test.gd loads it
 docs/design-language.md  the design language: the rules (chunky, soft edges, bolted, colour = job, pictures not words) and how
                          to make buildings, plants and part looks with the kits
 tests/                   headless/xvfb test scripts (see Testing)
@@ -267,12 +294,13 @@ Individual tests (run `godot --headless --path . --import` once first; it genera
 | Flight recorder (not a test: writes every tick to CSV for `tests/plot_flight.py`; plans `heli`, `plane`) | `godot --headless --path . --script res://tests/flight_log.gd -- <blueprint> <out.csv> <heli\|plane>`, then `python3 tests/plot_flight.py [--plane] out.csv -o out.png` (needs matplotlib) | no |
 | Driving scenarios | `godot --headless --path . --script res://tests/drive_test.gd -- <buggy\|amphibian\|crane\|grapple_buggy\|forklift\|buggy_battery\|winged_buggy\|plane\|hopper\|plate_deck\|drone\|drone_wd\|button_sled\|submarine\|helicopter\|tail_rotor_buggy\|tail_rotor_wired\|middle_prop_buggy\|tipper\|tractor\|res://path.json> <arrows\|reverse\|move\|straight\|turn\|pond\|ramp\|push\|pyramid\|swim\|power\|airprop\|battery\|jump\|fly\|hop\|kick\|hover\|drone\|hold\|tail\|lift\|tailbutton\|middle\|winch\|grapple\|launch\|dive\|tip\|detach\|bank\|climb\|steady\|flip>` | no |
 | Garage clicks (mounts: sockets glow, ghost snaps, screw goes on, removing the hull drops it, mount-only stays off the grid; build helpers: centre-of-mass ball matches the physics, thrust arrows, tippy Crane, hover outline, part card above the part bar; thin parts, wiring a spring, save/load, test drive, the island button, mirror mode, block on a plate, falling-off parts, a 1×1×3 footprint part, the Submarine Hull (cells, seat/motor, remove), every blueprint attached, gamepad: cursor, A/B/X/Y, LB/RB, A on a button, camera, badges, Start) | `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/garage_test.gd [-- out_dir]` | yes (Xvfb) |
-| Design kits (unit test: the Baker, every building template builds, has colliders, stays on its footprint, within a triangle budget; overrides, extends, more windows when wider; every plant; every part has a look, keeps Spinner/Coil/Foot/Drum, blocks share one mesh, material on the mesh) | `godot --headless --path . --script res://tests/kit_test.gd` (a few seconds) | no |
+| Design kits (unit test: the Baker, every building template builds, has colliders, stays on its footprint, within a triangle budget; overrides, extends, more windows when wider; every plant; every prop (budget 3000, look about its collider's size, one collider on layer 2, its mass); every part has a look, keeps Spinner/Coil/Foot/Drum, blocks share one mesh, material on the mesh) | `godot --headless --path . --script res://tests/kit_test.gd` (a few seconds) | no |
+| Props (showcase/props.tscn: every kind on land and in a pool for 8 s: floaters float, sinkers reach the bottom, everything on land rests on the ground, crate/plank/pallet lie flat) | `godot --headless --path . --script res://tests/props_test.gd` (about 10 s) | no |
 | Control allocation (unit test: a sideways propeller at the middle vs on a boom, an impossible demand keeps level, a wired propeller's turn is balanced, rows off = preferred pushes, limits) | `godot --headless --path . --script res://tests/allocator_test.gd` (under 1 s) | no |
 | Vehicle graph (unit test: edges, strength, islands, mounts, remove_edge/remove_part, to_blueprint, main island = garage's main_group for every blueprint, compiler mass/COM/colliders) | `godot --headless --path . --script res://tests/graph_test.gd` (under 1 s) | no |
 | Key bindings (unit test: the arrow keys and the number pad's 8/2/4/6, with Num Lock on or off, reach the fly_* and garage_orbit_* actions; W/S/A/D) | `godot --headless --path . --script res://tests/input_test.gd` (under 1 s) | no |
 | Grid rules (unit test: thin faces, footprints, touching, slots, what stays attached, every blueprint in one piece, vehicle left-behind parts) | `godot --headless --path . --script res://tests/grid_test.gd` (under 1 s) | no |
-| Island | `godot --headless --path . --script res://tests/island_test.gd -- <starter\|res://path.json> <reach\|move\|swim\|dive\|climb\|props>`: `reach` = drive from Spawn to the beach (ground below 1 m) within 30 s; `move` = 5 m in 8 s, holding W (and 1 if a propeller is wired); `swim` = reach, then float in water 2 m deep; `dive` = the Submarine in the Basin sinks > 5 m, then blows back up; `props` = the Scrapyard's 13 loose containers are props, the stacks stand still and fall asleep, a shove slides one, one dropped in the Basin floats; `climb` = an autopilot drives the switchback road (`CLIMB_ROUTE`, same corners as `tools/make_island.py`) to the airstrip shelf. `terrain.gd` reads the PNG file itself (the imported texture is only the fallback for exports), so a repainted or freshly pulled picture works without re-importing. `run_all.sh` runs every starter (`ISLAND_SCENARIOS`) | no |
+| Island | `godot --headless --path . --script res://tests/island_test.gd -- <starter\|res://path.json> <reach\|move\|swim\|dive\|climb\|props\|farm\|hay\|ball\|race>`: `reach` = drive from Spawn to the beach (ground below 1 m) within 30 s; `move` = 5 m in 8 s, holding W (and 1 if a propeller is wired); `swim` = reach, then float in water 2 m deep; `dive` = the Submarine in the Basin sinks > 5 m, then blows back up; `props` = the Scrapyard's 13 loose containers are props, the stacks stand still and fall asleep, a shove slides one, one dropped in the Basin floats; `farm` = the 3 Farm tasks are there and todo, every town.json prop is there and settles; `hay` = 3 bales put in the pen -> done, flag up, bubble gone, Game.world_state set, a rebuilt island starts with it done; `ball` = an autopilot (go round behind the ball, then push) gets the big ball into the goal (~12 s); `race` = an autopilot drives the 8 gates (~39 s); `climb` = an autopilot drives the switchback road (`CLIMB_ROUTE`, same corners as `tools/make_island.py`) to the airstrip shelf. `terrain.gd` reads the PNG file itself (the imported texture is only the fallback for exports), so a repainted or freshly pulled picture works without re-importing. `run_all.sh` runs every starter (`ISLAND_SCENARIOS`) | no |
 | Mission autopilot | `godot --headless --path . --script res://tests/mission_test.gd -- res://tests/blueprints/forklift.json [out_dir]` (expect gold, about 11.7 s; screenshots need Xvfb) | no |
 | Mission, carrying | same, with `-- res://tests/blueprints/carrier.json carry`: puts the crate in the trays at the start, fails if it isn't still in them at the finish (expect gold, about 9.9 s) | no |
 | Screenshots | `xvfb-run ... --script res://tests/screenshot.gd -- <scene\|all> <out_dir> [preset...]` (see Visual review) | yes |
@@ -313,7 +341,7 @@ Presets live in `tests/screenshot_presets.json`. Each one loads its scene fresh.
 | `action` | Scripted action run before simulating: `deliver_cargo` (drops the mission cargo into the goal; `mission_time` sets the clock shown), `wire_mode` (garage: shows the button badges), `remove_mode` (garage: red highlight on the part at `cell`), `load_gallery` (garage: opens the load pictures), `part_card` (garage: the info card for `part`), `hover_part` (garage: the build-mode outline on the part at `cell`), `replace_question` (garage: the "replace it?" box; its temporary save is deleted at once), `pick_part` (garage: picks `part`, so a mount part's sockets glow; optional `mouse` [x, y, z] points at that spot), `gamepad` (garage: pad cursor and badges; `"wire": true` adds wire mode), `press_button` (test map: presses accessory `button` after `after` seconds), `winch_lift` (test map: a crate under the first winch's hook, tap its button, then hold it from `hold_after` s). |
 | `seconds` | How long to simulate before the shot. |
 
-The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_crane`, `garage_grapple`, `garage_wiring`, `garage_remove`, `garage_part_card`, `garage_hover`, `garage_replace`, `garage_screw_socket`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `submarine_pond`, `submarine_start`, `submarine_dive`, `helicopter_lift`, `crane_lifting`, `grapple_shot`, `tipper_tipping`, `camera_orbit`, `hopper_jump`, `test_map_overview`, the island's `island_overview`, `island_spawn`, `island_town`, `island_street`, `island_shops`, `island_lighthouse`, `island_beach`, `island_dock`, `island_scrapyard`, `island_peaks`, `island_river`, `island_garage`, `island_farm`, `island_harbor`, `island_containers`, the building catalogue's `buildings_all`, `buildings_houses`, `buildings_fronts`, `buildings_farm_harbor`, `buildings_garage`, `buildings_towers`, `buildings_nature`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
+The current presets are `garage_overview`, `garage_closeup`, `garage_carrier`, `garage_plate_deck`, `garage_plane`, `garage_submarine`, `garage_helicopter`, `garage_tail_rotor`, `garage_crane`, `garage_grapple`, `garage_wiring`, `garage_remove`, `garage_part_card`, `garage_hover`, `garage_replace`, `garage_screw_socket`, `garage_load`, `garage_gamepad`, `garage_gamepad_wiring`, `plane_flying`, `drone_flying`, `submarine_pond`, `submarine_start`, `submarine_dive`, `helicopter_lift`, `crane_lifting`, `grapple_shot`, `tipper_tipping`, `camera_orbit`, `hopper_jump`, `test_map_overview`, the island's `island_overview`, `island_spawn`, `island_town`, `island_street`, `island_shops`, `island_lighthouse`, `island_beach`, `island_dock`, `island_scrapyard`, `island_peaks`, `island_river`, `island_garage`, `island_farm`, `island_harbor`, `island_containers`, the Farm's `farm_overview`, `farm_top`, `farm_hay`, `farm_ball`, `farm_race`, `farm_bridge`, the props showcase's `props_all`, `props_left`, `props_right`, `props_pool`, the building catalogue's `buildings_all`, `buildings_houses`, `buildings_fronts`, `buildings_farm_harbor`, `buildings_garage`, `buildings_towers`, `buildings_nature`, `pond`, `mission_start`, `mission_result`, and the design kit's `showcase_parts`, `showcase_parts_left`, `showcase_parts_right`, `showcase_platforms` and `showcase_<platform>` (rover, submarine, plane, helicopter, boat). The tool sets `Game.persist = false`, so staged results never overwrite the player's real best times.
 
 **Colours look flatter than on real hardware.** Under xvfb, Godot runs the Compatibility (OpenGL) renderer on llvmpipe (software rendering): no Forward+ lighting, weaker shading, and distant ground washes out in the fog. Judge layout, framing, UI and presence of objects, not exact colour or lighting quality.
 
@@ -328,6 +356,10 @@ The look from `docs/concept-art/`, built in GDScript (no Blender: the cloud sand
 - Check new parts with `tests/screenshot.gd -- res://showcase/showcase.tscn <dir>`.
 
 The in-game parts (`PartVisuals`), buildings and plants are drawn with `kit/baker.gd` in the same language; `docs/design-language.md` is the guide. Use the Baker (not one MeshInstance per shape) for anything that appears many times: it bakes to one mesh per finish.
+
+## Performance (the Farm, #24)
+
+Measured with a probe under xvfb (Compatibility renderer, so only a rough guide), camera over the Farm: **213 draw calls, 467 objects, 40 rigid bodies (1 awake), 706 collision shapes**; before the Farm work it was 104 draw calls, 358 objects, 14 bodies, 543 shapes. Most of the new draw calls are the props (each its own node, one mesh per finish, plus its shadow) and the task bubbles and gate lights. Every prop sleeps once it settles. The town is ~406k triangles. Frame rate on the RTX 3050 isn't measured yet.
 
 ## Bugs left in on purpose
 

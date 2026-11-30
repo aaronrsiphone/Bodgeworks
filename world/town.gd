@@ -1,7 +1,8 @@
 extends Node3D
-## The town on the island: roads, houses, the Garage workshop, beach huts, harbour
-## sheds, the lighthouse, the farm barn, street lamps and trees. Everything comes
-## from data/town.json, so you can move a house or add a road without code.
+## The town on the island: roads and dirt tracks, houses, the Garage workshop,
+## beach huts, harbour sheds, the lighthouse, the Farm (barn, fields, fences,
+## bridge), street lamps, trees, and the loose props lying about. Everything
+## comes from data/town.json, so you can move a house or add a road without code.
 ##
 ## This file decides WHERE things go. What they look like comes from the kits:
 ## buildings from world/building_kit.gd (templates in data/buildings.json), trees,
@@ -23,6 +24,9 @@ const Baker := preload("res://kit/baker.gd")
 const BuildingKit := preload("res://world/building_kit.gd")
 const NatureKit := preload("res://world/nature_kit.gd")
 const LooseProp := preload("res://world/loose_prop.gd")
+const PropKit := preload("res://world/prop_kit.gd")
+const FENCE_POST_GAP := 3.0 # metres between fence posts
+const FENCE_HEIGHT := 1.2
 
 @export_file("*.json") var settings_path := "res://data/town.json"
 @export var terrain_path: NodePath = ^"../Terrain"
@@ -34,7 +38,8 @@ var _body: StaticBody3D
 var _road_lines: Array[PackedVector2Array] = [] # road centre lines, to keep trees off them
 var _road_boxes: Array[Rect2] = [] # ...and a box round each, to skip far-away roads quickly
 var _keep_clear: Array = [] # [centre Vector2, radius] round each building, to keep trees off them
-var _counts := {"buildings": 0, "lamps": 0, "trees": 0, "palms": 0, "bushes": 0, "rocks": 0, "props": 0}
+var _counts := {"buildings": 0, "lamps": 0, "trees": 0, "palms": 0, "bushes": 0, "rocks": 0, "props": 0, "fields": 0, "fence_posts": 0}
+var _prop_ids := {} # kind -> how many of that kind so far (for their names)
 
 
 func _ready() -> void:
@@ -57,12 +62,21 @@ func _ready() -> void:
 		i += 1
 	for b in settings.get("buildings", []):
 		_building(b)
+	for f in settings.get("fields", []):
+		_field(f)
+	for f in settings.get("fences", []):
+		var pts := PackedVector2Array()
+		for q in f.points:
+			pts.append(Vector2(q[0], q[1]))
+		_fence(pts)
+	for p in settings.get("props", []):
+		_props(p)
 	_trees()
 	_undergrowth()
 	var triangles := _finish()
-	print("town: %d buildings, %d roads, %d lamps, %d trees, %d palms, %d bushes, %d rocks, %d loose props, %dk triangles, built in %d ms" % [
-		_counts.buildings, _road_lines.size(), _counts.lamps, _counts.trees, _counts.palms, _counts.bushes,
-		_counts.rocks, _counts.props, triangles / 1000, Time.get_ticks_msec() - started])
+	print("town: %d buildings, %d roads, %d fields, %d fence posts, %d lamps, %d trees, %d palms, %d bushes, %d rocks, %d loose props, %dk triangles, built in %d ms" % [
+		_counts.buildings, _road_lines.size(), _counts.fields, _counts.fence_posts, _counts.lamps, _counts.trees, _counts.palms,
+		_counts.bushes, _counts.rocks, _counts.props, triangles / 1000, Time.get_ticks_msec() - started])
 
 
 func _ground(x: float, z: float) -> float:
@@ -96,9 +110,14 @@ func _road(road: Dictionary, index: int) -> void:
 		box = box.expand(p)
 	_road_boxes.append(box)
 
-	var half := float(settings.get("road_width", 8.0)) / 2.0
-	var color := Color(settings.get("road_color", "#55585e"))
+	# A dirt track ("dirt": true) is narrower, brown, with wheel ruts instead of
+	# painted lines, and no street lamps.
+	var dirt: bool = road.get("dirt", false)
+	var half := float(road.get("width", settings.get("dirt_width" if dirt else "road_width", 8.0))) / 2.0
+	var color := Color(settings.get("dirt_color" if dirt else "road_color", "#55585e"))
 	var paint := Color(settings.get("line_color", "#f4ecd2"))
+	if dirt:
+		paint = color.darkened(0.22) # the ruts
 	var lift := ROAD_LIFT + 0.01 * index # each road a hair higher, so crossings don't flicker
 	var sides := PackedVector2Array()
 	for k in line.size():
@@ -115,20 +134,23 @@ func _road(road: Dictionary, index: int) -> void:
 		for p: Vector2 in corners:
 			pts3.append(Vector3(p.x, _ground(p.x, p.y) + lift, p.y))
 		_baker.quad(pts3[0], pts3[1], pts3[2], pts3[3], Vector3.UP, color)
-		for edge: float in [half - 0.45, -(half - 0.45)]: # solid white lines along both edges
+		var lines := [half - 0.45, -(half - 0.45)] # solid white lines along both edges
+		if dirt:
+			lines = [0.9, -0.9] # two ruts where the wheels go
+		for edge: float in lines:
 			var e := [a + sides[k] * (edge + 0.1), b + sides[k + 1] * (edge + 0.1), b + sides[k + 1] * (edge - 0.1), a + sides[k] * (edge - 0.1)]
 			var e3 := []
 			for p: Vector2 in e:
 				e3.append(Vector3(p.x, _ground(p.x, p.y) + lift + 0.03, p.y))
 			_baker.quad(e3[0], e3[1], e3[2], e3[3], Vector3.UP, paint)
-		if k % 3 == 0: # a dashed line down the middle
+		if k % 3 == 0 and not dirt: # a dashed line down the middle
 			var d := 0.18
 			var m := [a + sides[k] * d, b + sides[k + 1] * d, b - sides[k + 1] * d, a - sides[k] * d]
 			var m3 := []
 			for p: Vector2 in m:
 				m3.append(Vector3(p.x, _ground(p.x, p.y) + lift + 0.03, p.y))
 			_baker.quad(m3[0], m3[1], m3[2], m3[3], Vector3.UP, paint)
-	if road.get("lamps", true):
+	if road.get("lamps", not dirt):
 		var spacing := float(settings.get("lamp_spacing", 30.0))
 		var walked := spacing / 2.0
 		var side := 1.0
@@ -216,9 +238,124 @@ func _loose_prop(p: Dictionary, col: Dictionary, frame: Transform3D) -> void:
 	prop.name = "Container%d" % _counts.props
 	var size: Vector3 = col.box
 	prop.setup(size, float(p.mass), float(p.buoyancy), float(p.friction), BuildingKit.container_look(size, col.color))
+	prop.add_to_group("container")
 	prop.transform = frame * (col.xf as Transform3D)
 	add_child(prop)
 	_counts.props += 1
+
+
+# --- the Farm: fields, fences, props --------------------------------------------------
+
+## A field of crops: soil, rows of wheat, cabbages or corn (nature.json "crops"),
+## and a fence round it with a gate in the middle of one side. Rows run front to
+## back; "gate" is the side the gap is on (front, back, left or right).
+func _field(f: Dictionary) -> void:
+	var c := Vector2(f.center[0], f.center[1])
+	var size := Vector2(f.size[0], f.size[1])
+	var yaw := deg_to_rad(float(f.get("yaw", 0.0)))
+	var crops: Dictionary = NatureKit.data().crops
+	var kind: String = f.get("crop", "wheat")
+	var soil := Color(crops.get("soil", "#7a5a3a"))
+	var at := func(local: Vector2) -> Vector2: return c + local.rotated(-yaw)
+	# Soil: a draped grid of squares, a little above the grass.
+	var step := 2.5
+	var nx := ceili(size.x / step)
+	var nz := ceili(size.y / step)
+	for i in nx:
+		for j in nz:
+			var q := []
+			for corner: Vector2 in [Vector2(i, j), Vector2(i + 1, j), Vector2(i + 1, j + 1), Vector2(i, j + 1)]:
+				var p: Vector2 = at.call(Vector2(corner.x * size.x / nx - size.x / 2.0, corner.y * size.y / nz - size.y / 2.0))
+				q.append(Vector3(p.x, _ground(p.x, p.y) + 0.08, p.y))
+			_baker.quad(q[0], q[1], q[2], q[3], Vector3.UP, soil if (i + j) % 2 == 0 else soil.darkened(0.05))
+	# Crops in rows.
+	var cfg: Dictionary = crops.get(kind, crops.wheat)
+	var row_gap := float(f.get("row_gap", 2.5))
+	var gap := float(cfg.get("gap", 1.4))
+	var x := -size.x / 2.0 + row_gap / 2.0
+	while x < size.x / 2.0:
+		var z := -size.y / 2.0 + gap / 2.0
+		while z < size.y / 2.0:
+			var p: Vector2 = at.call(Vector2(x, z))
+			NatureKit.crop(_baker, Vector3(p.x, _ground(p.x, p.y) + 0.05, p.y), kind, hash(p))
+			z += gap
+		x += row_gap
+	# The fence, a metre outside the soil, open at the gate.
+	var m := size / 2.0 + Vector2.ONE
+	var gate: String = f.get("gate", "front")
+	var corners := [Vector2(-m.x, -m.y), Vector2(m.x, -m.y), Vector2(m.x, m.y), Vector2(-m.x, m.y)]
+	var sides := {"front": 0, "right": 1, "back": 2, "left": 3}
+	var open: int = sides.get(gate, 0)
+	var half_gate := float(f.get("gate_width", 7.0)) / 2.0
+	# From the gate's far post, round the other three sides, back to its near post.
+	var g0: Vector2 = corners[open]
+	var g1: Vector2 = corners[(open + 1) % 4]
+	var dir := (g1 - g0).normalized()
+	var line := PackedVector2Array([at.call((g0 + g1) / 2.0 + dir * half_gate)])
+	for k in range(1, 5):
+		line.append(at.call(corners[(open + k) % 4]))
+	line.append(at.call((g0 + g1) / 2.0 - dir * half_gate))
+	_fence(line)
+	_keep_clear.append([c, m.length()])
+	_counts.fields += 1
+
+
+## A wooden fence along a line of points (x, z): posts every FENCE_POST_GAP
+## metres, two rails, following the ground. Each stretch between posts gets a
+## collider on layer "world", so it's solid.
+func _fence(points: PackedVector2Array) -> void:
+	var wood := Color(settings.get("fence_color", "#efe6d2"))
+	var posts := PackedVector2Array([points[0]])
+	for k in range(1, points.size()):
+		var steps := maxi(1, ceili(points[k - 1].distance_to(points[k]) / FENCE_POST_GAP))
+		for s in range(1, steps + 1):
+			posts.append(points[k - 1].lerp(points[k], float(s) / steps))
+	var tops := []
+	for p in posts:
+		var foot := Vector3(p.x, _ground(p.x, p.y), p.y)
+		_baker.rbox(Vector3(0.18, FENCE_HEIGHT + 0.4, 0.18), wood.darkened(0.1), foot + Vector3(0, FENCE_HEIGHT / 2.0 - 0.1, 0), 0.04, Basis.IDENTITY, 1)
+		tops.append(foot)
+		_counts.fence_posts += 1
+	for k in posts.size() - 1:
+		var a: Vector3 = tops[k]
+		var b: Vector3 = tops[k + 1]
+		for y: float in [0.45, 0.95]:
+			BuildingKit._bar(_baker, a + Vector3(0, y, 0), b + Vector3(0, y, 0), 0.12, wood)
+		var mid := (a + b) / 2.0 + Vector3(0, FENCE_HEIGHT / 2.0, 0)
+		var along := (b - a).normalized()
+		var side := Vector3.UP.cross(along).normalized()
+		var box := BoxShape3D.new()
+		_collider(box, Vector3(0.25, FENCE_HEIGHT, a.distance_to(b)), Transform3D(Basis(side, along.cross(side), along), mid))
+		_keep_clear.append([Vector2(mid.x, mid.z), FENCE_POST_GAP])
+
+
+## Loose props from town.json "props": {type (a kind in data/props.json), at
+## [x, z], yaw, count (in a row along their own x), gap (metres between)}. Each
+## gets a name the world save can use: hay_bale_0, hay_bale_1, ...
+func _props(spec: Dictionary) -> void:
+	var kind: String = spec.type
+	var d := PropKit.def(kind)
+	if d.is_empty():
+		push_error("town.json: unknown prop '%s'" % kind)
+		return
+	var size := PropKit.size_of(d)
+	var basis := Basis(Vector3.UP, deg_to_rad(float(spec.get("yaw", 0.0))))
+	var count := int(spec.get("count", 1))
+	var gap := float(spec.get("gap", 0.6))
+	var stack := int(spec.get("stack", 1)) # how many high
+	for i in count:
+		var off := basis.x * (i - (count - 1) / 2.0) * (size.x + gap)
+		var x: float = spec.at[0] + off.x
+		var z: float = spec.at[1] + off.z
+		for j in stack:
+			var prop := PropKit.spawn(kind)
+			var n: int = _prop_ids.get(kind, 0)
+			_prop_ids[kind] = n + 1
+			prop.name = "%s_%d" % [kind, n]
+			prop.transform = Transform3D(basis, Vector3(x, _ground(x, z) + size.y * (j + 0.5) + 0.05 + j * 0.02, z))
+			add_child(prop)
+			_counts.props += 1
+		_keep_clear.append([Vector2(x, z), size.length()])
 
 
 # --- trees ----------------------------------------------------------------------

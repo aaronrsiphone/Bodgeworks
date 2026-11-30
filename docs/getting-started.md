@@ -236,9 +236,21 @@ You start by the Garage, facing south, with the beach straight ahead. Boats and 
 | **The river** | from the Peaks, down a waterfall, past the Garage to the Basin | Cross it on the wooden bridge north-east of the start |
 | **The Scrapyard** | east: a sunken quarry with steps round its sides, and stacks of shipping containers | Drive down one of the three dirt ramps. Push the containers over, tow one with the Grapple Buggy, lift one with the Crane, or knock one into the sea (they float) |
 | **The Peaks** | north-east mountains with snow on top | Find the brown switchback road up to the flat shelf (a future airstrip) |
-| **The Farm** | north-west: a big flat field and a pond | Space to build things later |
+| **The Farm** | north-west: a red barn and silos, fields of wheat, corn and cabbages, a big flat Build Field, a pond with a dirt track round it, and a brook with a wooden bridge | The three Farm jobs below. Push the hay bales, barrels and tyres about, or build something on the flat field |
 
 The edges of the world are cliffs (too steep to drive up) or invisible walls out at sea.
+
+### Jobs at the Farm
+
+Some places have a **job** waiting: a white bubble floats over it with a picture of what it wants. There's no timer and no score, and you don't have to start anything. Do them in any order, in as many trips as you like, with whatever you've built. When one's done, its **green flag goes up**, confetti flies and the bubble pops. (A trip to the garage doesn't undo it.)
+
+| Bubble | Job | Ideas |
+|---|---|---|
+| a hay bale | Get **three hay bales into the pen** in front of the barn. The bales are lying near the corn and wheat fields. The dots under the bubble fill up as bales arrive | They're round, so they roll when you push them. A wide pusher or forks help |
+| a red and white ball | Push the **giant ball into the goal** at the west end of the Build Field | It's light and bouncy. Line up behind it before you push |
+| a chequered flag | Drive **through every gate round the pond**, starting at the chequered one by the road | The next gate's light glows yellow, with a yellow arrow over it. Gates you've done turn green |
+
+Lots of other things lie about to play with: barrels and tyres by the track, crates, pallets, milk churns and a big battery by the barn, and planks and a steel girder by the brook (make a ramp, or bridge a gap). Wooden things and barrels float. The big battery and the girder sink. To see them all side by side, on land and in water, open `showcase/props.tscn` and press **F6**.
 
 ### Change the island
 
@@ -265,6 +277,14 @@ The types are **templates** in `data/buildings.json`: `house`, `cottage`, `shop`
 - **Change one building:** add a template's word to its line, like `"roof_type": "hip"`, `"chimney": true` or `"emblem": "anchor"`.
 - **Make a new kind of building:** add a template to `data/buildings.json` (start from another one with `"extends": "house"`).
 - **Loose containers:** `"loose": true` on a `containers` line makes them things you can push, tow and lift, like the Scrapyard's. How heavy they are and how well they float are `mass` and `buoyancy` in the `containers` template.
+- **Bridges:** a `bridge` line is a wooden bridge: `size` is its width and length, `face` is where it leads, and `ground` is the height of its deck (the height of the banks).
+
+The Farm is in `data/town.json` too:
+
+- **Dirt tracks** are roads with `"dirt": true`.
+- **Fields** (`fields`): where they go, how big, which `crop` (`wheat`, `corn` or `cabbage`, see `crops` in `data/nature.json`), and which side the fence's `gate` is on.
+- **Loose things** (`props`): a `type` from `data/props.json` and where it lies (`at`). `count` puts a row of them, `stack` piles them up. Each kind's weight, size, how well it floats (`buoyancy`: more than its `mass` and it floats), grip (`friction`) and bounce are in `data/props.json`.
+- **Jobs** are in `data/tasks.json`: what to bring (`prop`), how many (`need`) and where (`zone`), or the race `gates`. Move a gate or the pen, or make a new job by copying one.
 
 To see every kind of building and tree side by side, open `showcase/buildings.tscn` and press **F6**. `docs/design-language.md` explains all the pieces.
 
@@ -373,7 +393,10 @@ world/water.gd         the pond (anything inside it gets buoyancy)
 camera/chase_camera.gd the follow camera
 kit/                   the design kit: the concept-art look, built in code (parts and vehicle platforms);
                        kit/baker.gd is the shape toolbox everything is built with
-showcase/              scenes that show off the design kit (showcase.tscn) and every building and tree (buildings.tscn)
+showcase/              scenes that show off the design kit (showcase.tscn), every building and tree (buildings.tscn)
+                       and every loose thing (props.tscn)
+world/prop_kit.gd      what the loose things look like (data/props.json); world/loose_prop.gd makes them push and float
+world/world_task.gd    the Farm's jobs (data/tasks.json): bubbles, pens, goals, race gates, flags
 tests/                 automated checks that run without a screen
 docs/spec/             the design spec and architecture (a starting point, not gospel)
 ```
@@ -397,7 +420,7 @@ godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 
 The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side: it takes off and then levels off), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held), `middle` (a sideways propeller over the middle stays idle when you steer), `lift` (the helicopter's rotor takes it up, it hovers and turns), `move` (the arrows fly a hovering helicopter forwards and right, and it stops when you let go), `steady` (the helicopter's tail rotor keeps pushing through a turn, and turning while flying forwards doesn't skid), `bank` (the plane banks into a smooth turn and levels its wings after), `climb` (the plane's arrows climb and dive, and it holds its height), `arrows` (the Buggy driven with the arrow keys only), `reverse` (the submarine backs up while steering: it keeps going backwards and turns like a car) `launch` (a boat with only water propellers starts in the pond and sails off; the buggy still starts on land), `flip` (turned upside down, R puts it back on its wheels; with the `tipper`, the tray comes too) and `dive` (press 1: the submarine floods its tanks and goes right under; press 1 again: it comes back up). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired`, `middle_prop_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
 
-The island test drives each starter vehicle on the island. `reach` drives from the start to the beach, `swim` then swims out to sea, `move` checks it gets moving (for ones that fly or sail), `dive` sends the Submarine down in the deep Basin, and `climb` drives the Buggy up the mountain road. (If you've repainted the island, run `godot --headless --path . --import` first, so the tests see your new picture.)
+The island test drives each starter vehicle on the island. `reach` drives from the start to the beach, `swim` then swims out to sea, `move` checks it gets moving (for ones that fly or sail), `dive` sends the Submarine down in the deep Basin, and `climb` drives the Buggy up the mountain road. At the Farm, `farm` checks the jobs and loose things are there and settle, `hay` puts three bales in the pen and checks the flag goes up (and stays up after a garage trip), `ball` has a robot driver push the giant ball into the goal, and `race` has it drive round the gates. `tests/props_test.gd` checks which loose things float and which sink. (If you've repainted the island, run `godot --headless --path . --import` first, so the tests see your new picture.)
 
 ```
 godot --headless --path . --script res://tests/island_test.gd -- buggy reach

@@ -5,6 +5,9 @@
 	"road_color": "#3d3f44",
 	"line_color": "#f4ecd2",
 	"lamp_spacing": 30.0,
+	"dirt_width": 6.0,
+	"dirt_color": "#7d5a3a",
+	"fence_color": "#efe6d2",
 	"roads": [
 		{"loop": {"center": [-80, 0], "radius": 95}, "_": "the ring road round the Garage"},
 		{"points": [[-80, 95], [-80, 175]], "_": "down to the south beach"},
@@ -13,7 +16,11 @@
 		{"points": [[-19, -73], [8, -91]], "_": "to the bridge (the bridge itself is a box in island.tscn)"},
 		{"points": [[52, -91], [105, -160]], "_": "from the bridge to the mountain road"},
 		{"points": [[70, -114], [105, -45]], "_": "to the Scrapyard's west ramp"},
-		{"points": [[105, -160], [320, -190], [190, -230], [330, -268], [380, -280]], "lamps": false, "_": "the steep climb up the Peaks"}
+		{"points": [[105, -160], [320, -190], [190, -230], [330, -268], [380, -280]], "lamps": false, "_": "the steep climb up the Peaks"},
+		{"points": [[-290, -178], [-340, -172], [-368, -150], [-355, -112], [-320, -100], [-280, -105], [-262, -130], [-266, -160], [-290, -178]], "dirt": true, "_": "the Farm's dirt track round the pond (the race gates are on it: data/tasks.json)"},
+		{"points": [[-300, -190], [-300, -270]], "dirt": true, "_": "across the Build Field to the barn"},
+		{"points": [[-300, -270], [-275, -274], [-266, -274]], "dirt": true, "_": "east to the brook bridge (the bridge itself is a building)..."},
+		{"points": [[-220, -274], [-180, -272], [-150, -275]], "dirt": true, "_": "...and on from it to the cabbage field"}
 	],
 	"_roads": "Each road is a list of points (or a loop: center and radius). Roads are painted on the ground: you drive on the ground under them. Add \"lamps\": false for a road with no street lamps.",
 
@@ -67,15 +74,42 @@
 
 		{"type": "barn", "center": [-300, -300], "size": [22, 14, 11], "face": [-300, -200], "wall": "#c0392b", "roof": "#4f5660", "_": "the Farm barn"},
 		{"type": "tower", "center": [-276, -306], "radius": 3.0, "height": 15, "colors": ["#c9ced6"], "band": 15.0, "_": "silo"},
-		{"type": "tower", "center": [-268, -296], "radius": 3.0, "height": 13, "colors": ["#c9ced6"], "band": 13.0, "_": "silo"}
+		{"type": "tower", "center": [-268, -296], "radius": 3.0, "height": 13, "colors": ["#c9ced6"], "band": 13.0, "_": "silo"},
+		{"type": "shed", "center": [-335, -292], "size": [10, 8, 5], "face": [-335, -200], "wall": "#efe6d2", "roof": "#c0392b", "walls": "planks", "roof_type": "gable", "pitch": 0.7, "tiles": true, "_": "the Farm's tool shed"},
+		{"type": "bridge", "center": [-243, -274], "size": [6, 44], "face": [-100, -274], "ground": 8.1, "_": "the wooden bridge over the brook"}
 	],
 	"_buildings": "type: a template from data/buildings.json (house, cottage, shop, workshop, shed, barn, hut, tower, lighthouse, crane, containers). size = [width, depth, height]. face = a spot the front door looks at (or yaw in degrees). Colours are wall, roof (towers: colors, a list of stripes, each band metres tall; light: true for a lamp on top). ground = a fixed floor height (for things on the quay). Any number from the template can be changed for one building, like roof_type, chimney, solar or emblem.",
+
+	"fields": [
+		{"center": [-372, -322], "size": [34, 22], "crop": "wheat", "gate": "back", "_": "the wheat field behind the Build Field"},
+		{"center": [-130, -270], "size": [34, 24], "yaw": 8, "crop": "cabbage", "gate": "left", "_": "the cabbage field over the brook"},
+		{"center": [-410, -305], "size": [22, 18], "yaw": -6, "crop": "corn", "gate": "back", "_": "a corn patch"}
+	],
+	"_fields": "Fields of crops (wheat, cabbage or corn, see data/nature.json) with a fence round them. center and size = [width, length] in metres, yaw turns it, gate = the side with the gap (front, back, left or right; front is north when yaw is 0). row_gap = metres between rows.",
+
+	"props": [
+		{"type": "hay_bale", "at": [-398, -272], "yaw": 20, "_": "hay bales: the Farm wants three of them in the pen by the barn (data/tasks.json)"},
+		{"type": "hay_bale", "at": [-384, -264], "yaw": -10},
+		{"type": "hay_bale", "at": [-372, -276], "yaw": 35},
+		{"type": "hay_bale", "at": [-388, -282], "yaw": 80},
+		{"type": "big_ball", "at": [-385, -222], "_": "the giant ball: push it into the goal at the west end of the Build Field"},
+		{"type": "milk_churn", "at": [-284, -279], "count": 3, "gap": 0.4, "_": "milk churns by the barn"},
+		{"type": "pallet", "at": [-322, -283], "stack": 3},
+		{"type": "crate", "at": [-344, -283], "count": 2, "gap": 0.3, "stack": 2},
+		{"type": "big_battery", "at": [-328, -283], "_": "a spare battery: heavy, and it sinks"},
+		{"type": "barrel", "at": [-312, -170], "count": 3, "gap": 0.4, "_": "barrels by the pond: they float"},
+		{"type": "tyre", "at": [-282, -186], "yaw": 90, "count": 3, "gap": 0.5, "_": "old tyres by the race start"},
+		{"type": "plank", "at": [-272, -284], "yaw": 90, "count": 3, "gap": 0.3, "_": "planks and a girder by the brook: bridge a gap, make a ramp"},
+		{"type": "beam", "at": [-266, -258], "yaw": 90}
+	],
+	"_props": "Loose things lying about (kinds in data/props.json): type, at [x, z], yaw, count (in a row), gap (metres between), stack (how many high). You can push, tow, lift and float them.",
 
 	"trees": {"count": 420, "seed": 3, "palms": 50},
 	"no_trees": [
 		{"center": [290, -50], "radius": [175, 135], "_": "the Scrapyard"},
 		{"center": [400, -285], "radius": [120, 34], "_": "the airstrip shelf"},
 		{"center": [-350, -230], "radius": [95, 62], "_": "the Farm Build Field"},
+		{"center": [-300, -300], "radius": [45, 22], "_": "the farmyard: barn, silos, shed"},
 		{"center": [-405, 60], "radius": [95, 40], "_": "the Harbor's quay"},
 		{"center": [-80, 20], "radius": [30, 50], "_": "in front of the Garage, where you start"}
 	],

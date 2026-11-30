@@ -8,7 +8,7 @@ extends RefCounted
 ##   door     house, roll (roll-up with hazard stripes), barn or shop (shop window + awning)
 ##   extras   plinth, corner boards, chimney, solar panels, attic window, roof vent,
 ##            skylights, a round emblem sign (gear, anchor, wheat)
-##   others   tower (chimney, silo, lighthouse), crane, containers
+##   others   tower (chimney, silo, lighthouse), crane, containers, bridge
 ##
 ## data/buildings.json holds the TEMPLATES: which pieces a kind of building uses,
 ## and their numbers. A building in data/town.json names its template and can
@@ -85,6 +85,8 @@ static func build(b: Baker, p: Dictionary, below: float) -> Array:
 			return crane(b, p, below)
 		"containers":
 			return containers(b, p)
+		"bridge":
+			return bridge(b, p, below)
 	return house(b, p, below)
 
 
@@ -902,3 +904,43 @@ static func _container(b: Baker, at: Vector3, size: Vector3, col: Color) -> void
 		b.box(Vector3(0.16, size.y + 0.04, size.z + 0.04), col.darkened(0.25), at + Vector3(s * (size.x / 2.0 - 0.08), 0, 0))
 	for z: float in [-0.35, 0.35]: # door bars on the end
 		b.box(Vector3(0.1, size.y - 0.4, 0.08), STEEL, at + Vector3(size.x / 2.0 + 0.04, 0, z), Basis.IDENTITY, "metal")
+
+
+# --- bridges ------------------------------------------------------------------------------
+
+## A wooden bridge: size = [width, length]; the deck runs front to back (along
+## Z), its top at the building's floor (set "ground" in town.json to the height
+## of the banks). Plank deck, a kerb and a railing on both sides, stone piers
+## every `pier_spacing` metres reaching down `below` to the river bed.
+static func bridge(b: Baker, p: Dictionary, below: float) -> Array:
+	var w := float(p.size[0])
+	var l := float(p.size[1])
+	var deck := Color(p.get("deck_color", "#a0723f"))
+	var rail := Color(p.get("rail_color", "#d9432f"))
+	var pier := Color(p.get("pier_color", "#8e8a82"))
+	var t := 0.5 # deck thickness
+	b.box(Vector3(w, t, l), deck.darkened(0.35), Vector3(0, -t / 2.0 - 0.05, 0))
+	var z := -l / 2.0 + 0.4
+	var k := 0
+	while z < l / 2.0 - 0.2: # planks across the deck, two shades
+		b.box(Vector3(w - 0.6, 0.1, 0.74), deck if k % 2 == 0 else deck.darkened(0.08), Vector3(0, 0.0, z))
+		z += 0.8
+		k += 1
+	for s: float in [-1.0, 1.0]:
+		var x := s * (w / 2.0 - 0.2)
+		b.box(Vector3(0.4, 0.3, l), deck.darkened(0.3), Vector3(x, 0.1, 0)) # kerb
+		var pz := -l / 2.0 + 0.3
+		while pz <= l / 2.0: # railing posts
+			b.rbox(Vector3(0.18, 1.1, 0.18), rail, Vector3(x, 0.8, pz), 0.04, Basis.IDENTITY, 1)
+			pz += 2.0
+		b.rbox(Vector3(0.16, 0.16, l), rail, Vector3(x, 1.32, 0), 0.05, Basis.IDENTITY, 1)
+		b.rbox(Vector3(0.1, 0.1, l), rail.darkened(0.15), Vector3(x, 0.78, 0), 0.03, Basis.IDENTITY, 1)
+	var piers := maxi(1, roundi(l / float(p.get("pier_spacing", 12.0))))
+	for i in piers + 1:
+		var pz := lerpf(-l / 2.0 + 1.0, l / 2.0 - 1.0, float(i) / piers)
+		b.rbox(Vector3(w * 0.7, below, 1.2), pier, Vector3(0, -t - below / 2.0, pz), 0.12)
+		b.box(Vector3(w + 0.3, 0.25, 1.4), pier.darkened(0.15), Vector3(0, -t - 0.1, pz)) # cap under the deck
+	var out := [{"box": Vector3(w, t, l), "xf": Transform3D(Basis.IDENTITY, Vector3(0, -t / 2.0 + 0.05, 0))}]
+	for s: float in [-1.0, 1.0]: # the railings keep you on
+		out.append({"box": Vector3(0.4, 1.4, l), "xf": Transform3D(Basis.IDENTITY, Vector3(s * (w / 2.0 - 0.2), 0.7, 0))})
+	return out

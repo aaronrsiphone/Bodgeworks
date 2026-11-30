@@ -12,6 +12,7 @@ extends SceneTree
 const Baker := preload("res://kit/baker.gd")
 const BuildingKit := preload("res://world/building_kit.gd")
 const NatureKit := preload("res://world/nature_kit.gd")
+const PropKit := preload("res://world/prop_kit.gd")
 
 ## Most triangles one building may have (the town has ~40 of them).
 const BUILDING_BUDGET := 12000
@@ -19,6 +20,8 @@ const BUILDING_BUDGET := 12000
 const PLANT_BUDGET := 1500
 ## Most triangles one part may have (a vehicle has up to 60 of them).
 const PART_BUDGET := 3500
+## Most triangles one loose prop may have (the Farm has ~30 of them, each its own node).
+const PROP_BUDGET := 3000
 
 var failures := 0
 
@@ -29,6 +32,7 @@ func _initialize() -> void:
 	_test_overrides()
 	_test_loose()
 	_test_nature()
+	_test_props()
 	_test_parts()
 	print("RESULT kit: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
@@ -87,6 +91,7 @@ func _test_templates() -> void:
 		"lighthouse": {"radius": 3.0, "height": 18, "colors": ["#f4f1e8", "#d9432f"], "band": 4.0, "light": true},
 		"crane": {},
 		"containers": {"count": 7, "seed": 2},
+		"bridge": {"size": [6, 30]},
 	}
 	for t: String in data.templates:
 		check(specs.has(t), "template '%s' is covered by this test" % t)
@@ -105,10 +110,12 @@ func _test_templates() -> void:
 		check(not colliders.is_empty(), "%s: has colliders" % t)
 		# It stays on its own patch of ground: roofs, awnings and cranes may reach out a bit.
 		var reach := 2.5 if t != "crane" else float(p.jib) + 1.0
+		if t == "bridge":
+			check(box.position.y < -0.5, "bridge: its piers reach down under the deck (%.2f)" % box.position.y)
 		var inside := box.position.x > -fp.x / 2.0 - reach and box.end.x < fp.x / 2.0 + reach \
 			and box.position.z > -fp.y / 2.0 - reach and box.end.z < fp.y / 2.0 + reach
 		check(inside, "%s: stays within its footprint %s (+%.1f m): %s" % [t, fp, reach, box])
-		check(box.position.y > -1.5, "%s: doesn't reach far underground (%.2f)" % [t, box.position.y])
+		check(box.position.y > -1.5 - (1.0 if t == "bridge" else 0.0), "%s: doesn't reach far underground (%.2f)" % [t, box.position.y])
 		# The same building twice is the same building (seeded from where it stands).
 		var b2 := Baker.new()
 		b2.auto_metal = false
@@ -168,6 +175,27 @@ func _test_nature() -> void:
 	var t2 := Baker.new()
 	NatureKit.tree(t2, Vector3.ZERO, 2.8, 2.5, 1, 6)
 	check(bounds(t1.commit()) != bounds(t2.commit()), "two seeds grow two different trees")
+
+
+## Every loose prop in data/props.json: a look within budget, about its size,
+## a collider, and floats or sinks by its numbers.
+func _test_props() -> void:
+	check(PropKit.defs().size() >= 10, "data/props.json has the props (%d)" % PropKit.defs().size())
+	for k: String in PropKit.defs():
+		var d := PropKit.def(k)
+		var b := Baker.new()
+		b.auto_metal = false
+		PropKit.draw(b, k)
+		var box := bounds(b.commit())
+		var s := PropKit.size_of(d)
+		check(b.triangles > 0 and b.triangles < PROP_BUDGET, "%s: %d triangles (budget %d)" % [k, b.triangles, PROP_BUDGET])
+		check(box.size.x < s.x + 0.6 and box.size.y < s.y + 0.6 and box.size.z < s.z + 0.6 and box.size.x > s.x * 0.7,
+			"%s: the look is about as big as its collider (%s vs %s)" % [k, box.size, s])
+		var p := PropKit.spawn(k)
+		var shapes := p.find_children("*", "CollisionShape3D", true, false)
+		check(shapes.size() == 1 and p.collision_layer == 2 and p.is_in_group("prop") and p.kind == k, "%s: a prop with one collider on layer 2" % k)
+		check(is_equal_approx(p.mass, float(d.mass)), "%s: weighs %s kg" % [k, d.mass])
+		p.free()
 
 
 ## Every part in parts.json gets a look; the moving bits keep their node names;

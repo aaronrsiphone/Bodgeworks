@@ -52,7 +52,9 @@
 		{"name": "RiverMeadow_1", "center": [40.5, -10.5], "size": [32.3, 70.4], "yaw": 3.2, "level": 3.0},
 		{"name": "RiverMeadow_2", "center": [54.9, 34.3], "size": [38.9, 57.4], "yaw": 49.1, "level": 3.0},
 		{"name": "RiverLower", "center": [89.2, 82.7], "size": [30.6, 59.5], "yaw": 31.2, "level": 1.5},
-		{"name": "FarmPond", "center": [-300, -140], "size": [50, 36], "level": 8.5, "depth": 2.5, "bank": 1.0}
+		{"name": "FarmPond", "center": [-300, -140], "size": [50, 36], "level": 8.5, "depth": 2.5, "bank": 1.0},
+		{"name": "FarmBrook_1", "center": [-238, -271.5], "size": [28, 23], "level": 4.2, "_": "the Farm brook, under the bridge..."},
+		{"name": "FarmBrook_2", "center": [-234, -247], "size": [32, 26], "level": 2.9, "_": "...and a shallow stretch below it"}
 	],
 	"_waters": "Flat rectangles of water. center = [x, z] in metres (north is -z), size = [width, length], level = height of the surface, yaw = turned that many degrees. depth and bank tell tools/make_island.py how deep to dig the bed and how high to build the banks."
 }

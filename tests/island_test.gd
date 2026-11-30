@@ -15,9 +15,19 @@ extends SceneTree
 ##     props  the Scrapyard's loose containers (world/loose_prop.gd): there are PROP_COUNT, they're
 ##            props (layer 2); the stacks stand still and fall asleep; a shove slides one; one
 ##            dropped into the Basin floats.
+##     farm   the Farm (#24): its three world tasks are there and not done, every prop in
+##            data/town.json is there and settles on the ground (not under it, not rolling away).
+##     hay    the hay task: three bales put in the pen by the barn -> done, the flag goes up,
+##            Game.world_state remembers it; the island built again (a garage trip) starts
+##            with it done.
+##     ball   an autopilot pushes the giant ball into the goal (#19's chase-the-ball steering).
+##     race   an autopilot drives the gates round the pond in order (#18) -> done.
 ## Exits 1 if a check fails. The island takes a second or two to build before anything moves.
 
-const SCENARIOS := ["reach", "move", "swim", "dive", "climb", "props"]
+const SCENARIOS := ["reach", "move", "swim", "dive", "climb", "props", "farm", "hay", "ball", "race"]
+const FARM_SETTLE := 60 * 4 # frames the Farm's props get to settle
+const BALL_TIME := 60.0
+const RACE_TIME := 120.0
 const PROP_COUNT := 13 # the two loose container stacks in data/town.json (8 + 5)
 const PROP_SETTLE := 180 # frames the woken stacks get to stand still
 const PROP_PUSH := 60 * 5 # frames the shoved one gets to slide
@@ -49,6 +59,8 @@ var swim_frames := 0 # frames spent out in deep water, floating
 var marks := {}
 var waypoint := 1 # climb: the corner it's driving towards
 var props: Array = [] # props: the loose containers
+var tasks: Node # the island's Tasks node (world/tasks.gd)
+var task: Node # the task this scenario is about
 var prop_start: Array = [] # ...where each was before they were woken
 
 
@@ -90,11 +102,22 @@ func _physics_process(_delta: float) -> bool:
 			var b: Vector2 = CLIMB_ROUTE[1]
 			var yaw := atan2(-(b.x - a.x), -(b.y - a.y)) # forward is -z
 			v.global_transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(a.x, terrain.height_at(a.x, a.y) + 1.5, a.y))
+		tasks = main.get_node("Tasks")
+		if scenario == "ball":
+			task = tasks.task("farm_ball")
+			var ball := _props_of("big_ball")[0] as Node3D
+			var goal: Vector3 = task._zone.origin
+			var away := (ball.global_position - goal) * Vector3(1, 0, 1)
+			_place(v, ball.global_position + away.normalized() * 22.0, goal - ball.global_position)
+		if scenario == "race":
+			task = tasks.task("farm_race")
+			var g0: Transform3D = task.gates()[0]
+			_place(v, g0 * Vector3(0, 0, 18.0), -g0.basis.z)
 		start = v.global_position
 		print("vehicle: %s  %.0f kg  starts at %s (ground %.1f m)%s" % [v.blueprint_name, v.mass, start, _ground(v), "  water only: beach spawn" if v.water_only() else ""])
 		if scenario == "props":
 			_props_start()
-		if scenario not in ["dive", "props"]:
+		if scenario not in ["dive", "props", "farm", "hay", "ball", "race"]:
 			Input.action_press("accelerate")
 		if wired_propeller and scenario == "move":
 			Input.action_press("accessory_1")
@@ -133,6 +156,24 @@ func _physics_process(_delta: float) -> bool:
 		"props":
 			if _props_step():
 				return _finish()
+		"farm":
+			if _farm_step():
+				return _finish()
+		"hay":
+			if _hay_step():
+				return _finish()
+		"ball":
+			var ball := _props_of("big_ball")[0] as Node3D
+			_ball_autopilot(v, ball, task._zone.origin)
+			if task.done or t > BALL_TIME:
+				check(task.done, "pushed the giant ball into the goal within %.0f s (%s)" % [BALL_TIME, "%.1f s" % t if task.done else "ball at %s" % ball.global_position])
+				return _finish()
+		"race":
+			_drive_at(v, _race_target(), 30.0)
+			if task.done or t > RACE_TIME:
+				check(task.done, "drove through all %d gates in order within %.0f s (%s)" % [task.need, RACE_TIME, "%.1f s" % t if task.done else "passed %d" % task.count])
+				check(min_upright > 0.5, "didn't flip on the way round (min upright %.2f)" % min_upright)
+				return _finish()
 		"dive":
 			if frame == FLOOD_FRAME: Input.action_press("accessory_1")
 			if frame == FLOOD_FRAME + 4: Input.action_release("accessory_1")
@@ -150,7 +191,7 @@ func _physics_process(_delta: float) -> bool:
 
 ## Props: count them, check they're props, and note where they start.
 func _props_start() -> void:
-	props = main.get_tree().get_nodes_in_group("prop")
+	props = main.get_tree().get_nodes_in_group("container")
 	check(props.size() == PROP_COUNT, "the Scrapyard has %d loose containers (got %d)" % [PROP_COUNT, props.size()])
 	check(props.all(func(b): return b is RigidBody3D and b.collision_layer == 2), "they're rigid bodies on the props layer")
 	for b: RigidBody3D in props:
@@ -192,6 +233,120 @@ func _props_step() -> bool:
 			"a container in the sea floats (y %.2f, sinking %.2f m/s)" % [top.global_position.y, -top.linear_velocity.y])
 		return true
 	return false
+
+
+# --- the Farm ------------------------------------------------------------------------
+
+func _props_of(kind: String) -> Array:
+	return main.get_tree().get_nodes_in_group("prop").filter(func(p): return p.get("kind") == kind)
+
+
+## Puts the vehicle at `at` (on the ground), facing `towards`.
+func _place(v: Vehicle, at: Vector3, towards: Vector3) -> void:
+	var yaw := atan2(-towards.x, -towards.z)
+	v.global_transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, terrain.height_at(at.x, at.z) + 1.5, at.z))
+
+
+## Farm: the tasks are there and todo; every prop from town.json is there and
+## settles on the ground. True when done.
+func _farm_step() -> bool:
+	var f := frame - 2
+	if f == 1:
+		check(tasks.get_child_count() == 3, "the Farm has 3 world tasks (%d)" % tasks.get_child_count())
+		for id in ["farm_hay", "farm_ball", "farm_race"]:
+			var tk: Node = tasks.task(id)
+			check(tk != null and not tk.done and tk.bubble.visible, "%s is there, not done yet, with its bubble showing" % id)
+		var want := {}
+		for p in PartCatalog.load_json("res://data/town.json").get("props", []):
+			want[p.type] = want.get(p.type, 0) + int(p.get("count", 1)) * int(p.get("stack", 1))
+		for kind: String in want:
+			check(_props_of(kind).size() == want[kind], "%d %s from town.json (%d)" % [want[kind], kind, _props_of(kind).size()])
+		check(tasks.task("farm_hay").in_zone().is_empty(), "no hay in the pen to start with")
+		return false
+	if f < FARM_SETTLE:
+		return false
+	var bad := []
+	for p: RigidBody3D in main.get_tree().get_nodes_in_group("prop"):
+		if p.is_in_group("container"):
+			continue
+		var g: float = terrain.height_at(p.global_position.x, p.global_position.z)
+		if p.global_position.y < g - 0.3 or not (p.sleeping or p.linear_velocity.length() < 0.2):
+			bad.append("%s y %.2f ground %.2f speed %.2f" % [p.name, p.global_position.y, g, p.linear_velocity.length()])
+	check(bad.is_empty(), "every Farm prop settled on the ground after %d s %s" % [FARM_SETTLE / 60, bad])
+	return true
+
+
+## Hay: put three bales in the pen; the task is done, its flag goes up and the
+## game remembers it, even when the island is built again (a trip to the garage).
+func _hay_step() -> bool:
+	var f := frame - 2
+	if f == 1:
+		task = tasks.task("farm_hay")
+		var bales := _props_of("hay_bale")
+		var z: Transform3D = task._zone
+		for i in 3:
+			var b: RigidBody3D = bales[i]
+			b.global_transform = Transform3D(z.basis, z * Vector3((i - 1) * 4.0, 1.2, 1.0))
+			b.linear_velocity = Vector3.ZERO
+			b.sleeping = false
+	if f == 60 * 3:
+		check(task.done, "three bales in the pen: the hay task is done (%d in the zone)" % task.in_zone().size())
+		check(task._flag.position.y > task._flag_top - 0.2, "...its flag went up (%.1f of %.1f m)" % [task._flag.position.y, task._flag_top])
+		check(not task.bubble.visible, "...and its bubble popped")
+		check(tasks.task("farm_ball").done == false, "the other tasks aren't done")
+		var game := root.get_node("Game")
+		check(game.world_state.tasks.get("farm_hay", false), "Game.world_state remembers it")
+		# A garage trip builds the island again from scratch.
+		main.queue_free()
+		main = load("res://world/island.tscn").instantiate()
+		main.blueprints.assign([path])
+		root.add_child(main)
+		terrain = main.get_node("Terrain")
+	if f == 60 * 3 + 10:
+		var again: Node = main.get_node("Tasks").task("farm_hay")
+		check(again.done and not again.bubble.visible, "back from the garage, the hay task is still done")
+		check(not main.get_node("Tasks").task("farm_race").done, "...and the race still isn't")
+		return true
+	return false
+
+
+## Race: aim a little past the next gate, along the track, so the car goes
+## through it rather than at a post.
+func _race_target() -> Vector2:
+	var g: Transform3D = task.next_gate()
+	var p := g * Vector3(0, 0, -4.0)
+	return Vector2(p.x, p.z)
+
+
+## Ball: drive round to the far side of the ball from the goal, then push it in.
+func _ball_autopilot(v: Vehicle, ball: Node3D, goal: Vector3) -> void:
+	var b := Vector2(ball.global_position.x, ball.global_position.z)
+	var gl := Vector2(goal.x, goal.z)
+	var at := Vector2(v.global_position.x, v.global_position.z)
+	var push := (gl - b).normalized()
+	var behind := b - push * 4.0
+	# Lined up behind the ball? Push through it towards the goal. Otherwise go round.
+	var lined := (b - at).normalized().dot(push) > 0.9 and at.distance_to(b) < 12.0
+	if lined:
+		_drive_at(v, b + push * 3.0, 18.0)
+	else:
+		var side := Vector2(-push.y, push.x)
+		var detour := behind if (at - b).dot(push) < -2.0 else b - push * 6.0 + side * signf((at - b).dot(side) + 0.01) * 6.0
+		_drive_at(v, detour, 15.0)
+
+
+## Steer towards `target`, at up to `top` km/h.
+func _drive_at(v: Vehicle, target: Vector2, top: float) -> void:
+	var at := Vector2(v.global_position.x, v.global_position.z)
+	var fwd := -v.global_basis.z
+	var want := (target - at).normalized()
+	var err := rad_to_deg(Vector2(fwd.x, fwd.z).angle_to(want)) * -1.0 # + = to the left
+	_hold("steer_left", err > 4.0)
+	_hold("steer_right", err < -4.0)
+	var slow := absf(err) > 50.0
+	var too_fast := v.speed_kmh() > (top * 0.5 if slow else top)
+	_hold("accelerate", not too_fast)
+	_hold("brake", too_fast and v.speed_kmh() > top * 0.5 + 8.0)
 
 
 ## Climb: steer at the next corner of the road; ease off for the hairpins.

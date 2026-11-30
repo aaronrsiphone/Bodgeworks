@@ -149,6 +149,33 @@ static func rock(b: Baker, base: Vector3, size: float, seed: int) -> void:
 	b.blob(base + Vector3(0, stretch.y * 0.25, 0), stretch, cols[0], cols[1], rng.randi(), 0.3, 1, true)
 
 
+## A clump of crops standing at `base`: wheat (golden tufts), cabbage (round
+## green heads) or corn (tall stalks with a cob). From "crops" in nature.json.
+static func crop(b: Baker, base: Vector3, kind: String, seed: int) -> void:
+	var cfg: Dictionary = data().crops.get(kind, data().crops.wheat)
+	var rng := _rng(seed)
+	var h := float(cfg.height) * rng.randf_range(0.85, 1.15)
+	var low := Color(cfg.colors[0])
+	var high := Color(cfg.colors[1])
+	match kind:
+		"cabbage":
+			b.blob(base + Vector3(0, h * 0.45, 0), Vector3(h * 1.3, h, h * 1.3), low, high, rng.randi(), 0.2, 0)
+		"corn":
+			for k in 2:
+				var at := base + Vector3(rng.randf_range(-0.25, 0.25), 0, rng.randf_range(-0.25, 0.25))
+				b.cone(at, 0.14, h, low, high, 4)
+				for side: float in [-1.0, 1.0]: # two leaves sticking out
+					var leaf := at + Vector3(0, h * rng.randf_range(0.35, 0.6), 0)
+					var out := Vector3(side * 0.6, 0.25, rng.randf_range(-0.3, 0.3))
+					b.tri(leaf, leaf + out, leaf + Vector3(0, 0.35, 0), Vector3(0, 0, 1), high)
+					b.tri(leaf, leaf + Vector3(0, 0.35, 0), leaf + out, Vector3(0, 0, -1), high)
+				b.box(Vector3(0.14, 0.32, 0.14), Color(cfg.get("cob", "#f2c84a")), at + Vector3(0.12, h * 0.55, 0))
+		_: # wheat: a few thin golden cones leaning a little
+			for k in 3:
+				var at := base + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
+				b.cone(at, 0.22, h, low, high, 4)
+
+
 ## A branch: a thin tapering limb from `a` to `c`.
 static func _limb(b: Baker, a: Vector3, c: Vector3, r: float, col: Color) -> void:
 	var along := c - a
