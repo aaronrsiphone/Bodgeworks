@@ -76,9 +76,14 @@
 		{"type": "tower", "center": [-276, -306], "radius": 3.0, "height": 15, "colors": ["#c9ced6"], "band": 15.0, "_": "silo"},
 		{"type": "tower", "center": [-268, -296], "radius": 3.0, "height": 13, "colors": ["#c9ced6"], "band": 13.0, "_": "silo"},
 		{"type": "shed", "center": [-335, -292], "size": [10, 8, 5], "face": [-335, -200], "wall": "#efe6d2", "roof": "#c0392b", "walls": "planks", "roof_type": "gable", "pitch": 0.7, "tiles": true, "_": "the Farm's tool shed"},
+		{"type": "charger", "id": "garage", "center": [-62, 45], "face": [-80, 45], "_": "charging stations (#93): park on the pad to fill your battery. This one's by the start, on the Garage forecourt"},
+		{"type": "charger", "id": "farm", "center": [-322, -266], "face": [-300, -266], "_": "the Farm, between the barn and the dirt track"},
+		{"type": "charger", "id": "harbor", "center": [-355, 56], "face": [-355, 90], "ground": 1.6, "_": "the Harbor quay, facing the water"},
+		{"type": "charger", "id": "scrapyard", "center": [118, -62], "face": [118, -40], "_": "the Scrapyard rim, by the top of the west ramp"},
+		{"type": "charger", "id": "airstrip", "center": [360, -298], "face": [360, -270], "roof": "#d9432f", "_": "the airstrip shelf, top of the Peaks: a reward for the climb"},
 		{"type": "bridge", "center": [-243, -274], "size": [6, 44], "face": [-100, -274], "ground": 8.1, "_": "the wooden bridge over the brook"}
 	],
-	"_buildings": "type: a template from data/buildings.json (house, cottage, shop, workshop, shed, barn, hut, tower, lighthouse, crane, containers). size = [width, depth, height]. face = a spot the front door looks at (or yaw in degrees). Colours are wall, roof (towers: colors, a list of stripes, each band metres tall; light: true for a lamp on top). ground = a fixed floor height (for things on the quay). Any number from the template can be changed for one building, like roof_type, chimney, solar or emblem.",
+	"_buildings": "type: a template from data/buildings.json (house, cottage, shop, workshop, shed, barn, hut, tower, lighthouse, crane, containers, bridge, charger). size = [width, depth, height]. face = a spot the front door looks at (or yaw in degrees). Colours are wall, roof (towers: colors, a list of stripes, each band metres tall; light: true for a lamp on top). ground = a fixed floor height (for things on the quay). Any number from the template can be changed for one building, like roof_type, chimney, solar or emblem.",
 
 	"fields": [
 		{"center": [-372, -322], "size": [34, 22], "crop": "wheat", "gate": "back", "_": "the wheat field behind the Build Field"},

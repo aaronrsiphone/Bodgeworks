@@ -236,6 +236,19 @@ func _action(scene: Node, action: String, p: Dictionary) -> void:
 			crate.position = Vector3(anchor.x, 0.5, anchor.z)
 			scene.add_child(crate)
 			_winch_later(int(w.button), float(p.get("hold_after", 1.5)))
+		"charging":
+			# Island: park the vehicle on charging station "charger" (default the
+			# Garage's), facing its post, with its battery at "charge" (0..1), so it's charging.
+			var ch: Node = scene.get_node_or_null("Town/Charger_" + String(p.get("charger", "garage")))
+			if ch == null or scene.get("vehicle") == null:
+				_fail("%s: charging needs the island and a vehicle" % p.name)
+				return
+			var pad: Transform3D = ch.pad_transform()
+			var yaw := atan2(-pad.basis.z.x, -pad.basis.z.z)
+			scene.vehicle.global_transform = Transform3D(Basis(Vector3.UP, yaw), pad.origin + Vector3(0, 1.0, 0))
+			scene.vehicle.charge = scene.vehicle.charge_capacity * float(p.get("charge", 0.1))
+			if scene.get("camera") is ChaseCamera:
+				scene.camera.snap()
 		_:
 			_fail("%s: unknown action '%s'" % [p.name, action])
 

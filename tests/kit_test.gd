@@ -92,6 +92,7 @@ func _test_templates() -> void:
 		"crane": {},
 		"containers": {"count": 7, "seed": 2},
 		"bridge": {"size": [6, 30]},
+		"charger": {},
 	}
 	for t: String in data.templates:
 		check(specs.has(t), "template '%s' is covered by this test" % t)

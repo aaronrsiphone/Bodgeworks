@@ -25,6 +25,7 @@ const BuildingKit := preload("res://world/building_kit.gd")
 const NatureKit := preload("res://world/nature_kit.gd")
 const LooseProp := preload("res://world/loose_prop.gd")
 const PropKit := preload("res://world/prop_kit.gd")
+const Charger := preload("res://world/charger.gd")
 const FENCE_POST_GAP := 3.0 # metres between fence posts
 const FENCE_HEIGHT := 1.2
 
@@ -38,7 +39,7 @@ var _body: StaticBody3D
 var _road_lines: Array[PackedVector2Array] = [] # road centre lines, to keep trees off them
 var _road_boxes: Array[Rect2] = [] # ...and a box round each, to skip far-away roads quickly
 var _keep_clear: Array = [] # [centre Vector2, radius] round each building, to keep trees off them
-var _counts := {"buildings": 0, "lamps": 0, "trees": 0, "palms": 0, "bushes": 0, "rocks": 0, "props": 0, "fields": 0, "fence_posts": 0}
+var _counts := {"buildings": 0, "lamps": 0, "trees": 0, "palms": 0, "bushes": 0, "rocks": 0, "props": 0, "fields": 0, "fence_posts": 0, "chargers": 0}
 var _prop_ids := {} # kind -> how many of that kind so far (for their names)
 
 
@@ -74,8 +75,8 @@ func _ready() -> void:
 	_trees()
 	_undergrowth()
 	var triangles := _finish()
-	print("town: %d buildings, %d roads, %d fields, %d fence posts, %d lamps, %d trees, %d palms, %d bushes, %d rocks, %d loose props, %dk triangles, built in %d ms" % [
-		_counts.buildings, _road_lines.size(), _counts.fields, _counts.fence_posts, _counts.lamps, _counts.trees, _counts.palms,
+	print("town: %d buildings, %d chargers, %d roads, %d fields, %d fence posts, %d lamps, %d trees, %d palms, %d bushes, %d rocks, %d loose props, %dk triangles, built in %d ms" % [
+		_counts.buildings, _counts.chargers, _road_lines.size(), _counts.fields, _counts.fence_posts, _counts.lamps, _counts.trees, _counts.palms,
 		_counts.bushes, _counts.rocks, _counts.props, triangles / 1000, Time.get_ticks_msec() - started])
 
 
@@ -227,6 +228,13 @@ func _building(spec: Dictionary) -> void:
 		node.shape = shape
 		node.transform = frame * (col.xf as Transform3D)
 		_body.add_child(node)
+	if p.type == "charger": # a charging station: its pad charges whoever parks on it
+		var ch := Charger.new()
+		ch.setup(p, get_parent())
+		ch.name = "Charger_%s" % spec.get("id", str(_counts.chargers))
+		ch.transform = frame
+		add_child(ch)
+		_counts.chargers += 1
 	_keep_clear.append([c, fp.length() / 2.0])
 	_counts.buildings += 1
 

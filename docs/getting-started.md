@@ -252,6 +252,22 @@ Some places have a **job** waiting: a white bubble floats over it with a picture
 
 Lots of other things lie about to play with: barrels and tyres by the track, crates, pallets, milk churns and a big battery by the barn, and planks and a steel girder by the brook (make a ramp, or bridge a gap). Wooden things and barrels float. The big battery and the girder sink. To see them all side by side, on land and in water, open `showcase/props.tscn` and press **F6**.
 
+### Charging stations
+
+Battery getting low? Find a **charging station**: a blue roof with a big lightning-bolt sign on top, a yellow charging post, and a dark pad with yellow and black stripes round it. **Drive onto the pad and stop.** Rolling through doesn't count: you have to park.
+
+While you're parked, sparks jump out of the post, the strip round the pad glows brighter, and the **battery picture** in the bubble over the station fills up, bar by bar. When it **blinks green** you're full. Drive off whenever you like, with whatever charge you've got. It's free and there's no timer.
+
+| Where | Why it's handy |
+|---|---|
+| The **Garage**, just to the side of where you start | top up before a long trip |
+| The **Farm**, between the barn and the dirt track | pushing hay and balls about uses a lot of charge |
+| The **Harbor** quay, facing the water | for amphibians coming in from the sea |
+| The **Scrapyard** rim, at the top of the west ramp | heavy lifting with the Crane drains it fast |
+| The **airstrip** at the top of the mountain road | your reward for the climb, before you fly off |
+
+Every vehicle fills its small battery under the seat (120) in about 4 seconds. Battery parts make the battery bigger, so filling it takes longer. Boats with only water propellers can't reach a pad yet.
+
 ### Change the island
 
 The island's shape is a **picture**: `world/island/heightmap.png`. It's 512 × 512 pixels and grey: **black is low, white is high**, and a grey of about 64 (out of 255) is sea level. Open it in any paint program (Paint, GIMP, Krita, even an online one), paint, save it as a PNG, and run the game again:
@@ -277,6 +293,7 @@ The types are **templates** in `data/buildings.json`: `house`, `cottage`, `shop`
 - **Change one building:** add a template's word to its line, like `"roof_type": "hip"`, `"chimney": true` or `"emblem": "anchor"`.
 - **Make a new kind of building:** add a template to `data/buildings.json` (start from another one with `"extends": "house"`).
 - **Loose containers:** `"loose": true` on a `containers` line makes them things you can push, tow and lift, like the Scrapyard's. How heavy they are and how well they float are `mass` and `buoyancy` in the `containers` template.
+- **Charging stations:** a `charger` line is a charging station. Copy one and move its `center`; `face` is where the open end of the pad looks (point it at the road). How fast it charges (`rate`, charge per second), how slowly you must be going to count as parked (`max_speed`, metres per second), and whether it has a roof (`shelter`) are in the `charger` template in `data/buildings.json`. Put one of those words on a station's line to change just that station.
 - **Bridges:** a `bridge` line is a wooden bridge: `size` is its width and length, `face` is where it leads, and `ground` is the height of its deck (the height of the banks).
 
 The Farm is in `data/town.json` too:
@@ -321,7 +338,7 @@ Rules the physics enforces:
 - Propellers push from where they are, so one off to the side will turn you.
 - Propellers swivel when you steer, like an outboard motor. That's how you steer in water. A propeller pointing sideways doesn't push you along, so W leaves it alone; steering uses it if it's far enough from the middle to turn you (see **Tail rotors**).
 - Wheels only grip the ground. They can't climb on crates, so push things with your body or forks.
-- Motors run on **battery** charge, and use it for the power they actually deliver: flat out on the road uses the most, while wheels spinning in the air or a water propeller on dry land use nothing. Every vehicle has a small battery under the seat: 2 minutes of full throttle with one motor. Each **Battery** part adds 1 more minute but weighs 40 kg, and every extra motor uses charge too. When the battery goes flat, the wheels and propellers stop pushing. It's fully charged again when you respawn (Tab), restart a mission (T), or go back to the garage (G). The green bar under the battery in the garage shows how long it lasts (hover for seconds), and the driving screen shows a battery gauge if you have Battery parts.
+- Motors run on **battery** charge, and use it for the power they actually deliver: flat out on the road uses the most, while wheels spinning in the air or a water propeller on dry land use nothing. Every vehicle has a small battery under the seat: 2 minutes of full throttle with one motor. Each **Battery** part adds 1 more minute but weighs 40 kg, and every extra motor uses charge too. When the battery goes flat, the wheels and propellers stop pushing. It's fully charged again when you respawn (Tab), restart a mission (T), or go back to the garage (G). On the island you can also park at a **charging station** (see the island section). The green bar under the battery in the garage shows how long it lasts (hover for seconds), and the driving screen shows a battery gauge if you have Battery parts.
 - Wings lift when air flows over them, and the faster you go, the more they lift. They push from where they are, just like propellers.
 - **Wing** (cream) is curved: it lifts even when it's level, so it's the one that gets a plane off the ground. But on a car it makes the tyres light and slippy.
 - **Flat Wing** (pale blue) only lifts when it's tilted into the wind. Use it as a **tail**: a few flat wings well behind the middle keep the nose pointing where you're going, like the feathers on a dart. Without a tail, a plane or a glider tips its nose up and flops.
@@ -397,6 +414,7 @@ showcase/              scenes that show off the design kit (showcase.tscn), ever
                        and every loose thing (props.tscn)
 world/prop_kit.gd      what the loose things look like (data/props.json); world/loose_prop.gd makes them push and float
 world/world_task.gd    the Farm's jobs (data/tasks.json): bubbles, pens, goals, race gates, flags
+world/charger.gd       charging stations: park on the pad and your battery fills (sparks, glow, battery bubble)
 tests/                 automated checks that run without a screen
 docs/spec/             the design spec and architecture (a starting point, not gospel)
 ```
@@ -420,7 +438,7 @@ godot --headless --path . --script res://tests/drive_test.gd -- amphibian ramp
 
 The scenarios are `straight`, `turn`, `pond`, `ramp`, `push` (weave while pushing a crate), `pyramid` (plough through the crates), `swim` (steer in the pond), `power` (6 propellers on one motor mustn't be much faster than 2), `airprop` (air vs water propeller on land), `battery` (go flat, or keep going with a Battery part), `jump` (off the jump ramp; with a winged vehicle, the plain buggy jumps first to compare), `fly` (full throttle down the long east side: it takes off and then levels off), `hop` (press 1 and the spring must lift it over 0.5 m), `kick` (press 2 and the spring must kick a crate over 3 m), `hover` (`drone_wd`: W climbs, letting go hovers, A turns), `drone` (hold 1 to climb, W flies forwards, let go to come down) , `hold` (`button_sled`: a propeller on button 1 ignores W and runs while 1 is held), `tail` (a tail rotor turns it standing still, and W alone doesn't spin it), `tailbutton` (a wired sideways propeller pushes while 1 is held), `middle` (a sideways propeller over the middle stays idle when you steer), `lift` (the helicopter's rotor takes it up, it hovers and turns), `move` (the arrows fly a hovering helicopter forwards and right, and it stops when you let go), `steady` (the helicopter's tail rotor keeps pushing through a turn, and turning while flying forwards doesn't skid), `bank` (the plane banks into a smooth turn and levels its wings after), `climb` (the plane's arrows climb and dive, and it holds its height), `arrows` (the Buggy driven with the arrow keys only), `reverse` (the submarine backs up while steering: it keeps going backwards and turns like a car) `launch` (a boat with only water propellers starts in the pond and sails off; the buggy still starts on land), `flip` (turned upside down, R puts it back on its wheels; with the `tipper`, the tray comes too) and `dive` (press 1: the submarine floods its tanks and goes right under; press 1 again: it comes back up). Use `forklift`, `buggy_battery`, `winged_buggy`, `plane`, `hopper`, `drone`, `drone_wd`, `button_sled`, `plate_deck`, `submarine`, `helicopter`, `tail_rotor_buggy` or `tail_rotor_wired`, `middle_prop_buggy` instead of `buggy` to try another vehicle, or give a blueprint's path, like `res://data/blueprints/plane.json`. The checks are at the bottom of `tests/drive_test.gd`, in `_check_expectations()`.
 
-The island test drives each starter vehicle on the island. `reach` drives from the start to the beach, `swim` then swims out to sea, `move` checks it gets moving (for ones that fly or sail), `dive` sends the Submarine down in the deep Basin, and `climb` drives the Buggy up the mountain road. At the Farm, `farm` checks the jobs and loose things are there and settle, `hay` puts three bales in the pen and checks the flag goes up (and stays up after a garage trip), `ball` has a robot driver push the giant ball into the goal, and `race` has it drive round the gates. `tests/props_test.gd` checks which loose things float and which sink. (If you've repainted the island, run `godot --headless --path . --import` first, so the tests see your new picture.)
+The island test drives each starter vehicle on the island. `reach` drives from the start to the beach, `swim` then swims out to sea, `move` checks it gets moving (for ones that fly or sail), `dive` sends the Submarine down in the deep Basin, and `climb` drives the Buggy up the mountain road. At the Farm, `farm` checks the jobs and loose things are there and settle, `hay` puts three bales in the pen and checks the flag goes up (and stays up after a garage trip), `ball` has a robot driver push the giant ball into the goal, and `race` has it drive round the gates. `charge` parks on the Garage charging station with an almost flat battery and checks it fills up, that reversing off stops it, and that driving straight across the pad doesn't charge. `tests/props_test.gd` checks which loose things float and which sink. (If you've repainted the island, run `godot --headless --path . --import` first, so the tests see your new picture.)
 
 ```
 godot --headless --path . --script res://tests/island_test.gd -- buggy reach

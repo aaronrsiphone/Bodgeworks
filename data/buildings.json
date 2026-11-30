@@ -154,6 +154,22 @@
 			"colors": ["#f2b233", "#d9432f"],
 			"section": 2.5
 		},
+		"charger": {
+			"_": "a charging station (#93): a pad you park on, a yellow charging post at the back and a shelter roof. size = [width, depth, roof height]; the pad is the front of it, the back post_room metres hold the post. wall = the post's colour, roof = the shelter's. world/charger.gd does the charging",
+			"size": [8, 12, 5],
+			"wall": "#f2b233",
+			"roof": "#2f78d0",
+			"trim_color": "#f4f1e8",
+			"shelter": true,
+			"_shelter": "false = no roof, just the pad and the post (for tall vehicles, or out on a quay)",
+			"post_room": 2.0,
+			"pad_top": 0.12,
+			"_pad_top": "how high the pad's top is above the ground (metres): a little step",
+			"rate": 30,
+			"_rate": "charge per second while you're parked. Every vehicle has 120 under its seat, so 30 fills that in 4 s. Battery parts make the tank bigger, so they take longer",
+			"max_speed": 1.0,
+			"_max_speed": "metres per second: going faster than this you're driving through, not parked, so it doesn't charge"
+		},
 		"containers": {
 			"_": "a stack of shipping containers. count, seed and colors from town.json; each is 6 x 2.5 x 2.6 m",
 			"count": 6,
