@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_vehicle()
 	_test_blueprints()
 	_test_body_builtins()
+	_test_big_wheels()
 	PartCatalog.parts().erase("zz_beam")
 	PartCatalog.parts().erase("zz_slab")
 	print("RESULT grid: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
@@ -265,6 +266,8 @@ func _test_blueprints() -> void:
 				placed.append(PartCatalog.placed_from_entry(entry))
 			var attached := PartCatalog.main_group(placed).size()
 			check(attached == placed.size(), "%s: all %d parts are attached (%d)" % [file, placed.size(), attached])
+			if dir == "res://data/blueprints":
+				check(placed.all(func(p): return PartCatalog.cells(PartCatalog.get_part(p.part), p.cell, p.rot).all(func(c): return c.y >= 0)), "%s: every starter cell is above the garage floor" % file)
 			# No two parts in the same slot (e.g. two blocks in one cell).
 			var taken := {}
 			var clash := ""
@@ -300,4 +303,32 @@ func _test_body_builtins() -> void:
 	v.build({"name": "body+", "parts": [{"part": "fuselage", "pos": [0, 0, 0]}, {"part": "engine", "pos": [0, 1, 0]}, {"part": "battery", "pos": [0, 1, 1]}]})
 	check(v.engine_power > power, "an extra Electric Motor adds power (%.0f > %.0f W)" % [v.engine_power, power])
 	check(v.charge_capacity > capacity, "an extra Battery adds charge (%.0f > %.0f)" % [v.charge_capacity, capacity])
+	v.free()
+
+
+func _test_big_wheels() -> void:
+	for id in ["big_wheel", "huge_wheel"]:
+		var d := def(id)
+		var f := PartCatalog.footprint(d)
+		var axle := Vector3(0, 0.5, 0.5) if id == "big_wheel" else Vector3(0.5, 1, 1)
+		check(PartCatalog.wheel_origin(d) == axle, "%s axle is at the centre of its reserved cells" % id)
+		check(PartCatalog.cells(d, Vector3i.ZERO, 0).size() == f.x * f.y * f.z, "%s reserves its whole footprint" % id)
+		check(PartCatalog.slots(at(id, 0, 0, 0)).size() == f.x * f.y * f.z, "%s blocks every occupied grid slot" % id)
+		check(PartCatalog.rot_count(d) == 1, "%s stays facing forward" % id)
+		var look := PartVisuals.create(id, d)
+		check(look.get_node("Tyre").position == PartCatalog.wheel_origin(d), "%s garage tyre sits at the footprint centre" % id)
+		look.free()
+	var v := Vehicle.new()
+	v.build(PartCatalog.load_blueprint("res://data/blueprints/tractor.json"))
+	check(v.parts.size() == 6 and v.wheels.size() == 4, "tractor compiles with all four wheels attached")
+	for w in v.wheels:
+		var part: Dictionary = v.parts.filter(func(p): return p.has("wheel") and p.wheel == w)[0]
+		check(w.pos.is_equal_approx(part.pos + PartCatalog.wheel_origin(part.def)), "%s ray starts at its axle, not its anchor" % w.id)
+		check(w.visual.position.is_equal_approx(w.pos), "%s driving mesh shares the ray's axle" % w.id)
+		# Every wheel must sag the same 45% of ITS travel under the weight it carries.
+		check(w.spring > 0.0 and w.damper > 0.0, "%s has a working spring and damper" % w.id)
+	var carried := 0.0
+	for w in v.wheels:
+		carried += w.spring * w.travel * 0.45
+	check(is_equal_approx(carried, v.mass * 9.8), "tractor suspension carries the whole weight (%.0f of %.0f N)" % [carried, v.mass * 9.8])
 	v.free()

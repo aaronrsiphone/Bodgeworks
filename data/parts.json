@@ -255,5 +255,33 @@
     "mount_only": true,
     "shape": [{"size": [0.4, 0.4, 0.7], "offset": [0, 0, 0.33]}],
     "thrust": {"force": 7200, "steer": 0, "air": 1, "water": 0.3, "blade": 4.4, "cyclic": 20, "torque": 0.25}
+  },
+  "_big_wheel_comment": "Bigger tyres carry more weight and grip harder, but do not change the motor's force or top-speed gearing. footprint reserves their grid space; the axle sits at the centre of those cells. travel is how far the suspension moves. Every wheel tunes its own spring from its travel, so mixed sizes work together. wheel.curb_probes lists extra ray positions as fractions of tyre radius, between -1 and 1: negative is behind, positive is ahead. Leave it out for one axle ray.",
+  "big_wheel": {
+    "name": "Big Wheel",
+    "description": "Deep tractor tread for farm tracks. Takes one cell across and two up and along.",
+    "footprint": [1, 2, 2], "mass": 70, "buoyancy": 70, "color": "#222222",
+    "wheel": {"radius": 0.95, "travel": 0.5, "grip": 1.5, "width": 0.72, "tread": "chevron", "curb_probes": [-0.8, -0.45, 0.45, 0.8]}
+  },
+  "huge_wheel": {
+    "name": "Huge Wheel",
+    "description": "Wide block-tread tyres for heavy machinery. Takes two cells across and three up and along.",
+    "footprint": [2, 3, 3], "mass": 180, "buoyancy": 150, "color": "#222222",
+    "wheel": {"radius": 1.4, "travel": 0.7, "grip": 1.7, "width": 1.3, "tread": "blocks", "curb_probes": [-0.8, -0.45, 0.45, 0.8]}
+  },
+  "_tractor_comment": "The cab's heavy chassis (density 10) holds the motor and battery low down; the light upper body (bonnet and cab) is raised half a metre above it so the big rear tyres tuck in; the roof and roll cage weigh much less. Low weight helps it stay upright in turns.",
+  "tractor_cab": {
+    "name": "Tractor Cab", "description": "A farm tractor's bonnet and open cab, with seat, motor and battery built in.",
+    "footprint": [2, 3, 3], "mass": 220, "buoyancy": 150, "color": "#f2b233",
+    "shape": [
+      {"size": [2, 0.6, 3], "offset": [0.5, -0.2, 1], "density": 10},
+      {"size": [1.8, 1.8, 1.5], "offset": [0.5, 0.95, 1.65]}
+    ],
+    "seat": {"reserve_battery": 120}, "engine": {"force": 6000, "power": 38000, "battery_use": 1}, "battery": {"capacity": 60}
+  },
+  "tow_hitch": {
+    "name": "Tow Hitch", "description": "A drawbar coupling. Wire it to a button to detach the trailer.",
+    "mass": 12, "buoyancy": 10, "color": "#7a828e",
+    "shape": [{"size": [0.3, 0.3, 1], "offset": [0, 0, 0]}], "detacher": {}
   }
 }
