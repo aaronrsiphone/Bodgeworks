@@ -95,6 +95,7 @@ var thrusters: Array[Dictionary] = []
 var wings: Array[Dictionary] = []
 var engine_force := 0.0 # the most push all engines together give at a standstill (N)
 var engine_power := 0.0 # how much push they can keep up as you go faster (W = N x m/s)
+var diff_lock := false # a motor with "diff_lock" (the Tractor Cab's): see _share_traction
 var has_seat := false
 var hovering := false # true while the propellers are flying the vehicle (see _run_propellers)
 var flying := false # true while curved wings hold it up and the flight computer flies it (see _fly_surfaces)
@@ -134,6 +135,7 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 	wings = []
 	engine_force = 0.0
 	engine_power = 0.0
+	diff_lock = false
 	has_seat = false
 	_cyclic_arm = Vector3.ZERO
 	for p in parts:
@@ -162,6 +164,7 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 				"hit": {},
 				"ray_from": Vector3.ZERO,
 				"spring": 0.0, "damper": 0.0, "peers": 1, # its suspension, tuned per body below
+				"can_push": 0.0, # the most forwards push its tyre could grip last tick (N): see _share_traction
 			}
 			wheels.append(wheel)
 			p["wheel"] = wheel
@@ -172,6 +175,7 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 			if def.has("engine"):
 				engine_force += float(def.engine.force)
 				engine_power += float(def.engine.get("power", 0))
+				diff_lock = diff_lock or bool(def.engine.get("diff_lock", false))
 			if def.has("thrust"):
 				p["thrust"] = float(def.thrust.force)
 				p["swivel"] = deg_to_rad(float(def.thrust.get("steer", 0)))
@@ -347,8 +351,51 @@ func drive(v: Node, body: RigidBody3D, delta: float) -> void:
 	for w in wheels:
 		w.drive = _push_per_weight * w.command if w.grounded else 0.0
 		_delivered += absf(w.drive)
+	if diff_lock:
+		_share_traction()
 	_left_for_propellers = maxf(budget - _delivered, 0.0) if _powered else 0.0
 	_apply_wheels(v, delta)
+
+
+## A tractor's diff lock (a motor with "diff_lock": true, like the Tractor Cab's):
+## push an AXLE can't grip (the light front tyres while a tractor hauls) goes to the
+## axles that can (the big rear tyres, pressed down hard), instead of being lost in
+## wheelspin. An axle is the wheels on one body level with each other front to back;
+## its grip is from last tick: how hard each tyre was pressed down x its "grip", added
+## up. Only push over an axle's grip moves, and only to axles pushing the same way with
+## grip to spare, so the total never changes. Left and right on an axle always share
+## equally: moving push sideways (from a lifted inside tyre to the outside one) changes
+## how things corner. Only motors with a diff lock do this: on a light car with tiny
+## front tyres the extra usable push made it take corners faster and roll over, so
+## ordinary cars keep sharing equally, as they always have.
+func _share_traction() -> void:
+	for way in [-1.0, 1.0]:
+		var axles := {} # [body, z in cm] -> {"wheels", "drive" (N), "grip" (N)}
+		for w in wheels:
+			if signf(w.drive) != way:
+				continue
+			var key := [w.body, roundi(w.pos.z * 100.0)]
+			if not axles.has(key):
+				axles[key] = {"wheels": [], "drive": 0.0, "grip": 0.0}
+			axles[key].wheels.append(w)
+			axles[key].drive += absf(w.drive)
+			axles[key].grip += w.can_push
+		var extra := 0.0 # push over the grip of the axles that are slipping
+		var spare := 0.0 # grip left over on the others
+		for a in axles.values():
+			extra += maxf(a.drive - a.grip, 0.0)
+			spare += maxf(a.grip - a.drive, 0.0)
+		var moved := minf(extra, spare)
+		if moved <= 0.0:
+			continue
+		for a in axles.values():
+			var d: float = a.drive
+			if d > a.grip:
+				d -= (d - a.grip) * moved / extra
+			else:
+				d += (a.grip - d) * moved / spare
+			for w in a.wheels:
+				w.drive = d / a.wheels.size() * way
 
 
 ## Second half of the tick: propellers and wings. Returns the push (N) that went
@@ -772,6 +819,10 @@ func _apply_wheels(v: Node, delta: float) -> void:
 			var side_force := -v_side * mass_per_wheel / delta * 0.6
 			var tyre := fwd * long_force + right * side_force
 			tyre = tyre.limit_length(load * w.grip)
+			# How hard this tyre could push, for next tick's _share_traction. Cornering
+			# isn't taken off: then a hard turn (fronts busy steering) would move push to
+			# the rear tyres and spin cars out. It's for light tyres, not busy ones.
+			w.can_push = load * w.grip
 			# Push at axle height, not the ground, so the car doesn't wheelie or tip so easily.
 			var axle: Vector3 = contact + normal * w.radius
 			if not w.curb_probes.is_empty():
@@ -779,7 +830,9 @@ func _apply_wheels(v: Node, delta: float) -> void:
 			body.apply_force(tyre, axle - body.global_position)
 
 			w.spin -= v_long / w.radius * delta
-		elif w.command != 0.0 and engine_power > 0.0 and has_seat:
+		else:
+			w.can_push = 0.0
+		if not w.grounded and w.command != 0.0 and engine_power > 0.0 and has_seat:
 			w.spin -= w.command * 20.0 * delta # spin in the air for fun
 
 		# Wheel visuals follow the suspension, steering and rolling.

@@ -65,6 +65,7 @@ DRIVE_SCENARIOS=(
 	"grabber_buggy grab"
 	"farm_tractor straight"
 	"farm_tractor turn"
+	"farm_tractor drag"
 	"big_wheel_buggy step"
 	"buggy step"
 	"mixed_wheel_buggy turn"
@@ -94,6 +95,8 @@ ISLAND_SCENARIOS=(
 	"buggy race"
 	"tractor race"
 	"tractor reach"
+	"tractor haul"
+	"tractor river"
 	"dumper reach"
 	"buggy charge"
 )

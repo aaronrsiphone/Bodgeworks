@@ -3,6 +3,7 @@
   "parts": [
     {"part": "tractor_cab", "pos": [0, 0, 0]},
     {"part": "tow_hitch", "pos": [0, 0, 3], "button": 1},
+    {"part": "grappling_hook", "pos": [0, 0, 0], "mount": "hook", "button": 2},
     {"part": "wheel", "pos": [-1, 0, 0]},
     {"part": "wheel", "pos": [2, 0, 0]},
     {"part": "big_wheel", "pos": [-1, 0, 1]},

@@ -320,7 +320,7 @@ func _test_big_wheels() -> void:
 		look.free()
 	var v := Vehicle.new()
 	v.build(PartCatalog.load_blueprint("res://data/blueprints/tractor.json"))
-	check(v.parts.size() == 6 and v.wheels.size() == 4, "tractor compiles with all four wheels attached")
+	check(v.parts.size() == 7 and v.wheels.size() == 4, "tractor compiles with all four wheels attached")
 	for w in v.wheels:
 		var part: Dictionary = v.parts.filter(func(p): return p.has("wheel") and p.wheel == w)[0]
 		check(w.pos.is_equal_approx(part.pos + PartCatalog.wheel_origin(part.def)), "%s ray starts at its axle, not its anchor" % w.id)
