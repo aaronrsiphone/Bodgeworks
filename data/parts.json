@@ -269,13 +269,13 @@
     "footprint": [2, 3, 3], "mass": 180, "buoyancy": 150, "color": "#222222",
     "wheel": {"radius": 1.4, "travel": 0.7, "grip": 1.7, "width": 1.3, "tread": "blocks", "curb_probes": [-0.8, -0.45, 0.45, 0.8]}
   },
-  "_tractor_comment": "The cab's heavy chassis (density 10) holds the motor and battery low down; the roof and roll cage weigh much less. Low weight helps it stay upright in turns.",
+  "_tractor_comment": "The cab's heavy chassis (density 10) holds the motor and battery low down; the light upper body (bonnet and cab) is raised half a metre above it so the big rear tyres tuck in; the roof and roll cage weigh much less. Low weight helps it stay upright in turns.",
   "tractor_cab": {
     "name": "Tractor Cab", "description": "A farm tractor's bonnet and open cab, with seat, motor and battery built in.",
-    "footprint": [2, 2, 3], "mass": 220, "buoyancy": 150, "color": "#f2b233",
+    "footprint": [2, 3, 3], "mass": 220, "buoyancy": 150, "color": "#f2b233",
     "shape": [
       {"size": [2, 0.6, 3], "offset": [0.5, -0.2, 1], "density": 10},
-      {"size": [1.8, 1.4, 1.5], "offset": [0.5, 0.7, 1.65]}
+      {"size": [1.8, 1.8, 1.5], "offset": [0.5, 0.95, 1.65]}
     ],
     "seat": {"reserve_battery": 120}, "engine": {"force": 6000, "power": 38000, "battery_use": 1}, "battery": {"capacity": 60}
   },

@@ -378,14 +378,22 @@ static func _plain(b: Baker, def: Dictionary, color: Color) -> void:
 
 ## The Farm Tractor's body, drawn in the cab part's own frame (x middle 0.5, the
 ## front is -Z). A friendly farm tractor, not a hot rod: a solid yellow body with
-## a sloping bonnet and round-eyed face, big arched fenders over the rear tyres and
-## a tall glazed cab with a cream roof. Nothing bare: the frame is covered, and the
+## a sloping bonnet, a round-eyed face and a glazed cab with a cream roof, sitting high
+## over the big rear tyres. Nothing bare: the frame is covered, and the
 ## axles are short grey hubs hidden behind the tyres. Looks only: the colliders come
 ## from "shape" in parts.json and are unchanged.
 static func _tractor_cab(b: Baker, color: Color) -> void:
 	var lamp := Color(1.0, 0.95, 0.7)
 	var mid := 0.5 # the part's middle, in x
 	var dark := color.darkened(0.35) # the same yellow, in shade, for trim
+	# Hubs: short grey stubs where each tyre bolts on (the tyres hide the rest).
+	for x in [mid - 0.82, mid + 0.82]:
+		b.cyl(0.12, 0.2, Kit.GREY, Vector3(x, 0.0, 0.0), Vector3.RIGHT, 0.03, 12)
+		b.cyl(0.18, 0.2, Kit.GREY, Vector3(x, 0.5, 1.5), Vector3.RIGHT, 0.03, 12)
+	# The heavy chassis stays low (see "shape"), in a darker housing the tyres tuck
+	# into. Everything above it sits half a metre up.
+	b.rbox(Vector3(1.5, 0.55, 2.9), color.darkened(0.25), Vector3(mid, -0.2, 1.0), 0.16)
+	b.push_at(Vector3(0, 0.5, 0))
 	# Body tub: one deep, rounded block from nose to tail, so no frame shows.
 	b.rbox(Vector3(1.5, 0.55, 2.9), color, Vector3(mid, -0.2, 1.0), 0.16)
 	# Bonnet: sloping, with a narrower top and a rounded nose.
@@ -403,37 +411,23 @@ static func _tractor_cab(b: Baker, color: Color) -> void:
 	# Exhaust: a slim chimney with a flap cap.
 	b.cyl(0.055, 0.7, Kit.GREY, Vector3(mid + 0.32, 1.1, 0.05), Vector3.UP, 0.02, 10)
 	b.cyl(0.09, 0.05, Kit.DARK, Vector3(mid + 0.32, 1.47, 0.05), Vector3.UP, 0.02, 10)
-	# Hubs: short grey stubs where each tyre bolts on (the tyres hide the rest).
-	for x in [mid - 0.82, mid + 0.82]:
-		b.cyl(0.12, 0.2, Kit.GREY, Vector3(x, 0.0, 0.0), Vector3.RIGHT, 0.03, 12)
-		b.cyl(0.18, 0.2, Kit.GREY, Vector3(x, 0.5, 1.5), Vector3.RIGHT, 0.03, 12)
-	# Rear fenders: a curved cover over each big tyre, built from short rounded
-	# pieces laid round the tyre's circle (axle at y 0.5, z 1.5), plus a bar that
-	# joins it to the cab.
-	for side in [-1.0, 1.0]:
-		var fx: float = mid + side * 1.5 # over the tyre's middle
-		var reach := 1.04 # just over the tyre's 0.95 radius, so it hugs it
-		for i in 7:
-			var a := deg_to_rad(-63.0 + i * 21.0) # 0 = straight up, + = towards the back
-			var at := Vector3(fx, 0.5 + reach * cos(a), 1.5 + reach * sin(a))
-			b.rbox(Vector3(0.9, 0.09, 0.5), color, at, 0.035, Basis(Vector3.RIGHT, a))
-		b.rbox(Vector3(0.5, 0.1, 0.8), color, Vector3(mid + side * 0.95, 1.5, 1.5), 0.04) # fender to cab
 	# Cab: seat and wheel inside, glass all round, four yellow posts, cream roof.
 	b.rbox(Vector3(1.6, 0.12, 1.5), dark, Vector3(mid, 0.1, 1.75), 0.04) # floor
 	b.rbox(Vector3(0.62, 0.14, 0.55), Kit.RED, Vector3(mid, 0.3, 1.95), 0.05)
-	b.rbox(Vector3(0.62, 0.7, 0.12), Kit.RED, Vector3(mid, 0.7, 2.2), 0.05)
+	b.rbox(Vector3(0.62, 0.6, 0.12), Kit.RED, Vector3(mid, 0.65, 2.2), 0.05)
 	var tilt := Vector3(0, 0.6, -0.8).normalized()
 	b.cyl(0.2, 0.05, Kit.DARK, Vector3(mid, 0.66, 1.38), tilt, 0.015, 14) # steering wheel
 	b.cyl(0.03, 0.4, Kit.GREY, Vector3(mid, 0.48, 1.3), tilt, 0.01, 8)
-	b.box(Vector3(1.5, 1.9, 1.4), Color(0.7, 0.85, 1.0), Vector3(mid, 1.05, 1.75), Basis.IDENTITY, "glass")
+	b.box(Vector3(1.5, 1.4, 1.4), Color(0.7, 0.85, 1.0), Vector3(mid, 0.8, 1.75), Basis.IDENTITY, "glass")
 	for x in [mid - 0.75, mid + 0.75]:
 		for z in [1.05, 2.45]:
-			b.rbox(Vector3(0.13, 2.0, 0.13), color, Vector3(x, 1.1, z), 0.04)
-	b.rbox(Vector3(1.7, 0.12, 1.7), Kit.CREAM, Vector3(mid, 2.12, 1.75), 0.06)
+			b.rbox(Vector3(0.13, 1.5, 0.13), color, Vector3(x, 0.85, z), 0.04)
+	b.rbox(Vector3(1.7, 0.12, 1.7), Kit.CREAM, Vector3(mid, 1.62, 1.75), 0.06)
 	for x in [mid - 0.5, mid + 0.5]:
-		b.cyl(0.06, 0.07, lamp, Vector3(x, 2.21, 1.1), Vector3.UP, 0.015, 10, "glow") # work lamps
+		b.cyl(0.06, 0.07, lamp, Vector3(x, 1.71, 1.1), Vector3.UP, 0.015, 10, "glow") # work lamps
 	# Rear: a drawbar block where the Tow Hitch fits.
-	b.rbox(Vector3(0.5, 0.22, 0.3), Kit.GREY, Vector3(mid, -0.15, 2.45), 0.05)
+	b.rbox(Vector3(0.5, 0.22, 0.3), Kit.GREY, Vector3(mid, -0.35, 2.45), 0.05)
+	b.pop()
 
 
 ## A wheel: a tyre with chunky tread, a yellow hub and bolts. Its axle runs along X.
