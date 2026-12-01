@@ -325,5 +325,10 @@ func _test_big_wheels() -> void:
 		var part: Dictionary = v.parts.filter(func(p): return p.has("wheel") and p.wheel == w)[0]
 		check(w.pos.is_equal_approx(part.pos + PartCatalog.wheel_origin(part.def)), "%s ray starts at its axle, not its anchor" % w.id)
 		check(w.visual.position.is_equal_approx(w.pos), "%s driving mesh shares the ray's axle" % w.id)
-		check(is_equal_approx(w.spring * w.travel * 0.45, v.mass * 9.8 / 4.0), "%s suspension carries its share with its own travel" % w.id)
+		# Every wheel must sag the same 45% of ITS travel under the weight it carries.
+		check(w.spring > 0.0 and w.damper > 0.0, "%s has a working spring and damper" % w.id)
+	var carried := 0.0
+	for w in v.wheels:
+		carried += w.spring * w.travel * 0.45
+	check(is_equal_approx(carried, v.mass * 9.8), "tractor suspension carries the whole weight (%.0f of %.0f N)" % [carried, v.mass * 9.8])
 	v.free()

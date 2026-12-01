@@ -212,13 +212,79 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 		by_body[w.body].append(w)
 	for b in by_body:
 		var group: Array = by_body[b]
-		var load_per_wheel: float = b.mass * GRAVITY / group.size()
+		# Only vehicles that mix tyre sizes (a tractor) get load-based springs; a set of
+		# matching wheels keeps its equal springs, so every older vehicle drives as before.
+		var mixed := false
 		for w in group:
-			# Mixed tyres must each sag by 45% of THEIR travel, not the first
-			# wheel's travel. Otherwise the tall rear tyres pitch a tractor forward.
-			w.spring = load_per_wheel / (w.travel * 0.45)
-			w.damper = sqrt(w.spring * b.mass / group.size())
+			if not is_equal_approx(w.travel, group[0].travel):
+				mixed = true
+		var shares: Array = _wheel_loads(group, b.center_of_mass) if mixed else _equal_loads(group.size())
+		for i in group.size():
+			var w: Dictionary = group[i]
+			# Each wheel's spring is sized for the weight IT carries (mixed tyres: from
+			# where the centre of mass sits between them), so every wheel sags by 45% of
+			# its own travel and the body sits level. Equal springs let the wheels
+			# nearest the weight squat: a tractor with its weight over the back leaned back.
+			var load: float = shares[i] * b.mass * GRAVITY
+			w.spring = load / (w.travel * 0.45)
+			w.damper = sqrt(w.spring * b.mass * shares[i])
 			w.peers = group.size()
+
+
+static func _equal_loads(n: int) -> Array:
+	var shares: Array = []
+	shares.resize(n)
+	shares.fill(1.0 / n)
+	return shares
+
+
+## How much of the weight each wheel carries (fractions that add up to 1), from where
+## the centre of mass is between them. Starts from an equal share and moves weight
+## towards the wheels nearest the centre of mass, the smallest change that balances
+## the vehicle. With the centre of mass in the middle of the wheels everything is an
+## equal share, so ordinary vehicles don't change.
+static func _wheel_loads(group: Array, com: Vector3) -> Array:
+	var n := group.size()
+	var shares: Array = []
+	shares.resize(n)
+	shares.fill(1.0 / n)
+	if n < 2:
+		return shares
+	var mx := 0.0
+	var mz := 0.0
+	for w in group:
+		mx += w.pos.x
+		mz += w.pos.z
+	mx /= n
+	mz /= n
+	var sxx := 0.0
+	var sxz := 0.0
+	var szz := 0.0
+	for w in group:
+		sxx += (w.pos.x - mx) * (w.pos.x - mx)
+		sxz += (w.pos.x - mx) * (w.pos.z - mz)
+		szz += (w.pos.z - mz) * (w.pos.z - mz)
+	var det := sxx * szz - sxz * sxz
+	var ex := com.x - mx
+	var ez := com.z - mz
+	var a := 0.0
+	var c := 0.0
+	if det > 0.01 * maxf(sxx * szz, 0.0001):
+		a = (ex * szz - ez * sxz) / det
+		c = (ez * sxx - ex * sxz) / det
+	elif sxx > 0.01:
+		a = ex / sxx # wheels all in one line across: only side to side
+	elif szz > 0.01:
+		c = ez / szz # wheels all in one line along: only front to back
+	var total := 0.0
+	for i in n:
+		var w: Dictionary = group[i]
+		# Never let a wheel carry (almost) nothing, or its spring would be silly soft.
+		shares[i] = maxf(1.0 / n + a * (w.pos.x - mx) + c * (w.pos.z - mz), 0.25 / n)
+		total += shares[i]
+	for i in n:
+		shares[i] /= total
+	return shares
 
 
 ## True for a boat that can't move on land: no wheels, and every propeller is a water

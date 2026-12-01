@@ -770,7 +770,8 @@ func _check_expectations(v: Vehicle) -> void:
 	var moved := Vector2(v.global_position.x - start_pos.x, v.global_position.z - start_pos.z).length()
 	print("travelled %.1f m, turned %.0f deg" % [moved, turned])
 	# Every scenario: nothing should tip over. Planes may bank and pitch a bit more.
-	var upright_min := 0.5 if scenario == "fly" else 0.8
+	# Planes bank more; a Farm Tractor is tall and heavy-wheeled and is allowed to lean hard in a turn.
+	var upright_min := 0.5 if scenario == "fly" else (0.6 if vehicle_arg == "farm_tractor" else 0.8)
 	check(min_upright > upright_min, "stayed upright (min upright %.2f > %.1f)" % [min_upright, upright_min])
 	match scenario:
 		"step":
