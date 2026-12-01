@@ -150,17 +150,17 @@
     "mass": 35,
     "buoyancy": 20,
     "color": "#d9432f",
-    "winch": { "force": 8000, "rope": 15, "reel_speed": 4, "pay_speed": 0, "shoot_speed": 30, "grab_world": true }
+    "winch": { "force": 14000, "rope": 15, "reel_speed": 4, "pay_speed": 0, "shoot_speed": 30, "grab_world": true }
   },
-  "_grabber_comment": "Grabber: tap its button to hold a loose prop touching the jaws; tap again to release. max_mass is the heaviest load it can grip (kg). Heavier loads close then shudder and slip open over slip_time seconds. reach is the depth of the space between the jaws (m). A grip locks the current pose, with both bodies still dynamic, so a heavy load can tip a light vehicle.",
+  "_grabber_comment": "Grabber: tap its button to hold a loose prop touching the jaws; tap again to release. It holds anything that fits, however heavy. open_width is how wide the jaws open (m): a prop wider than that across the jaws (a container) makes them close, shudder and slip open over slip_time seconds. reach is the depth of the space between the jaws (m). A grip locks the current pose, with both bodies still dynamic, so a heavy load can tip a light vehicle.",
   "grabber": {
     "name": "Grabber",
-    "description": "Wire it to a button. Press to grab a loose thing between the jaws; press again to let go. Heavy things slip out.",
+    "description": "Wire it to a button. Press to grab a loose thing between the jaws, however heavy; press again to let go. Things too wide for the jaws slip out.",
     "mass": 35,
     "buoyancy": 20,
     "color": "#7a828e",
     "shape": [{"size": [1, 0.6, 0.3], "offset": [0, 0, 0.35]}],
-    "grabber": {"max_mass": 100, "reach": 0.75, "slip_time": 0.55}
+    "grabber": {"open_width": 1.8, "reach": 0.75, "slip_time": 0.55}
   },
   "_joint_comment": "Hinge and Detacher: parts that let pieces of a vehicle MOVE apart. The Hinge's edges are joints, not glue: everything joined through it swings round the hinge's pin (a tipper tray, a ramp). It joins on its front, top, bottom and side faces (its box fills the front half of its cell, so nothing behind it can glue on). The pin runs along the part's left-right direction (its local x); turn the part to point the pin other ways. anchor is where the pin is, in metres from the middle of its cell; lower and upper are how far it can swing, in degrees from where you built it (lower can be a little negative). Wire it to a button and hold the button: the motor swings it up at speed (rad/s) with at most torque (N·m), using drain charge per second; let go and it comes back down at lower_speed (0 = it stays put). Unwired, it swings freely within its limits. The Detacher is the opposite: glue until you press its button, then every joint through it lets go (drop a trailer, release cargo) and the detacher itself pops loose.",
   "hinge": {
@@ -271,13 +271,17 @@
   },
   "_tractor_comment": "The cab's heavy chassis (density 10) holds the motor and battery low down; the light upper body (bonnet and cab) is raised half a metre above it so the big rear tyres tuck in; the roof and roll cage weigh much less. Low weight helps it stay upright in turns.",
   "tractor_cab": {
-    "name": "Tractor Cab", "description": "A farm tractor's bonnet and open cab, with seat, motor and battery built in.",
-    "footprint": [2, 3, 3], "mass": 220, "buoyancy": 150, "color": "#f2b233",
+    "name": "Tractor Cab", "description": "A farm tractor's heavy iron bonnet and open cab, with seat, a strong motor and battery built in. Its hook mount is in the middle of the back.",
+    "_mass": "Heavy on purpose: a tractor pulls with its weight. The bonnet box (density 40) is the iron engine block and front weight, so the front stays down and the steering tyres grip while it hauls",
+    "footprint": [2, 3, 3], "mass": 780, "buoyancy": 150, "color": "#f2b233",
     "shape": [
-      {"size": [2, 0.6, 3], "offset": [0.5, -0.2, 1], "density": 10},
-      {"size": [1.8, 1.8, 1.5], "offset": [0.5, 0.95, 1.65]}
+      {"size": [2, 0.6, 3], "offset": [0.5, -0.2, 1], "density": 6},
+      {"size": [1.8, 1.8, 1.5], "offset": [0.5, 0.95, 1.65]},
+      {"size": [1.2, 0.7, 1.3], "offset": [0.5, 0.85, 0.15], "density": 40}
     ],
-    "seat": {"reserve_battery": 120}, "engine": {"force": 6000, "power": 38000, "battery_use": 1}, "battery": {"capacity": 60}
+    "seat": {"reserve_battery": 120}, "engine": {"force": 16000, "power": 45000, "battery_use": 1, "diff_lock": true}, "battery": {"capacity": 60},
+    "_diff_lock": "diff_lock: push the light front tyres can't grip goes to the rear tyres instead of spinning away (vehicle/force_model.gd _share_traction)",
+    "mounts": [{"name": "hook", "at": [0, 1.35, 1.95], "rot": 2, "accepts": ["grappling_hook", "winch"]}]
   },
   "tow_hitch": {
     "name": "Tow Hitch", "description": "A drawbar coupling. Wire it to a button to detach the trailer.",

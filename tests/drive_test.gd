@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady", "flip", "grab", "step"]
+const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady", "flip", "grab", "step", "drag"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -217,6 +217,16 @@ func _physics_process(_delta: float) -> bool:
 		if scenario == "grapple":
 			# Open flat grass, heading north: the hook lands on the grass ahead.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
+		if scenario == "drag":
+			# Open flat grass, heading north, with a loose shipping container (400 kg, like
+			# the island's) 7 m behind the tail. The Farm Tractor's hook shoots backwards.
+			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
+			var box := Vector3(2.4, 2.6, 6.0)
+			crate = preload("res://world/loose_prop.gd").new()
+			crate.setup(box, 400.0, 1500.0, 0.6, MeshInstance3D.new())
+			crate.start_asleep = false
+			crate.position = Vector3(90, 1.3, 100.0)
+			main.add_child(crate)
 		if scenario in ["hover", "drone", "hold"]:
 			# Open flat grass, heading north.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
@@ -255,11 +265,13 @@ func _physics_process(_delta: float) -> bool:
 			if frame == 420:
 				marks.drop_drift = crate.global_position.distance_to(marks.drop_at)
 				marks.left_behind = crate.global_position.distance_to(v.global_position)
-				# Put an overweight prop between the jaws, without changing its mass later.
-				crate.mass = 200.0
-				crate.global_position = g.body.to_global(g.pos + g.basis * Vector3(0, 0, -0.65))
-				crate.linear_velocity = Vector3.ZERO
-				crate.angular_velocity = Vector3.ZERO
+				# Put a prop too wide for the jaws (2.6 m across, like a container's end)
+				# between them. Weight doesn't matter, only whether it fits.
+				var wide: RigidBody3D = _wide_bar()
+				main.add_child(wide)
+				wide.global_transform = Transform3D(g.body.global_basis * g.basis, g.body.to_global(g.pos + g.basis * Vector3(0, 0, -0.65)))
+				marks.wide = wide
+				crate.global_position += Vector3(0, 0, 8) # out of the way
 			if frame == 422:
 				v.press_button(1)
 			if frame == 425:
@@ -267,6 +279,7 @@ func _physics_process(_delta: float) -> bool:
 				marks.slipped = g.slip_left > 0.0
 			if frame == 465:
 				marks.reopened = g.grip_close < 0.1
+				marks.wide.free()
 				# Grab a second load before testing the upright reset.
 				crate.mass = 90.0
 				crate.global_position = g.body.to_global(g.pos + g.basis * Vector3(0, 0, -0.65))
@@ -296,26 +309,35 @@ func _physics_process(_delta: float) -> bool:
 				marks.exit_released = not is_instance_valid(marks.exit_joint)
 				main.add_child(v)
 			if frame == 560:
-				# A load heavier than its 65 kg carrier: both stay dynamic.
+				# A 120 kg hay bale (1.5 m across: it fits the jaws) on a 65 kg carrier:
+				# both stay dynamic.
 				var light := Vehicle.new()
 				light.build({"name": "Light claw", "parts": [{"part": "seat", "pos": [0, 0, 0]}, {"part": "grabber", "pos": [0, 0, -1], "button": 1}]})
 				main.add_child(light)
 				light.global_position = Vector3(70, 2, 70)
-				var load: RigidBody3D = preload("res://world/prop_kit.gd").spawn("crate")
-				load.mass = 100.0
+				var load: RigidBody3D = preload("res://world/prop_kit.gd").spawn("hay_bale")
 				main.add_child(load)
-				load.global_position = light.to_global(light.accessories.grabbers[0].pos + Vector3(0, 0, -0.85))
+				load.global_position = light.to_global(light.accessories.grabbers[0].pos + Vector3(0, 0, -1.0))
 				marks.light = light
 				marks.load = load
 				marks.light_offset = light.to_local(load.global_position)
-				# A heavy prop nearest the jaws and a light one just beside it: the claw
-				# must skip the heavy one and hold the light one.
+				# A barrel stood up in another claw.
+				var barrel_claw := Vehicle.new()
+				barrel_claw.build({"name": "Barrel claw", "parts": [{"part": "seat", "pos": [0, 0, 0]}, {"part": "grabber", "pos": [0, 0, -1], "button": 1}]})
+				main.add_child(barrel_claw)
+				barrel_claw.global_position = Vector3(50, 2, 70)
+				var barrel: RigidBody3D = preload("res://world/prop_kit.gd").spawn("barrel")
+				main.add_child(barrel)
+				barrel.global_position = barrel_claw.to_global(barrel_claw.accessories.grabbers[0].pos + Vector3(0, 0, -0.7))
+				marks.barrel_claw = barrel_claw
+				marks.barrel = barrel
+				# A too-wide prop nearest the jaws and a crate just beside it: the claw
+				# must skip the wide one and hold the crate.
 				var mixed := Vehicle.new()
 				mixed.build({"name": "Mixed claw", "parts": [{"part": "seat", "pos": [0, 0, 0]}, {"part": "grabber", "pos": [0, 0, -1], "button": 1}]})
 				main.add_child(mixed)
 				mixed.global_position = Vector3(90, 2, 90)
-				var heavy: RigidBody3D = preload("res://world/prop_kit.gd").spawn("crate")
-				heavy.mass = 200.0
+				var heavy: RigidBody3D = _wide_bar()
 				main.add_child(heavy)
 				heavy.global_position = mixed.to_global(mixed.accessories.grabbers[0].pos + Vector3(0, 0, -0.85))
 				var small: RigidBody3D = preload("res://world/prop_kit.gd").spawn("crate")
@@ -327,8 +349,10 @@ func _physics_process(_delta: float) -> bool:
 			if frame == 562:
 				marks.light.press_button(1)
 				marks.mixed.press_button(1)
+				marks.barrel_claw.press_button(1)
 			if frame == 570:
 				marks.mixed_grabbed = marks.mixed.accessories.grabbers[0].grip_target == marks.small
+				marks.barrel_grabbed = marks.barrel_claw.accessories.grabbers[0].grip_target == marks.barrel
 			if frame > 565:
 				marks.light_error = maxf(marks.get("light_error", 0.0), marks.light.to_local(marks.load.global_position).distance_to(marks.light_offset))
 			if frame == 480:
@@ -581,6 +605,19 @@ func _physics_process(_delta: float) -> bool:
 				marks.let_go = w.state == "out"
 			if frame == FRAMES - 1:
 				marks.home = w.state == "home"
+		"drag":
+			# Tap 2: the hook shoots backwards and catches the container. Then drive away:
+			# the rope goes taut and the tractor has to haul 400 kg along the grass.
+			var w: Dictionary = v.winches[0]
+			_hold("accessory_2", frame >= 60 and frame < 64)
+			_hold("accelerate", frame > 120)
+			if frame == 110:
+				marks.latched = w.state == "latched" and w.target == crate
+				marks.crate_from = crate.global_position
+				marks.tractor_from = v.global_position
+			if frame == FRAMES - 1:
+				marks.hauled = crate.global_position.distance_to(marks.crate_from)
+				marks.driven = v.global_position.distance_to(marks.tractor_from)
 		"kick":
 			# Settle, then tap button 2 (the forward spring) to kick the crate.
 			if frame == 90:
@@ -786,13 +823,14 @@ func _check_expectations(v: Vehicle) -> void:
 			check(marks.released, "second press removed the joint")
 			check(marks.drop_drift < 0.5, "released crate stayed put (%.3f m drift)" % marks.drop_drift)
 			check(marks.left_behind > 3.0, "vehicle drove away from the crate")
-			check(marks.heavy_free and marks.slipped, "overweight prop slipped without being constrained")
+			check(marks.heavy_free and marks.slipped, "a prop too wide for the jaws slipped without being constrained")
 			check(marks.reopened, "jaws reopened after the failed grip")
 			check(marks.reset_grabbed and marks.reset_released, "upright reset released a new load")
 			check(marks.delete_grabbed and marks.deleted_released, "deleting the held prop removed its joint")
 			check(marks.exit_grabbed and marks.exit_released, "leaving the scene released the load")
-			check(marks.mixed_grabbed, "a heavy prop nearest the jaws was skipped for a lighter one")
-			check(is_instance_valid(marks.light.accessories.grabbers[0].grip_joint) and marks.light_error < 0.15, "100 kg load on 65 kg carrier stayed constrained (error %.3f m)" % marks.light_error)
+			check(marks.mixed_grabbed, "a too-wide prop nearest the jaws was skipped for a crate that fits")
+			check(marks.light.accessories.grabbers[0].grip_target == marks.load and marks.light_error < 0.15, "a 120 kg hay bale on a 65 kg carrier was grabbed and stayed constrained (error %.3f m)" % marks.light_error)
+			check(marks.barrel_grabbed, "a barrel was grabbed")
 		"hover":
 			print("climbed %.1f m, hover drift %.2f m, turned %.0f°" % [marks.climb, marks.hover_to - marks.hover_from, marks.turn])
 			check(marks.climb >= 3.0, "W lifted the drone at least 3 m (%.1f m)" % marks.climb)
@@ -811,6 +849,11 @@ func _check_expectations(v: Vehicle) -> void:
 			check(marks.held and marks.lifted >= 1.0, "holding the button lifted the crate at least 1 m (%.2f m)" % marks.lifted)
 			check(marks.let_go and marks.dropped < 0.8, "a tap let go and the crate fell back down (y %.2f)" % marks.dropped)
 			check(marks.home, "another tap brought the hook home")
+		"drag":
+			print("the tractor drove %.1f m and hauled the container %.1f m" % [marks.driven, marks.hauled])
+			check(marks.latched, "a tap shot the hook backwards and it caught the container")
+			check(marks.hauled >= 20.0, "driving away dragged the container at least 20 m (%.1f m)" % marks.hauled)
+			check(marks.driven >= 30.0, "the tractor itself kept going (%.1f m)" % marks.driven)
 		"grapple":
 			print("hook stuck %.1f m away; reeling pulled the buggy %.1f m" % [marks.gap, marks.pulled])
 			check(marks.latched, "a tap shot the hook and it stuck to the ground")
@@ -1021,3 +1064,11 @@ func _finish() -> bool:
 	print("RESULT drive %s %s: %s" % [vehicle_arg, scenario, "PASS" if failures == 0 else "FAIL (%d)" % failures])
 	quit(1 if failures > 0 else 0)
 	return true
+
+
+## A light bar 2.6 m long: too wide for the Grabber's jaws (like a container's end).
+func _wide_bar() -> RigidBody3D:
+	var bar: RigidBody3D = preload("res://world/loose_prop.gd").new()
+	bar.setup(Vector3(2.6, 0.3, 0.3), 20.0, 40.0, 0.6, MeshInstance3D.new())
+	bar.start_asleep = false
+	return bar

@@ -22,12 +22,17 @@ extends SceneTree
 ##            with it done.
 ##     ball   an autopilot pushes the giant ball into the goal (#19's chase-the-ball steering).
 ##     race   an autopilot drives the gates round the pond in order (#18) -> done.
+##     haul   the Farm Tractor: its hook (button 2, shooting backwards) catches the BOTTOM
+##            container of a 3-high Scrapyard stack and drags the stack HAUL_DISTANCE m
+##            across the yard floor without stalling, tipping or veering off.
+##     river  the Farm Tractor hooks a single Scrapyard container, hauls it up the west ramp
+##            (13 m up), over the rim and down into the river, where it floats.
 ##     charge the charging mats (#93): all five are there, on the ground. Parked on the
 ##            Garage pad with a nearly flat battery, it fills to 90% in time; reversing off
 ##            stops the charging; driving across the pad without stopping adds nothing.
 ## Exits 1 if a check fails. The island takes a second or two to build before anything moves.
 
-const SCENARIOS := ["reach", "move", "swim", "dive", "climb", "props", "farm", "hay", "ball", "race", "charge"]
+const SCENARIOS := ["reach", "move", "swim", "dive", "climb", "props", "farm", "hay", "ball", "race", "charge", "haul", "river"]
 const CHARGERS := ["garage", "farm", "harbor", "scrapyard", "airstrip"]
 const FARM_SETTLE := 60 * 4 # frames the Farm's props get to settle
 const BALL_TIME := 60.0
@@ -41,6 +46,14 @@ const CLIMB_ROUTE := [Vector2(105, -160), Vector2(320, -190), Vector2(190, -230)
 const CLIMB_TIME := 90.0
 const SHELF_HEIGHT := 54.0
 const REACH_TIME := 30.0
+# River: up the Scrapyard's west ramp, over the rim, down to the river (bed ~1 m, water 3 m).
+const RIVER_ROUTE := [Vector2(195, -45), Vector2(105, -45), Vector2(86, -32), Vector2(62, -27), Vector2(24, -22)] # north of two trees at (74, -37) and (66, -43)
+const RIVER_BOX := "Container8" # a single one at the end of the second stack
+const RIVER_TIME := 80.0
+const HAUL_STACK := "Container0" # the bottom of a 3-high stack (Container1 and 2 sit on it)
+const HAUL_GAP := 7.0 # m from the container's end to the tractor's middle
+const HAUL_TIME := 25.0 # s of pulling after the hook catches
+const HAUL_DISTANCE := 60.0 # m the bottom container must come (about 100 m: 79 m without _share_traction)
 const MOVE_TIME := 8.0
 const SWIM_TIME := 25.0 # after reaching the beach
 const DIVE_AT := Vector3(220, -0.3, 280) # the middle of the Basin, 28 m deep
@@ -109,6 +122,20 @@ func _physics_process(_delta: float) -> bool:
 			var b: Vector2 = CLIMB_ROUTE[1]
 			var yaw := atan2(-(b.x - a.x), -(b.y - a.y)) # forward is -z
 			v.global_transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(a.x, terrain.height_at(a.x, a.y) + 1.5, a.y))
+		if scenario == "river":
+			# In front of the container's west end, facing the ramp.
+			var c := _container(RIVER_BOX)
+			var along := (c.global_basis.x * Vector3(-1, 0, -1)).normalized()
+			_place(v, c.global_position + along * (3.0 + HAUL_GAP), along)
+		if scenario == "haul":
+			# Behind the stack's end, facing away along the container's length (its x),
+			# into the open yard floor.
+			var c := _container(HAUL_STACK)
+			var along := c.global_basis.x * Vector3(1, 0, 1)
+			along = along.normalized()
+			var at := c.global_position + along * (3.0 + HAUL_GAP)
+			_place(v, at, along)
+			marks.along = along
 		tasks = main.get_node("Tasks")
 		if scenario == "ball":
 			task = tasks.task("farm_ball")
@@ -124,7 +151,7 @@ func _physics_process(_delta: float) -> bool:
 		print("vehicle: %s  %.0f kg  starts at %s (ground %.1f m)%s" % [v.blueprint_name, v.mass, start, _ground(v), "  water only: beach spawn" if v.water_only() else ""])
 		if scenario == "props":
 			_props_start()
-		if scenario not in ["dive", "props", "farm", "hay", "ball", "race", "charge"]:
+		if scenario not in ["dive", "props", "farm", "hay", "ball", "race", "charge", "haul", "river"]:
 			Input.action_press("accelerate")
 		if wired_propeller and scenario == "move":
 			Input.action_press("accessory_1")
@@ -183,6 +210,12 @@ func _physics_process(_delta: float) -> bool:
 				return _finish()
 		"charge":
 			if _charge_step(v):
+				return _finish()
+		"haul":
+			if _haul_step(v):
+				return _finish()
+		"river":
+			if _river_step(v):
 				return _finish()
 		"dive":
 			if frame == FLOOD_FRAME: Input.action_press("accessory_1")
@@ -316,6 +349,84 @@ func _hay_step() -> bool:
 		var again: Node = main.get_node("Tasks").task("farm_hay")
 		check(again.done and not again.bubble.visible, "back from the garage, the hay task is still done")
 		check(not main.get_node("Tasks").task("farm_race").done, "...and the race still isn't")
+		return true
+	return false
+
+
+func _container(cname: String) -> RigidBody3D:
+	for c in main.get_tree().get_nodes_in_group("container"):
+		if c.name == cname:
+			return c
+	return null
+
+
+## Haul: tap 2 to shoot the hook back into the bottom container, then drive away
+## and drag the whole stack. True when done.
+func _haul_step(v: Vehicle) -> bool:
+	var f := frame - 2
+	var c := _container(HAUL_STACK)
+	var w: Dictionary = v.winches[0]
+	_hold("accessory_2", f >= 60 and f < 64)
+	if f == 110:
+		check(w.state == "latched" and w.target == c, "a tap shot the hook back and it caught the bottom container (%s)" % (w.target.name if w.target else w.state))
+		marks.from = c.global_position
+		marks.v_from = v.global_position
+		marks.on_top = c.global_position.y
+	if f > 110:
+		# Straight on, the way it started.
+		var ahead: Vector3 = v.global_position + marks.along * 30.0
+		_drive_at(v, Vector2(ahead.x, ahead.z), 20.0)
+		marks.most_tension = maxf(marks.get("most_tension", 0.0), w.tension)
+		if f > 110 + 120:
+			marks.slowest = minf(marks.get("slowest", INF), v.speed_kmh())
+	if f == 110 + int(HAUL_TIME * 60):
+		_hold("accelerate", false)
+		var came: float = c.global_position.distance_to(marks.from)
+		var heading := rad_to_deg(Vector2(marks.along.x, marks.along.z).angle_to(Vector2(-v.global_basis.z.x, -v.global_basis.z.z)))
+		var riders := 0
+		for n in ["Container1", "Container2"]:
+			var r := _container(n)
+			if r.global_position.distance_to(c.global_position) < 4.0 and r.global_position.y > c.global_position.y + 1.5:
+				riders += 1
+		print("hauled the stack %.1f m in %.0f s (tractor %.0f kg, rope up to %.0f N, slowest %.1f km/h after the start, %d still riding on top, heading off by %.0f deg)" % [
+			came, HAUL_TIME, v.mass, marks.most_tension, marks.slowest, riders, heading])
+		check(came >= HAUL_DISTANCE, "dragged the bottom container at least %.0f m (%.1f m)" % [HAUL_DISTANCE, came])
+		check(marks.slowest > 10.0, "never bogged down: kept above 10 km/h once moving (%.1f km/h)" % marks.slowest)
+		check(min_upright > 0.9, "stayed level, no tipping back (min upright %.2f)" % min_upright)
+		check(absf(heading) < 20.0, "pulled straight: heading within 20 deg (%.0f deg)" % heading)
+		return true
+	return false
+
+
+## River: hook the container, then drive the route; done when it floats in the river.
+func _river_step(v: Vehicle) -> bool:
+	var f := frame - 2
+	var c := _container(RIVER_BOX)
+	var w: Dictionary = v.winches[0]
+	_hold("accessory_2", f >= 60 and f < 64)
+	if f == 110:
+		check(w.state == "latched" and w.target == c, "a tap shot the hook back and it caught the container (%s)" % (w.target.name if w.target else w.state))
+	if f <= 110:
+		return false
+	var at := Vector2(v.global_position.x, v.global_position.z)
+	if at.distance_to(RIVER_ROUTE[waypoint - 1]) < 8.0 and waypoint < RIVER_ROUTE.size():
+		print("        waypoint %d at %.1f s, %.1f m up" % [waypoint, frame / 60.0, v.global_position.y])
+		waypoint += 1
+	_drive_at(v, RIVER_ROUTE[waypoint - 1], 18.0)
+	marks.highest = maxf(marks.get("highest", -INF), c.global_position.y)
+	var depth := -INF
+	for water in main.get_tree().get_nodes_in_group("water"):
+		if water.name != "Sea":
+			depth = maxf(depth, water.depth_at(c.global_position + Vector3(0, -1.3, 0)))
+	if depth > 0.6 and absf(c.linear_velocity.y) < 0.5:
+		marks.floated = marks.get("floated", 0) + 1
+	var t := f / 60.0
+	if marks.get("floated", 0) >= 60 or t > RIVER_TIME:
+		_hold("accelerate", false)
+		print("container at %s, its bottom %.1f m under the river; it went up to %.1f m; %.0f s" % [c.global_position, depth, marks.highest, t])
+		check(marks.highest > 14.0, "hauled the container up the ramp over the rim (%.1f m up)" % marks.highest)
+		check(marks.get("floated", 0) >= 60, "...and down into the river, where it floats (within %.0f s)" % RIVER_TIME)
+		check(min_upright > 0.6, "the tractor stayed upright (min %.2f)" % min_upright)
 		return true
 	return false
 

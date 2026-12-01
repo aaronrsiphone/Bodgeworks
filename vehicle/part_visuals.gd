@@ -429,6 +429,10 @@ static func _tractor_cab(b: Baker, color: Color) -> void:
 		b.cyl(0.06, 0.07, lamp, Vector3(x, 1.71, 1.1), Vector3.UP, 0.015, 10, "glow") # work lamps
 	# Rear: a drawbar block where the Tow Hitch fits.
 	b.rbox(Vector3(0.5, 0.22, 0.3), Kit.GREY, Vector3(mid, -0.35, 2.45), 0.05)
+	# The hook mount (parts.json "mounts": hook) in the middle of the back, so a
+	# Grappling Hook pulls straight and doesn't twist the tractor round.
+	b.rbox(Vector3(0.9, 0.9, 0.1), Kit.GREY, Vector3(mid, 0.35, 2.5), 0.04)
+	b.hardpoint(Vector3(mid, 0.35, 2.55), Vector3.BACK, 0.36)
 	b.pop()
 
 

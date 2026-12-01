@@ -134,7 +134,7 @@ A big part starts at the cell you click and goes right, up and back from there (
 - **Tap** again to let go, and tap once more to bring the hook home.
 - A winch can only pull so hard. If something is too heavy, it just won't come up. Try a bigger vehicle, or two winches!
 
-**Grabber:** fit the grey claw to your vehicle and wire it to 1, 2 or 3. Drive its open jaws up to a loose prop, then tap the button to hold it. Tap again to let go. You can use it anywhere, without a mission. A single prop over 100 kg makes the jaws shudder and slip open; lighter props still weigh down your vehicle, so a small vehicle can tip. R, changing vehicles with Tab, returning to the garage, and rebuilding the vehicle after a Detacher fires all let go of the load.
+**Grabber:** fit the grey claw to your vehicle and wire it to 1, 2 or 3. Drive its open jaws up to a loose prop, then tap the button to hold it. Tap again to let go. You can use it anywhere, without a mission. It holds anything that fits between its jaws, however heavy: crates, barrels, hay bales, a big battery. Something too wide for the jaws (a shipping container) makes them shudder and slip open. Heavy loads still weigh down your vehicle, so a small vehicle can tip. R, changing vehicles with Tab, returning to the garage, and rebuilding the vehicle after a Detacher fires all let go of the load.
 
 The jaws grab the nearest prop that is light enough. A prop that is too heavy is skipped, so a lighter one in the jaws still gets picked up; the jaws only shudder and slip open if everything in them is too heavy. The limit checks the grabbed prop's own mass; things resting on it are separate bodies, so their weight is not included in that check. Their contacts still affect the vehicle's balance.
 
@@ -153,7 +153,7 @@ The garage has three tyre sizes. They always point forward; use mirror mode to f
 
 The axle sits in the middle of the wheel's grid space. Leave the whole space clear when building. Big tyres reach over curbs and bumps, and have more grip; they weigh more too. They use the same motor force and gearing as small wheels. Each wheel tunes its suspension for its own travel, so mixing front and rear sizes works.
 
-Load **Farm Tractor** for big rear tyres, small steering wheels, a yellow cab with its own motor and battery, and a tow hitch. The cab's heavy chassis keeps the weight low. Wire a **Tow Hitch** to a button and press to detach anything attached through it, just like a Detacher. The starter's hitch is on button 1.
+Load **Farm Tractor** for big rear tyres, small steering wheels, a yellow cab with its own strong motor and battery, and a tow hitch. It's heavy (about a tonne), and much of that is its iron bonnet at the front, so it doesn't tip back or lose its steering when it pulls. On the back of the cab, in the middle, is a **Grappling Hook** (button 2): drive up with your back to a shipping container, tap 2 to shoot the hook into it, then drive away. The tractor drags even the bottom container out of a stack of three, and it can haul one up the Scrapyard ramp and down into the river. Tap 2 again to let go. The cab has a diff lock: when the light front tyres can't grip, their push goes to the big rear tyres, so they do the pulling. Wire a **Tow Hitch** to a button and press to detach anything attached through it, just like a Detacher. The starter's hitch is on button 1.
 
 Load **Dumper** for four huge tyres and a tipping tray: hold 1 to lift the tray, release to lower it. The **Crane** now rides on Big Wheels too.
 

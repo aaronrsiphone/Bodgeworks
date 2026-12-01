@@ -2,7 +2,7 @@ extends RefCounted
 ## Accessories: the parts wired to the accessory buttons (1/2/3), and what they do.
 ##   spring  -> kick the ground or a crate
 ##   winch   -> let a hook out on a rope, grab things, reel them in
-##   grabber -> toggle a rigid grip on loose props; heavy things slip out
+##   grabber -> toggle a rigid grip on loose props; things too wide for the jaws slip out
 ##   ballast -> flood a tank to sink, blow it to come up
 ##   hinge   -> swing parts joined through it: hold the button to lift, let go to
 ##              come back down (an unwired hinge swings freely)
@@ -564,7 +564,7 @@ func _activate_grabber(p: Dictionary) -> void:
 	# Prefer the nearest object if several touch the jaws.
 	var at := query.transform.origin
 	hits.sort_custom(func(a, b): return a.collider.global_position.distance_squared_to(at) < b.collider.global_position.distance_squared_to(at))
-	var too_heavy := false
+	var too_big := false
 	for hit in hits:
 		var target = hit.collider
 		if not target is RigidBody3D or not target.is_in_group("prop") or target.freeze:
@@ -572,19 +572,25 @@ func _activate_grabber(p: Dictionary) -> void:
 		# Slide the fingers out around the load, so closing doesn't hide them
 		# inside a wide crate. Measure colliders in the claw's own directions.
 		var frame := body.global_transform * Transform3D(p.basis, p.pos)
-		var half_width := 0.0
+		var half_width := 0.0 # how far out from the claw's middle its sides are
+		var across := AABB() # its size across the jaws (x), however off-centre it sits
+		var first := true
 		for child in target.get_children():
 			if child is CollisionShape3D and child.shape != null:
 				var box: AABB = (frame.affine_inverse() * child.global_transform) * child.shape.get_debug_mesh().get_aabb()
 				half_width = maxf(half_width, maxf(absf(box.position.x), absf(box.end.x)))
-		if target.mass > float(g.get("max_mass", 100)):
-			# Too heavy: skip it and try the next prop in the jaws. Only if nothing
-			# lighter is there do we show the failed grip (after the loop).
-			if not too_heavy:
-				p.grip_span = maxf(0.32, half_width + 0.26)
-			too_heavy = true
+				across = box if first else across.merge(box)
+				first = false
+		# The jaws close on anything that fits between them, however heavy (a hay
+		# bale, a big battery). Too wide to fit (a container): skip it and try the
+		# next prop in the jaws. Only if nothing else fits do we show the failed grip.
+		var open_width := float(g.get("open_width", 1.8))
+		if across.size.x > open_width:
+			if not too_big:
+				p.grip_span = open_width / 2.0 + 0.26
+			too_big = true
 			continue
-		p.grip_span = maxf(0.32, half_width + 0.26)
+		p.grip_span = clampf(half_width + 0.26, 0.32, open_width / 2.0 + 0.26)
 		var joint := Generic6DOFJoint3D.new()
 		joint.name = "GrabJoint"
 		body.add_child(joint)
@@ -604,7 +610,7 @@ func _activate_grabber(p: Dictionary) -> void:
 		body.sleeping = false
 		target.sleeping = false
 		return
-	if too_heavy:
+	if too_big:
 		# Close, shudder, then open: a visible failed grip, never a hidden no-op.
 		p.slip_left = float(g.get("slip_time", 0.55))
 
