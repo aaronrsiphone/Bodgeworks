@@ -140,18 +140,7 @@ static func _static_look(b: Baker, id: String, def: Dictionary, color: Color) ->
 		b.hardpoint(Vector3(0, 0, -0.44), Vector3.FORWARD, 0.32)
 		return
 	if id == "tractor_cab":
-		b.rbox(Vector3(1.95, 0.5, 2.95), color, Vector3(0.5, -0.2, 1), 0.09)
-		b.rbox(Vector3(1.5, 0.75, 1.25), color, Vector3(0.5, 0.35, 0.1), 0.1)
-		b.rbox(Vector3(1.25, 0.5, 0.08), Kit.DARK, Vector3(0.5, 0.35, -0.54), 0.025)
-		for x in [-0.3, 1.3]:
-			for z in [1.0, 2.3]:
-				b.rbox(Vector3(0.12, 1.5, 0.12), Kit.GREY, Vector3(x, 0.65, z), 0.035)
-		b.rbox(Vector3(1.95, 0.18, 1.8), color, Vector3(0.5, 1.42, 1.65), 0.06)
-		b.rbox(Vector3(0.75, 0.15, 0.65), Kit.RED, Vector3(0.5, 0.2, 1.55), 0.06)
-		b.rbox(Vector3(0.75, 0.6, 0.15), Kit.RED, Vector3(0.5, 0.5, 1.85), 0.06)
-		b.cyl(0.08, 0.9, Kit.GREY, Vector3(1.1, 0.8, 0.1), Vector3.UP, 0.02, 10)
-		for x in [-0.2, 1.2]:
-			b.cyl(0.12, 0.08, Kit.CREAM, Vector3(x, 0.45, -0.57), Vector3.FORWARD, 0.02, 10)
+		_tractor_cab(b, color)
 		return
 	if id == "tow_hitch":
 		b.rbox(Vector3(0.26, 0.24, 0.98), color, Vector3.ZERO, 0.05)
@@ -385,6 +374,54 @@ static func _plain(b: Baker, def: Dictionary, color: Color) -> void:
 	b.rbox(size, color, bx.offset, 0.07)
 	for c in _corners(0.36):
 		b.bolt(bx.offset + Vector3(c.x * size.x, size.y, c.y * size.z) / 2.0 * 0.9 + Vector3(0, 0.02, 0), Vector3.UP, 0.035)
+
+
+## The Farm Tractor's body, drawn in the cab part's own frame (x middle 0.5, the
+## front is -Z). Front to back: a bumper and weight, a long narrow bonnet with a
+## grille, lamps and an exhaust, then a glazed cab with a cream roof over the big
+## rear tyres. Axle beams run out to the tyres so they look bolted on. Looks only:
+## the colliders come from "shape" in parts.json and are unchanged.
+static func _tractor_cab(b: Baker, color: Color) -> void:
+	var lamp := Color(1.0, 0.95, 0.7)
+	var mid := 0.5 # the part's middle, in x
+	# Chassis rail and axles, dark steel so the yellow body stands out.
+	b.rbox(Vector3(0.5, 0.2, 2.6), Kit.DARK, Vector3(mid, -0.3, 1.2), 0.04)
+	b.cyl(0.13, 2.65, Kit.GREY, Vector3(mid, 0.0, 0.0), Vector3.RIGHT, 0.03, 12) # front axle
+	b.cyl(0.17, 2.65, Kit.GREY, Vector3(mid, 0.5, 1.5), Vector3.RIGHT, 0.03, 12) # rear axle
+	# Front weight and bumper.
+	b.rbox(Vector3(1.1, 0.2, 0.18), Kit.GREY, Vector3(mid, -0.12, -0.55), 0.05)
+	# Bonnet: a long, narrow, softly rounded box, with a lower nose.
+	b.rbox(Vector3(1.0, 0.8, 1.35), color, Vector3(mid, 0.2, 0.2), 0.14)
+	b.rbox(Vector3(0.86, 0.2, 1.2), color.lightened(0.12), Vector3(mid, 0.64, 0.22), 0.09)
+	# Grille on the nose: a dark panel with four cream bars.
+	b.rbox(Vector3(0.74, 0.42, 0.06), Kit.DARK, Vector3(mid, 0.22, -0.49), 0.02)
+	for i in 4:
+		b.rbox(Vector3(0.06, 0.34, 0.05), Kit.CREAM, Vector3(mid - 0.27 + i * 0.18, 0.22, -0.53), 0.015)
+	# Lamps (they glow) and a cream stripe down each flank.
+	for x in [mid - 0.42, mid + 0.42]:
+		b.cyl(0.1, 0.07, lamp, Vector3(x, 0.45, -0.52), Vector3.FORWARD, 0.02, 12, "glow")
+		b.rbox(Vector3(0.04, 0.08, 1.2), Kit.CREAM, Vector3(x + signf(x - mid) * 0.02, 0.15, 0.22), 0.015)
+	# Exhaust stack and air intake on the bonnet.
+	b.cyl(0.055, 0.6, Kit.STEEL, Vector3(mid + 0.32, 1.05, 0.0), Vector3.UP, 0.02, 10)
+	b.cyl(0.085, 0.06, Kit.DARK, Vector3(mid + 0.32, 1.36, 0.0), Vector3.UP, 0.02, 10)
+	# Cab floor, steps up the sides.
+	b.rbox(Vector3(1.8, 0.14, 1.5), Kit.DARK, Vector3(mid, 0.12, 1.75), 0.04)
+	for x in [mid - 0.95, mid + 0.95]:
+		b.rbox(Vector3(0.18, 0.06, 0.5), Kit.GREY, Vector3(x, -0.02, 1.4), 0.02)
+	# Cab: seat and wheel inside, glass all round, four yellow posts, cream roof.
+	b.rbox(Vector3(0.62, 0.14, 0.55), Kit.RED, Vector3(mid, 0.28, 1.95), 0.05)
+	b.rbox(Vector3(0.62, 0.55, 0.12), Kit.RED, Vector3(mid, 0.6, 2.2), 0.05)
+	b.cyl(0.2, 0.05, Kit.DARK, Vector3(mid, 0.62, 1.38), Vector3(0, 0.6, -0.8).normalized(), 0.015, 14) # steering wheel
+	b.cyl(0.03, 0.4, Kit.GREY, Vector3(mid, 0.45, 1.3), Vector3(0, 0.6, -0.8).normalized(), 0.01, 8)
+	b.box(Vector3(1.62, 0.95, 1.4), Color(0.7, 0.85, 1.0), Vector3(mid, 0.68, 1.75), Basis.IDENTITY, "glass")
+	for x in [mid - 0.8, mid + 0.8]:
+		for z in [1.05, 2.45]:
+			b.rbox(Vector3(0.1, 1.2, 0.1), color, Vector3(x, 0.72, z), 0.03)
+	b.rbox(Vector3(1.8, 0.1, 1.7), Kit.CREAM, Vector3(mid, 1.34, 1.75), 0.05)
+	for x in [mid - 0.55, mid + 0.55]:
+		b.cyl(0.06, 0.07, lamp, Vector3(x, 1.43, 1.1), Vector3.UP, 0.015, 10, "glow") # work lamps
+	# Rear: a drawbar block where the Tow Hitch fits.
+	b.rbox(Vector3(0.5, 0.22, 0.3), Kit.DARK, Vector3(mid, -0.1, 2.4), 0.05)
 
 
 ## A wheel: a tyre with chunky tread, a yellow hub and bolts. Its axle runs along X.
