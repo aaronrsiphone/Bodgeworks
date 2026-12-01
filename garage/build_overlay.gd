@@ -238,7 +238,7 @@ func _is_tippy(compiled: Array, com: Vector3) -> bool:
 	var n := 0
 	for p in compiled:
 		if p.def.has("wheel"):
-			var pos: Vector3 = p.pos
+			var pos: Vector3 = p.pos + PartCatalog.wheel_origin(p.def)
 			lo = lo.min(pos)
 			hi = hi.max(pos)
 			ground = minf(ground, pos.y - float(p.def.wheel.radius))

@@ -141,19 +141,21 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 		var mine: bool = p.body == main
 		if def.has("wheel"):
 			var w: Dictionary = def.wheel
+			var axle: Vector3 = p.pos + PartCatalog.wheel_origin(def)
 			var wheel := {
 				"id": p.id,
 				"def": def,
 				"button": p.button, # 0 = drives with W/S; 1-3 = drives only while that button is held
 				"command": 0.0, # -1..1, what it's told to do this tick
 				"drive": 0.0, # its share of the engine push this tick (N)
-				"pos": p.pos,
-					"body": p.body, # the rigid body this wheel hangs from
+				"pos": axle,
+				"body": p.body, # the rigid body this wheel hangs from
 				"driven": mine, # on the main island: W/S, the brake and steering reach it
 				"radius": float(w.radius),
 				"travel": float(w.travel),
 				"grip": float(w.get("grip", 1.0)),
-				"steers": mine and p.pos.z < com.z - 0.1, # wheels in front of the middle steer
+				"curb_probes": w.get("curb_probes", []),
+				"steers": mine and axle.z < com.z - 0.1, # wheels in front of the middle steer
 				"visual": p.visual,
 				"spin": 0.0,
 				"grounded": false,
@@ -210,14 +212,79 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 		by_body[w.body].append(w)
 	for b in by_body:
 		var group: Array = by_body[b]
-		var load_per_wheel: float = b.mass * GRAVITY / group.size()
-		var travel: float = group[0].travel
-		var spring := load_per_wheel / (travel * 0.45)
-		var damper := 2.0 * 0.5 * sqrt(spring * b.mass / group.size())
+		# Only vehicles that mix tyre sizes (a tractor) get load-based springs; a set of
+		# matching wheels keeps its equal springs, so every older vehicle drives as before.
+		var mixed := false
 		for w in group:
-			w.spring = spring
-			w.damper = damper
+			if not is_equal_approx(w.travel, group[0].travel):
+				mixed = true
+		var shares: Array = _wheel_loads(group, b.center_of_mass) if mixed else _equal_loads(group.size())
+		for i in group.size():
+			var w: Dictionary = group[i]
+			# Each wheel's spring is sized for the weight IT carries (mixed tyres: from
+			# where the centre of mass sits between them), so every wheel sags by 45% of
+			# its own travel and the body sits level. Equal springs let the wheels
+			# nearest the weight squat: a tractor with its weight over the back leaned back.
+			var load: float = shares[i] * b.mass * GRAVITY
+			w.spring = load / (w.travel * 0.45)
+			w.damper = sqrt(w.spring * b.mass * shares[i])
 			w.peers = group.size()
+
+
+static func _equal_loads(n: int) -> Array:
+	var shares: Array = []
+	shares.resize(n)
+	shares.fill(1.0 / n)
+	return shares
+
+
+## How much of the weight each wheel carries (fractions that add up to 1), from where
+## the centre of mass is between them. Starts from an equal share and moves weight
+## towards the wheels nearest the centre of mass, the smallest change that balances
+## the vehicle. With the centre of mass in the middle of the wheels everything is an
+## equal share, so ordinary vehicles don't change.
+static func _wheel_loads(group: Array, com: Vector3) -> Array:
+	var n := group.size()
+	var shares: Array = []
+	shares.resize(n)
+	shares.fill(1.0 / n)
+	if n < 2:
+		return shares
+	var mx := 0.0
+	var mz := 0.0
+	for w in group:
+		mx += w.pos.x
+		mz += w.pos.z
+	mx /= n
+	mz /= n
+	var sxx := 0.0
+	var sxz := 0.0
+	var szz := 0.0
+	for w in group:
+		sxx += (w.pos.x - mx) * (w.pos.x - mx)
+		sxz += (w.pos.x - mx) * (w.pos.z - mz)
+		szz += (w.pos.z - mz) * (w.pos.z - mz)
+	var det := sxx * szz - sxz * sxz
+	var ex := com.x - mx
+	var ez := com.z - mz
+	var a := 0.0
+	var c := 0.0
+	if det > 0.01 * maxf(sxx * szz, 0.0001):
+		a = (ex * szz - ez * sxz) / det
+		c = (ez * sxx - ex * sxz) / det
+	elif sxx > 0.01:
+		a = ex / sxx # wheels all in one line across: only side to side
+	elif szz > 0.01:
+		c = ez / szz # wheels all in one line along: only front to back
+	var total := 0.0
+	for i in n:
+		var w: Dictionary = group[i]
+		# Never let a wheel carry (almost) nothing, or its spring would be silly soft.
+		shares[i] = maxf(1.0 / n + a * (w.pos.x - mx) + c * (w.pos.z - mz), 0.25 / n)
+		total += shares[i]
+	for i in n:
+		shares[i] /= total
+	return shares
 
 
 ## True for a boat that can't move on land: no wheels, and every propeller is a water
@@ -631,7 +698,29 @@ func _wheel_ray(w: Dictionary) -> Dictionary:
 	var reach: float = 0.5 + w.radius + w.travel
 	var query := PhysicsRayQueryParameters3D.create(from, from - up * reach)
 	query.collision_mask = LAYER_WORLD # wheels ride on the ground, never on crates
-	var hit := body.get_world_3d().direct_space_state.intersect_ray(query)
+	var space := body.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(query)
+	if not w.curb_probes.is_empty():
+		# Sample the circular tyre's leading and trailing edge as well as its
+		# centre. A vertical axle ray alone cannot see a curb until too late.
+		# The circle's sag keeps flat-ground ride height the same at every sample.
+		var best: float = (from - hit.position).dot(up) - 0.5 if not hit.is_empty() else INF
+		var fwd := (-body.global_basis.z).rotated(up, _steer_angle if w.steers else 0.0)
+		for share in w.curb_probes:
+			var offset: float = clampf(float(share), -0.99, 0.99) * w.radius
+			var below: float = sqrt(w.radius * w.radius - offset * offset)
+			query.from = from + fwd * offset
+			query.to = query.from - up * (0.5 + below + w.travel)
+			var edge := space.intersect_ray(query)
+			if edge.is_empty():
+				continue
+			var distance: float = (query.from - edge.position).dot(up) - 0.5 + w.radius - below
+			if distance < best:
+				best = distance
+				hit = edge
+		if not hit.is_empty():
+			hit["suspension_distance"] = best
+
 	w.hit = hit
 	w.ray_from = from
 	return hit
@@ -653,7 +742,7 @@ func _apply_wheels(v: Node, delta: float) -> void:
 		var from: Vector3 = w.ray_from
 		var dist_from_mount: float = w.radius + w.travel
 		if w.grounded:
-			dist_from_mount = from.distance_to(hit.position) - 0.5
+			dist_from_mount = hit.get("suspension_distance", (from - hit.position).dot(up) - 0.5)
 			var contact: Vector3 = hit.position
 			var normal: Vector3 = hit.normal
 			var point_vel := body.linear_velocity + body.angular_velocity.cross(contact - com_global)
@@ -685,6 +774,8 @@ func _apply_wheels(v: Node, delta: float) -> void:
 			tyre = tyre.limit_length(load * w.grip)
 			# Push at axle height, not the ground, so the car doesn't wheelie or tip so easily.
 			var axle: Vector3 = contact + normal * w.radius
+			if not w.curb_probes.is_empty():
+				axle = body.to_global(w.pos) - up * (dist_from_mount - w.radius)
 			body.apply_force(tyre, axle - body.global_position)
 
 			w.spin -= v_long / w.radius * delta

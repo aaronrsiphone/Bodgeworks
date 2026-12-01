@@ -223,6 +223,34 @@ func _process(_delta: float) -> bool:
 	if frame == 190:
 		check(garage.parts.size() == 1 and not _has(Vector3i(0, 0, 0)), "right clicking the beam's far end removed the whole beam")
 		PartCatalog.parts().erase("zz_test_beam")
+		for id in ["big_wheel", "huge_wheel"]:
+			garage.clear()
+			garage.place(Vector3i.ZERO, "seat")
+			garage.mirror_x2 = 0
+			garage.mirror_on = true
+			garage._select(id)
+			check(garage.build_at(Vector3i(1, 0, 0)), "%s places as a mirrored pair" % id)
+			var twin: Dictionary = garage.mirror_of(id, Vector3i(1, 0, 0), 0)
+			check(garage.parts.size() == 3 and garage.part_at(twin.cell).get("part") == id, "%s pair fills both sides of the seat" % id)
+			var mine: Array = PartCatalog.cells(PartCatalog.get_part(id), Vector3i(1, 0, 0), 0)
+			var theirs: Array = PartCatalog.cells(PartCatalog.get_part(id), twin.cell, 0)
+			check(mine.all(func(c): return theirs.has(garage.mirror_cell(c))), "%s mirrors every footprint cell" % id)
+			garage._select("block")
+			check(garage.why_not(Vector3i(1, 1, 1)) != "", "%s blocks placement inside its upper footprint" % id)
+			garage._select(id)
+			check(PartCatalog.rot_count(PartCatalog.get_part(id)) == 1, "%s stays at rot 0" % id)
+		garage.mirror_on = false
+		# A starter must be editable using the same floor/slot rules as a new build.
+		garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/dumper.json"))
+		var wheels: Array = garage.parts.filter(func(p): return p.part == "huge_wheel").duplicate(true)
+		var count: int = garage.parts.size()
+		for wheel in wheels:
+			garage.remove_at(wheel.cell)
+			check(garage.parts.size() == count - 1, "removing Dumper wheel at %s keeps the rest attached" % wheel.cell)
+			garage._select("huge_wheel")
+			check(garage.why_not(wheel.cell) == "", "Dumper wheel at %s is legal above the garage floor" % wheel.cell)
+			check(garage.build_at(wheel.cell) and garage.parts.size() == count, "Dumper wheel at %s can be refitted" % wheel.cell)
+
 		step_at_ms = Time.get_ticks_msec()
 	if step > LAST_STEP:
 		# The last step pressed Start (test drive): wait for the test map to load.
@@ -485,8 +513,19 @@ func _check_helpers() -> void:
 	var arrow: Node3D = o._arrows.get_child(o._arrows.get_child_count() - 1)
 	check(o.info.arrows == 1, "an air propeller gets a thrust arrow")
 	check((arrow.basis * Vector3.UP).is_equal_approx(Vector3.FORWARD), "...pointing forwards, the way it pushes (%s)" % (arrow.basis * Vector3.UP))
-	garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/crane.json"))
-	check(o.info.tippy and _status_says("Tippy"), "the nose-heavy Crane is tippy, and the status pictures say so")
+	var crane := PartCatalog.load_blueprint("res://data/blueprints/crane.json")
+	garage._load_blueprint(crane)
+	check(not o.info.tippy, "the Crane's bigger tyres give it a stable base")
+	# Keep the original warning regression: go-kart tyres under the same boom.
+	var small_crane: Dictionary = crane.duplicate(true)
+	for p in small_crane.parts:
+		if p.part == "big_wheel":
+			p.part = "wheel"
+			p.pos[2] += 1
+	garage._load_blueprint(small_crane)
+	check(o.info.tippy and _status_says("Tippy"), "the small-tyre Crane is tippy, and the status pictures say so")
+	garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/tractor.json"))
+	check(not o.info.tippy, "the tractor's heavy chassis keeps its weight low")
 	garage._load_blueprint({"name": "empty", "parts": []})
 	check(not o._com.visible, "no ball when there's nothing built")
 

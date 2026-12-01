@@ -426,11 +426,14 @@ static func _add_to_body(p: Dictionary, body: RigidBody3D, nodes: Array) -> void
 	var def: Dictionary = p.def
 	if def.has("wheel"):
 		# Wheels touch the ground with rays (ForceModel), not collision boxes.
-		var visual := PartVisuals.create(p.id, def)
-		visual.position = p.pos
-		body.add_child(visual)
-		p["visual"] = visual
-		nodes.append(visual)
+		var anchor := PartVisuals.create(p.id, def)
+		var tyre: Node3D = anchor.get_node("Tyre")
+		anchor.remove_child(tyre)
+		anchor.free()
+		body.add_child(tyre)
+		tyre.position = p.pos + PartCatalog.wheel_origin(def)
+		p["visual"] = tyre # animates in body coordinates, around its axle
+		nodes.append(tyre)
 		return
 
 	# One collision box per box in the part's shape (a whole cell if it has no shape).

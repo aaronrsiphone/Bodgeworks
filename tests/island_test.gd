@@ -176,7 +176,7 @@ func _physics_process(_delta: float) -> bool:
 				check(task.done, "pushed the giant ball into the goal within %.0f s (%s)" % [BALL_TIME, "%.1f s" % t if task.done else "ball at %s" % ball.global_position])
 				return _finish()
 		"race":
-			_drive_at(v, _race_target(), 30.0)
+			_drive_at(v, _race_target(), 18.0 if vehicle_arg == "tractor" else 30.0)
 			if task.done or t > RACE_TIME:
 				check(task.done, "drove through all %d gates in order within %.0f s (%s)" % [task.need, RACE_TIME, "%.1f s" % t if task.done else "passed %d" % task.count])
 				check(min_upright > 0.5, "didn't flip on the way round (min upright %.2f)" % min_upright)
