@@ -64,7 +64,7 @@ world/test_map.tscn      driving level: CSG ground (pond pit 4.4 m deep + boat r
                          Pond (Water), crate stacks, Spawn, PondSpawn (boats start here), ChaseCamera, HUD
 world/island.tscn        the open world (#74/#75): reuses main.gd; Terrain node (terrain.gd), Town (town.gd), Tasks (tasks.gd), Dock (CSG quay,
                          jetty), Bridge over the river, Spawn by the Garage (facing south to the beach), PondSpawn in the
-                         sea off the beach (water-only boats); fog 0.0001, camera far 4000, shadows 150 m
+                         sea off the beach (water-only boats); fog 0.0001, camera far 4000, shadows 120 m in 2 cascades
 world/terrain.gd         island ground from a greyscale PNG (no class_name: preload it): reads data/island.json, builds one
                          HeightMapShape3D (layer world; square picture, scaled by metres_per_pixel), a mesh in 64x64 chunks
                          with vertex colours (height bands, patches, steep = rock), the Water nodes from the JSON, invisible
