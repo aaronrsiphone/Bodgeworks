@@ -136,7 +136,7 @@ A big part starts at the cell you click and goes right, up and back from there (
 
 **Grabber:** fit the grey claw to your vehicle and wire it to 1, 2 or 3. Drive its open jaws up to a loose prop, then tap the button to hold it. Tap again to let go. You can use it anywhere, without a mission. A single prop over 100 kg makes the jaws shudder and slip open; lighter props still weigh down your vehicle, so a small vehicle can tip. R, changing vehicles with Tab, returning to the garage, and rebuilding the vehicle after a Detacher fires all let go of the load.
 
-The jaws try the nearest prop first. If it is too heavy, move it aside or approach from another angle to reach a lighter one. The limit checks the grabbed prop's own mass; things resting on it are separate bodies, so their weight is not included in that check. Their contacts still affect the vehicle's balance.
+The jaws grab the nearest prop that is light enough. A prop that is too heavy is skipped, so a lighter one in the jaws still gets picked up; the jaws only shudder and slip open if everything in them is too heavy. The limit checks the grabbed prop's own mass; things resting on it are separate bodies, so their weight is not included in that check. Their contacts still affect the vehicle's balance.
 
 ![The grabber's open jaws](images/grabber_open.png)
 ![The grabber holding a crate](images/grabber_closed.png)

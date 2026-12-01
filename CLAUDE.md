@@ -328,7 +328,7 @@ Gotchas:
 - **New `class_name` scripts break other people's checkouts** until Godot rescans: names live in `.godot/global_script_class_cache.cfg` (not in git), and running the game without the editor (`godot --path .`) never rebuilds it, so a script using the new name fails to compile (the garage showed only its floor). `run_all.sh` imports first, so tests won't catch this. In anything the main game loads, reach new scripts with `const X := preload("res://...")`, and inside the script itself use `new()`, not `MyClass.new()`. (The fix for an existing checkout is opening the editor once, or `godot --headless --path . --import`.)
 - `docs/.gdignore` keeps Godot from importing docs images. Commit the generated `*.uid` and `*.import` files.
 
-Grabber regression: `tests/drive_test.gd -- grabber_buggy grab` picks up a crate, carries it, releases it and reverses away; rejects a 200 kg load with a visible slip; verifies R, deleted cargo and leaving the scene remove the joint, plus a 100 kg load on a 65 kg carrier. `grabber.max_mass`, `reach` and `slip_time` live in `data/parts.json`.
+Grabber regression: `tests/drive_test.gd -- grabber_buggy grab` picks up a crate, carries it, releases it and reverses away; rejects a 200 kg load with a visible slip; skips a heavy prop nearest the jaws for a lighter one beside it; verifies R, deleted cargo and leaving the scene remove the joint, plus a 100 kg load on a 65 kg carrier. `grabber.max_mass`, `reach` and `slip_time` live in `data/parts.json`.
 
 ## Visual review
 

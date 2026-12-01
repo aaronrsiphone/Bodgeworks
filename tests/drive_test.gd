@@ -308,7 +308,27 @@ func _physics_process(_delta: float) -> bool:
 				marks.light = light
 				marks.load = load
 				marks.light_offset = light.to_local(load.global_position)
-			if frame == 562: marks.light.press_button(1)
+				# A heavy prop nearest the jaws and a light one just beside it: the claw
+				# must skip the heavy one and hold the light one.
+				var mixed := Vehicle.new()
+				mixed.build({"name": "Mixed claw", "parts": [{"part": "seat", "pos": [0, 0, 0]}, {"part": "grabber", "pos": [0, 0, -1], "button": 1}]})
+				main.add_child(mixed)
+				mixed.global_position = Vector3(90, 2, 90)
+				var heavy: RigidBody3D = preload("res://world/prop_kit.gd").spawn("crate")
+				heavy.mass = 200.0
+				main.add_child(heavy)
+				heavy.global_position = mixed.to_global(mixed.accessories.grabbers[0].pos + Vector3(0, 0, -0.85))
+				var small: RigidBody3D = preload("res://world/prop_kit.gd").spawn("crate")
+				small.mass = 20.0
+				main.add_child(small)
+				small.global_position = heavy.global_position + mixed.global_basis.x * 0.93
+				marks.mixed = mixed
+				marks.small = small
+			if frame == 562:
+				marks.light.press_button(1)
+				marks.mixed.press_button(1)
+			if frame == 570:
+				marks.mixed_grabbed = marks.mixed.accessories.grabbers[0].grip_target == marks.small
 			if frame > 565:
 				marks.light_error = maxf(marks.get("light_error", 0.0), marks.light.to_local(marks.load.global_position).distance_to(marks.light_offset))
 			if frame == 480:
@@ -770,6 +790,7 @@ func _check_expectations(v: Vehicle) -> void:
 			check(marks.reset_grabbed and marks.reset_released, "upright reset released a new load")
 			check(marks.delete_grabbed and marks.deleted_released, "deleting the held prop removed its joint")
 			check(marks.exit_grabbed and marks.exit_released, "leaving the scene released the load")
+			check(marks.mixed_grabbed, "a heavy prop nearest the jaws was skipped for a lighter one")
 			check(is_instance_valid(marks.light.accessories.grabbers[0].grip_joint) and marks.light_error < 0.15, "100 kg load on 65 kg carrier stayed constrained (error %.3f m)" % marks.light_error)
 		"hover":
 			print("climbed %.1f m, hover drift %.2f m, turned %.0f°" % [marks.climb, marks.hover_to - marks.hover_from, marks.turn])
