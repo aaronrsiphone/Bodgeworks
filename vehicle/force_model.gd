@@ -154,6 +154,7 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 				"radius": float(w.radius),
 				"travel": float(w.travel),
 				"grip": float(w.get("grip", 1.0)),
+				"curb_probes": w.get("curb_probes", []),
 				"steers": mine and axle.z < com.z - 0.1, # wheels in front of the middle steer
 				"visual": p.visual,
 				"spin": 0.0,
@@ -633,14 +634,14 @@ func _wheel_ray(w: Dictionary) -> Dictionary:
 	query.collision_mask = LAYER_WORLD # wheels ride on the ground, never on crates
 	var space := body.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(query)
-	if w.radius > 0.5:
+	if not w.curb_probes.is_empty():
 		# Sample the circular tyre's leading and trailing edge as well as its
 		# centre. A vertical axle ray alone cannot see a curb until too late.
 		# The circle's sag keeps flat-ground ride height the same at every sample.
-		var best: float = from.distance_to(hit.position) - 0.5 if not hit.is_empty() else INF
+		var best: float = (from - hit.position).dot(up) - 0.5 if not hit.is_empty() else INF
 		var fwd := (-body.global_basis.z).rotated(up, _steer_angle if w.steers else 0.0)
-		for share in [-0.8, -0.45, 0.45, 0.8]:
-			var offset: float = share * w.radius
+		for share in w.curb_probes:
+			var offset: float = clampf(float(share), -0.99, 0.99) * w.radius
 			var below: float = sqrt(w.radius * w.radius - offset * offset)
 			query.from = from + fwd * offset
 			query.to = query.from - up * (0.5 + below + w.travel)
@@ -675,7 +676,7 @@ func _apply_wheels(v: Node, delta: float) -> void:
 		var from: Vector3 = w.ray_from
 		var dist_from_mount: float = w.radius + w.travel
 		if w.grounded:
-			dist_from_mount = hit.get("suspension_distance", from.distance_to(hit.position) - 0.5)
+			dist_from_mount = hit.get("suspension_distance", (from - hit.position).dot(up) - 0.5)
 			var contact: Vector3 = hit.position
 			var normal: Vector3 = hit.normal
 			var point_vel := body.linear_velocity + body.angular_velocity.cross(contact - com_global)
@@ -707,7 +708,7 @@ func _apply_wheels(v: Node, delta: float) -> void:
 			tyre = tyre.limit_length(load * w.grip)
 			# Push at axle height, not the ground, so the car doesn't wheelie or tip so easily.
 			var axle: Vector3 = contact + normal * w.radius
-			if w.radius > 0.5:
+			if not w.curb_probes.is_empty():
 				axle = body.to_global(w.pos) - up * (dist_from_mount - w.radius)
 			body.apply_force(tyre, axle - body.global_position)
 

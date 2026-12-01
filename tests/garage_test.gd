@@ -240,6 +240,16 @@ func _process(_delta: float) -> bool:
 			garage._select(id)
 			check(PartCatalog.rot_count(PartCatalog.get_part(id)) == 1, "%s stays at rot 0" % id)
 		garage.mirror_on = false
+		# A starter must be editable using the same floor/slot rules as a new build.
+		garage._load_blueprint(PartCatalog.load_blueprint("res://data/blueprints/dumper.json"))
+		var wheels: Array = garage.parts.filter(func(p): return p.part == "huge_wheel").duplicate(true)
+		var count: int = garage.parts.size()
+		for wheel in wheels:
+			garage.remove_at(wheel.cell)
+			check(garage.parts.size() == count - 1, "removing Dumper wheel at %s keeps the rest attached" % wheel.cell)
+			garage._select("huge_wheel")
+			check(garage.why_not(wheel.cell) == "", "Dumper wheel at %s is legal above the garage floor" % wheel.cell)
+			check(garage.build_at(wheel.cell) and garage.parts.size() == count, "Dumper wheel at %s can be refitted" % wheel.cell)
 
 		step_at_ms = Time.get_ticks_msec()
 	if step > LAST_STEP:

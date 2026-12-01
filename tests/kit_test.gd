@@ -218,6 +218,7 @@ func _test_parts() -> void:
 		var big: bool = def.has("footprint") or def.has("mounts") or def.get("mount_only", false)
 		check(not meshes.is_empty(), "%s: has a look" % id)
 		if not big or def.has("wheel"):
+			# These are ceilings with room for detail tweaks, not exact mesh counts.
 			var budget := 6500 if def.has("wheel") and big else PART_BUDGET
 			check(tris < budget, "%s: %d triangles (budget %d)" % [id, tris, budget])
 		if def.has("thrust"):

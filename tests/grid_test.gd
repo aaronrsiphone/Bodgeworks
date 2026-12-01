@@ -266,6 +266,8 @@ func _test_blueprints() -> void:
 				placed.append(PartCatalog.placed_from_entry(entry))
 			var attached := PartCatalog.main_group(placed).size()
 			check(attached == placed.size(), "%s: all %d parts are attached (%d)" % [file, placed.size(), attached])
+			if dir == "res://data/blueprints":
+				check(placed.all(func(p): return PartCatalog.cells(PartCatalog.get_part(p.part), p.cell, p.rot).all(func(c): return c.y >= 0)), "%s: every starter cell is above the garage floor" % file)
 			# No two parts in the same slot (e.g. two blocks in one cell).
 			var taken := {}
 			var clash := ""
