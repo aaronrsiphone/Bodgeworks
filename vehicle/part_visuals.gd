@@ -76,6 +76,18 @@ static func create(id: String, def: Dictionary) -> Node3D:
 		_bake(coil, key + " coil", func(b: Baker) -> void: _coil(b, color))
 		var foot := Kit.group("Foot", root, Vector3(0, 0, -0.38))
 		_bake(foot, key + " foot", func(b: Baker) -> void: _foot(b))
+	elif def.has("grabber"):
+		for side in [-1, 1]:
+			var slide := Kit.group("SlideLeft" if side < 0 else "SlideRight", root, Vector3(side * 0.32, 0, 0.18))
+			slide.scale.x = 0.01
+			_bake(slide, key + " slide %d" % side, func(b: Baker) -> void:
+				b.rbox(Vector3(1, 0.16, 0.16), Kit.STEEL, Vector3(side * 0.5, 0, 0), 0.025, Basis.IDENTITY, 1))
+			var jaw := Kit.group("JawLeft" if side < 0 else "JawRight", root, Vector3(side * 0.32, 0, 0.18))
+			jaw.rotation.y = side * -0.4
+			_bake(jaw, key + " jaw %d" % side, func(b: Baker) -> void:
+				b.rbox(Vector3(0.18, 0.35, 0.62), color, Vector3(0, 0, -0.28), 0.05)
+				b.rbox(Vector3(0.3, 0.35, 0.18), color, Vector3(-side * 0.08, 0, -0.59), 0.05)
+				b.rbox(Vector3(0.08, 0.25, 0.16), Kit.DARK, Vector3(-side * 0.22, 0, -0.59), 0.02))
 	elif def.has("winch"):
 		var grapple := float(def.winch.get("shoot_speed", 0)) > 0.0
 		var drum := Kit.group("Drum", root, Vector3(0, -0.05, 0.2 if grapple else 0.08))
@@ -100,6 +112,13 @@ static func _bake(parent: Node3D, key: String, make: Callable) -> void:
 static func _static_look(b: Baker, id: String, def: Dictionary, color: Color) -> void:
 	if def.has("wheel"):
 		_wheel(b, float(def.wheel.get("radius", 0.45)), color)
+		return
+	if def.has("grabber"):
+		b.rbox(Vector3(0.95, 0.55, 0.3), color, Vector3(0, 0, 0.35), 0.08)
+		b.hardpoint(Vector3(0, 0, 0.51), Vector3.BACK, 0.42)
+		for side in [-1, 1]:
+			b.cyl(0.16, 0.62, Kit.YELLOW, Vector3(side * 0.32, 0, 0.18), Vector3.UP, 0.03, 10)
+			b.bolt(Vector3(side * 0.32, 0.32, 0.18), Vector3.UP, 0.07)
 		return
 	if def.has("winch"):
 		_winch(b, float(def.winch.get("shoot_speed", 0)) > 0.0)

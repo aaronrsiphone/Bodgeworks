@@ -2,6 +2,7 @@ extends RefCounted
 ## Accessories: the parts wired to the accessory buttons (1/2/3), and what they do.
 ##   spring  -> kick the ground or a crate
 ##   winch   -> let a hook out on a rope, grab things, reel them in
+##   grabber -> toggle a rigid grip on loose props; heavy things slip out
 ##   ballast -> flood a tank to sink, blow it to come up
 ##   hinge   -> swing parts joined through it: hold the button to lift, let go to
 ##              come back down (an unwired hinge swings freely)
@@ -33,6 +34,7 @@ const HINGE_GAIN := 30.0
 ## Accessory buttons: button number (1-3) -> the parts wired to it.
 var buttons := {}
 var winches: Array[Dictionary] = [] # winch and grappling hook parts (see "winches" below)
+var grabbers: Array[Dictionary] = []
 var springs: Array[Dictionary] = []
 var ballasts: Array[Dictionary] = []
 var hinges: Array[Dictionary] = [] # motorized ones (wired to a button)
@@ -46,6 +48,8 @@ var _v: Node # the Vehicle: held buttons, battery charge, bodies, splitting
 ## (hooks, ropes), so the Vehicle can free them when it recompiles.
 func setup(v: Node, parts: Array[Dictionary]) -> Array:
 	_v = v
+	release_grabbers()
+	grabbers = []
 	buttons = {}
 	winches = []
 	springs = []
@@ -62,6 +66,13 @@ func setup(v: Node, parts: Array[Dictionary]) -> Array:
 			p["cooldown_left"] = 0.0 # seconds until it can kick again
 			p["kick_time"] = 99.0 # seconds since it last kicked (drives the animation)
 			springs.append(p)
+		if def.has("grabber"):
+			p["grip_joint"] = null
+			p["grip_target"] = null
+			p["grip_close"] = 0.0
+			p["grip_span"] = 0.32
+			p["slip_left"] = 0.0
+			grabbers.append(p)
 		if def.has("ballast"):
 			ballasts.append(p)
 		if def.has("winch"):
@@ -111,6 +122,7 @@ func step(delta: float) -> void:
 	_pressed.clear()
 	for p in springs:
 		_animate_spring(p, delta)
+	_run_grabbers(delta)
 	_run_winches(delta)
 	_run_ballast(delta)
 	_run_hinges(delta)
@@ -442,6 +454,7 @@ func _try_latch(p: Dictionary, anchor: Vector3) -> void:
 ## Park every hook on its part (pressing R: flipping upright would yank whatever
 ## the rope is holding).
 func stow_all() -> void:
+	release_grabbers()
 	for p in winches:
 		_stow(p)
 
@@ -526,3 +539,103 @@ func update_looks() -> void:
 			rope.visible = false
 			continue
 		rope.global_transform = Transform3D(Kit.align_y(span) * Basis.from_scale(Vector3(1, span.length(), 1)), (from + to) * 0.5)
+
+
+# --- grabbers -----------------------------------------------------------------
+
+## A press grabs only a loose prop inside the jaws. The joint keeps the pose it
+## already has: no snapping or teleporting, and the vehicle feels the load.
+func _activate_grabber(p: Dictionary) -> void:
+	if is_instance_valid(p.grip_joint) or p.slip_left > 0.0:
+		_release_grabber(p)
+		return
+	var body: RigidBody3D = p.body
+	var g: Dictionary = p.def.grabber
+	var reach := float(g.get("reach", 0.75))
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.95, 0.7, reach)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = body.global_transform * Transform3D(p.basis, p.pos) \
+		* Transform3D(Basis.IDENTITY, Vector3(0, 0, -reach / 2.0))
+	query.collision_mask = LAYER_PROPS
+	query.exclude = _all_vehicle_rids(body)
+	var hits := body.get_world_3d().direct_space_state.intersect_shape(query, 32)
+	# Prefer the nearest object if several touch the jaws.
+	var at := query.transform.origin
+	hits.sort_custom(func(a, b): return a.collider.global_position.distance_squared_to(at) < b.collider.global_position.distance_squared_to(at))
+	var too_heavy := false
+	for hit in hits:
+		var target = hit.collider
+		if not target is RigidBody3D or not target.is_in_group("prop") or target.freeze:
+			continue
+		# Slide the fingers out around the load, so closing doesn't hide them
+		# inside a wide crate. Measure colliders in the claw's own directions.
+		var frame := body.global_transform * Transform3D(p.basis, p.pos)
+		var half_width := 0.0
+		for child in target.get_children():
+			if child is CollisionShape3D and child.shape != null:
+				var box: AABB = (frame.affine_inverse() * child.global_transform) * child.shape.get_debug_mesh().get_aabb()
+				half_width = maxf(half_width, maxf(absf(box.position.x), absf(box.end.x)))
+		if target.mass > float(g.get("max_mass", 100)):
+			# Too heavy: skip it and try the next prop in the jaws. Only if nothing
+			# lighter is there do we show the failed grip (after the loop).
+			if not too_heavy:
+				p.grip_span = maxf(0.32, half_width + 0.26)
+			too_heavy = true
+			continue
+		p.grip_span = maxf(0.32, half_width + 0.26)
+		var joint := Generic6DOFJoint3D.new()
+		joint.name = "GrabJoint"
+		body.add_child(joint)
+		joint.global_transform = query.transform
+		# Lock all six axes. Both bodies remain dynamic; Jolt solves their weight.
+		joint.set_flag_x(Generic6DOFJoint3D.FLAG_ENABLE_LINEAR_LIMIT, true)
+		joint.set_flag_x(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_LIMIT, true)
+		joint.set_flag_y(Generic6DOFJoint3D.FLAG_ENABLE_LINEAR_LIMIT, true)
+		joint.set_flag_y(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_LIMIT, true)
+		joint.set_flag_z(Generic6DOFJoint3D.FLAG_ENABLE_LINEAR_LIMIT, true)
+		joint.set_flag_z(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_LIMIT, true)
+		joint.node_a = joint.get_path_to(body)
+		joint.node_b = joint.get_path_to(target)
+		joint.exclude_nodes_from_collision = true
+		p.grip_joint = joint
+		p.grip_target = target
+		body.sleeping = false
+		target.sleeping = false
+		return
+	if too_heavy:
+		# Close, shudder, then open: a visible failed grip, never a hidden no-op.
+		p.slip_left = float(g.get("slip_time", 0.55))
+
+
+func _release_grabber(p: Dictionary) -> void:
+	if is_instance_valid(p.grip_joint):
+		p.grip_joint.free() # remove the constraint before a reset moves either body
+	if is_instance_valid(p.grip_target):
+		p.grip_target.sleeping = false
+	p.grip_joint = null
+	p.grip_target = null
+	p.slip_left = 0.0
+
+
+## Remove external constraints before a reset, rebuild or leaving the world.
+func release_grabbers() -> void:
+	for p in grabbers:
+		_release_grabber(p)
+
+
+func _run_grabbers(delta: float) -> void:
+	for p in grabbers:
+		if is_instance_valid(p.grip_joint) and not is_instance_valid(p.grip_target):
+			_release_grabber(p)
+		p.slip_left = maxf(0.0, p.slip_left - delta)
+		var closed: bool = is_instance_valid(p.grip_joint) or p.slip_left > 0.0
+		p.grip_close = move_toward(p.grip_close, 1.0 if closed else 0.0, delta * 8.0)
+		for side in [-1, 1]:
+			var jaw: Node3D = p.root.get_node("JawLeft" if side < 0 else "JawRight")
+			var shake := sin(p.slip_left * 65.0) * 0.12 if p.slip_left > 0.0 else 0.0
+			var slide: Node3D = p.root.get_node("SlideLeft" if side < 0 else "SlideRight")
+			slide.scale.x = maxf(0.01, (p.grip_span - 0.32) * p.grip_close)
+			jaw.position.x = side * lerpf(0.32, p.grip_span, p.grip_close)
+			jaw.rotation.y = side * (lerpf(-0.4, 0.0, p.grip_close) + shake)

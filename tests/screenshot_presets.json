@@ -598,6 +598,26 @@
       "scene": "res://world/island.tscn",
       "camera": {"position": [-395, 20, 120], "look_at": [-420, 5, 55]},
       "seconds": 0.3
+    },
+    {
+      "name": "grabber_open",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://tests/blueprints/grabber_buggy.json",
+      "vehicle": {"position": [90, 1, 90], "yaw": 0},
+      "camera": {"position": [87, 2.5, 85], "look_at": [90, 0.65, 88.9], "fov": 42},
+      "action": "grabber",
+      "closed": false,
+      "seconds": 1.5
+    },
+    {
+      "name": "grabber_closed",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://tests/blueprints/grabber_buggy.json",
+      "vehicle": {"position": [90, 1, 90], "yaw": 0},
+      "camera": {"position": [87, 2.5, 85], "look_at": [90, 0.65, 88.9], "fov": 42},
+      "action": "grabber",
+      "closed": true,
+      "seconds": 1.5
     }
   ]
 }

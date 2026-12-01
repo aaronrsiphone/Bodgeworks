@@ -62,6 +62,7 @@ DRIVE_SCENARIOS=(
 	"tipper flip"
 	"buggy flip"
 	"tractor detach"
+	"grabber_buggy grab"
 )
 
 # The island (world/island.tscn): every starter blueprint has to get about.

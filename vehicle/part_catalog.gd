@@ -8,7 +8,7 @@ const SAVE_DIR := "user://blueprints"
 
 ## Behaviours that do something when you press an accessory button (1/2/3).
 ## A new one needs an entry here plus an _activate_<name>() function in accessories.gd.
-const BUTTON_BEHAVIOURS := ["spring", "winch", "ballast", "detacher"]
+const BUTTON_BEHAVIOURS := ["spring", "winch", "ballast", "detacher", "grabber"]
 ## Behaviours that can be wired to a button and then run only WHILE it's held
 ## (full power), instead of with W/S. E.g. wire a drone's lift propellers to
 ## button 1: hold 1 to fly up, and W/S/A/D tilt them to fly around. A hinge is a

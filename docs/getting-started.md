@@ -65,7 +65,7 @@ Rules: parts must touch the vehicle (really touch: a block floating above a thin
 - A speedometer with an orange bar: motor power for its weight. Longer bar = faster.
 - A battery with a green bar: how long the battery lasts.
 - A part with a **red cross** over it: you need one! (No seat, no electric motor, or nothing to make it move.)
-- The push button with a red **?**: a spring, winch, grappling hook or ballast tank isn't wired to a button yet.
+- The push button with a red **?**: a spring, winch, grappling hook, grabber or ballast tank isn't wired to a button yet.
 - Blocks with a red number: that many parts aren't touching the vehicle (from an older save), so they'll fall off when you drive.
 - A car leaning over with a red **!**: it's **tippy**. Its weight is high up, or the wheels are close together for how high it is, so it may fall over. Spread the wheels out, or build lower.
 
@@ -133,6 +133,13 @@ A big part starts at the cell you click and goes right, up and back from there (
 - **Hold** the button to reel in. That lifts what's on the hook, or pulls your vehicle towards it.
 - **Tap** again to let go, and tap once more to bring the hook home.
 - A winch can only pull so hard. If something is too heavy, it just won't come up. Try a bigger vehicle, or two winches!
+
+**Grabber:** fit the grey claw to your vehicle and wire it to 1, 2 or 3. Drive its open jaws up to a loose prop, then tap the button to hold it. Tap again to let go. You can use it anywhere, without a mission. A single prop over 100 kg makes the jaws shudder and slip open; lighter props still weigh down your vehicle, so a small vehicle can tip. R, changing vehicles with Tab, returning to the garage, and rebuilding the vehicle after a Detacher fires all let go of the load.
+
+The jaws grab the nearest prop that is light enough. A prop that is too heavy is skipped, so a lighter one in the jaws still gets picked up; the jaws only shudder and slip open if everything in them is too heavy. The limit checks the grabbed prop's own mass; things resting on it are separate bodies, so their weight is not included in that check. Their contacts still affect the vehicle's balance.
+
+![The grabber's open jaws](images/grabber_open.png)
+![The grabber holding a crate](images/grabber_closed.png)
 
 **Ballast:** press a button to make something sink, press it again to make it float.
 - Wire a **Submarine Hull** to a button. Press it and water flows into its ballast tanks: the sub gets heavy and dives. Press it again and the water is blown out, so it floats back up. Filling and emptying take a couple of seconds.
