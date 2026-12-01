@@ -26,6 +26,12 @@ var xf := Transform3D.IDENTITY
 var auto_metal := true
 ## How many triangles have been added (for budgets and tests).
 var triangles := 0
+## Cut the bake into square tiles this many metres wide (0 = one mesh per finish,
+## for parts and props). The town uses tiles: one mesh covering the whole island
+## can never be skipped, so the GPU drew ALL of it every frame, and again for
+## every shadow layer. With tiles it only draws the ones the camera (or the
+## sun's shadow) can see. A shape goes in the tile where its middle is.
+var tile_size := 0.0
 
 var _stack: Array[Transform3D] = []
 var _verts := {} # finish -> PackedVector3Array
@@ -234,7 +240,7 @@ func add_cached(key: String, make: Callable, t: Transform3D, color: Color, finis
 	var nb := full.basis.inverse().transposed()
 	var verts: PackedVector3Array = src[0]
 	var norms: PackedVector3Array = src[1]
-	var f := _finish(color, finish)
+	var f := _bucket(_finish(color, finish), full.origin)
 	var v: PackedVector3Array = _verts[f]
 	var n: PackedVector3Array = _norms[f]
 	var c: PackedColorArray = _cols[f]
@@ -255,7 +261,7 @@ func add_mesh(mesh: ArrayMesh, color: Color, t := Transform3D.IDENTITY, finish :
 ## Turns everything added so far into meshes: {finish: ArrayMesh}, skipping empty ones.
 func commit() -> Dictionary:
 	var out := {}
-	for f in FINISHES:
+	for f: String in _verts:
 		var v: PackedVector3Array = _verts[f]
 		if v.is_empty():
 			continue
@@ -268,25 +274,35 @@ func commit() -> Dictionary:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		# The material lives on the mesh, not as an override, so the garage can
 		# paint a part red (remove mode) and clear it again.
-		mesh.surface_set_material(0, material(f))
+		mesh.surface_set_material(0, material(finish_of(f)))
 		out[f] = mesh
 	return out
 
 
-## Adds the baked meshes to `parent` as MeshInstance3D nodes (one per finish).
-static func instance(parent: Node3D, meshes: Dictionary, shadows := true) -> void:
+## Adds the baked meshes to `parent` as MeshInstance3D nodes (one per finish,
+## or per finish and tile). `hide_beyond` > 0: each mesh disappears when the
+## camera is further than that many metres away (for little things like bushes).
+static func instance(parent: Node3D, meshes: Dictionary, shadows := true, hide_beyond := 0.0) -> void:
 	for f: String in meshes:
 		var mi := MeshInstance3D.new()
-		mi.name = f.capitalize()
+		mi.name = f.capitalize().replace("@", "_").replace(",", "_")
 		mi.mesh = meshes[f]
-		if f == "glow" or not shadows:
+		if finish_of(f) == "glow" or not shadows:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if hide_beyond > 0.0:
+			mi.visibility_range_end = hide_beyond
+			mi.visibility_range_end_margin = hide_beyond * 0.1
 		parent.add_child(mi)
 
 
 ## commit() and instance() in one go.
-func build(parent: Node3D, shadows := true) -> void:
-	instance(parent, commit(), shadows)
+func build(parent: Node3D, shadows := true, hide_beyond := 0.0) -> void:
+	instance(parent, commit(), shadows, hide_beyond)
+
+
+## The finish of a commit() key ("paint", or "paint@3,-2" for a tile).
+static func finish_of(key: String) -> String:
+	return key.get_slice("@", 0)
 
 
 ## The shared material for each finish. Colours come from the vertices, so every
@@ -324,7 +340,21 @@ func _finish(color: Color, finish: String) -> String:
 	return "paint"
 
 
+## Which list a shape goes in: its finish, plus its tile when tile_size is set.
+## `at` is the shape's middle (or first corner) in the Baker's world.
+func _bucket(f: String, at: Vector3) -> String:
+	if tile_size <= 0.0:
+		return f
+	var key := "%s@%d,%d" % [f, floori(at.x / tile_size), floori(at.z / tile_size)]
+	if not _verts.has(key):
+		_verts[key] = PackedVector3Array()
+		_norms[key] = PackedVector3Array()
+		_cols[key] = PackedColorArray()
+	return key
+
+
 func _put(f: String, verts: Array, norms: Array, color: Color) -> void:
+	f = _bucket(f, xf * (verts[0] as Vector3))
 	for i in verts.size():
 		_verts[f].append(xf * (verts[i] as Vector3))
 		_norms[f].append((xf.basis * (norms[i] as Vector3)).normalized())
@@ -333,6 +363,9 @@ func _put(f: String, verts: Array, norms: Array, color: Color) -> void:
 
 
 func _put_colors(f: String, verts: Array, norms: Array, cols: Array) -> void:
+	if verts.is_empty():
+		return
+	f = _bucket(f, xf * (verts[0] as Vector3))
 	for i in verts.size():
 		_verts[f].append(xf * (verts[i] as Vector3))
 		_norms[f].append((xf.basis * (norms[i] as Vector3)).normalized())
@@ -341,6 +374,9 @@ func _put_colors(f: String, verts: Array, norms: Array, cols: Array) -> void:
 
 
 func _put_colors_world(f: String, verts: Array, norms: Array, cols: Array) -> void:
+	if verts.is_empty():
+		return
+	f = _bucket(f, verts[0])
 	for i in verts.size():
 		_verts[f].append(verts[i])
 		_norms[f].append(norms[i])

@@ -64,7 +64,7 @@ world/test_map.tscn      driving level: CSG ground (pond pit 4.4 m deep + boat r
                          Pond (Water), crate stacks, Spawn, PondSpawn (boats start here), ChaseCamera, HUD
 world/island.tscn        the open world (#74/#75): reuses main.gd; Terrain node (terrain.gd), Town (town.gd), Tasks (tasks.gd), Dock (CSG quay,
                          jetty), Bridge over the river, Spawn by the Garage (facing south to the beach), PondSpawn in the
-                         sea off the beach (water-only boats); fog 0.0001, camera far 4000, shadows 150 m
+                         sea off the beach (water-only boats); fog 0.0001, camera far 4000, shadows 120 m in 2 cascades
 world/terrain.gd         island ground from a greyscale PNG (no class_name: preload it): reads data/island.json, builds one
                          HeightMapShape3D (layer world; square picture, scaled by metres_per_pixel), a mesh in 64x64 chunks
                          with vertex colours (height bands, patches, steep = rock), the Water nodes from the JSON, invisible
@@ -128,7 +128,7 @@ world/nature_kit.gd      THE NATURE KIT (no class_name): tree (+ birch), pine, p
 data/nature.json         plant numbers: colours (shade, sun), sizes, crown balls, pine layers, palm fronds, bush/rock count+seed
 kit/baker.gd             THE BAKER (no class_name): shape toolbox shared by parts, buildings and plants: box, rbox, cyl, cone,
                          lathe, blob, slab, tri/quad/poly, bolt, socket, hardpoint; push()/pop() frames; shapes go into
-                         one list per finish (paint, metal, glass, glow; greys -> metal unless auto_metal = false), commit()
+                         one list per finish (and per tile_size square when set: the town, see Performance) (paint, metal, glass, glow; greys -> metal unless auto_metal = false), commit()
                          = one ArrayMesh each with vertex colours and the material ON THE MESH (not material_override,
                          so the garage's red highlight can be cleared); meshes made by add_cached() are cached by key
 data/town.json           town layout: roads (points or loop; "dirt": true), lamp spacing, buildings (type = a template, center,
@@ -374,6 +374,15 @@ The look from `docs/concept-art/`, built in GDScript (no Blender: the cloud sand
 - Check new parts with `tests/screenshot.gd -- res://showcase/showcase.tscn <dir>`.
 
 The in-game parts (`PartVisuals`), buildings and plants are drawn with `kit/baker.gd` in the same language; `docs/design-language.md` is the guide. Use the Baker (not one MeshInstance per shape) for anything that appears many times: it bakes to one mesh per finish.
+
+## Performance (slow graphics cards)
+
+The island stuttered on a GeForce 940MX (directional shadows, depth pre-pass and opaque pass). `tests/render_probe.gd` (not a test: run under xvfb like the screenshots) prints the triangles, objects and draw calls in the visible and shadow passes from four camera spots. The fixes and what they did (shadow triangles were ~1.8M per frame from every spot, visible 550k-770k):
+- **The town is tiled** (`Baker.tile_size`, `tile_size` 64 in town.json): a shape goes into a mesh per finish AND per 64 m tile, by where its middle is (`Baker._bucket`; commit() keys are `"paint@3,-2"`, `Baker.finish_of()` gets the finish back; tile_size 0 = the old one mesh per finish, for parts and props). One mesh over the whole island could never be culled, so all 406k triangles went into the pre-pass, the opaque pass and each of the 4 shadow cascades every frame.
+- **Details** (bushes, crops) are baked by a second Baker into `Town/Details`: no shadows, `visibility_range_end` = `detail_distance` (160 m). Rocks stay in the main bake (they mark the mountains from afar).
+- **The terrain casts no shadow** (it still receives them) and has **LODs**: each chunk's ArrayMesh carries index lists for every 2nd/4th/8th/16th point (`LOD_STEPS`), keyed by its worst height error in metres (`_lod_error`), so Godot swaps when that error is under `rendering/mesh_lod/lod_change/threshold_pixels` (2 px). Every chunk hangs a `SKIRT` (3 m) round its edge so a fine chunk next to a coarse one shows no slits.
+- **The sun** has 2 shadow cascades (was 4) out to 120 m (was 150).
+- Result: shadows 9k-133k triangles, visible 136k-468k (spawn view 618k -> 174k). Screenshots matched except far bushes.
 
 ## Performance (the Farm, #24)
 

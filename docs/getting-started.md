@@ -316,6 +316,7 @@ The types are **templates** in `data/buildings.json`: `house`, `cottage`, `shop`
 - **Loose containers:** `"loose": true` on a `containers` line makes them things you can push, tow and lift, like the Scrapyard's. How heavy they are and how well they float are `mass` and `buoyancy` in the `containers` template.
 - **Charging mats:** a `charger` line is a charging mat. Copy one and move its `center` (pick flat ground). How big it is (`size`, metres), its colours, how fast it charges (`rate`, charge per second) and how slowly you must be going to count as parked (`max_speed`, metres per second) are in the `charger` template in `data/buildings.json`. Put one of those words on a mat's line to change just that one.
 - **Bridges:** a `bridge` line is a wooden bridge: `size` is its width and length, `face` is where it leads, and `ground` is the height of its deck (the height of the banks).
+- **Slow graphics card?** The town is cut into square tiles (`tile_size`, metres) so the computer only draws the ones you can see. Bushes and crops have no shadow and vanish past `detail_distance` metres: make it smaller if the island stutters, bigger if you miss them.
 
 The Farm is in `data/town.json` too:
 

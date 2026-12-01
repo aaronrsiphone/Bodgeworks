@@ -34,7 +34,8 @@ const FENCE_HEIGHT := 1.2
 
 var settings := {}
 var terrain: Node
-var _baker: Baker # every shape in the town goes in here
+var _baker: Baker # every shape in the town goes in here...
+var _detail: Baker # ...except little things (bushes, crops): no shadows, hidden far away
 var _body: StaticBody3D
 var _road_lines: Array[PackedVector2Array] = [] # road centre lines, to keep trees off them
 var _road_boxes: Array[Rect2] = [] # ...and a box round each, to skip far-away roads quickly
@@ -52,6 +53,10 @@ func _ready() -> void:
 	var started := Time.get_ticks_msec()
 	_baker = Baker.new()
 	_baker.auto_metal = false # a grey roof is paint, not metal
+	_baker.tile_size = float(settings.get("tile_size", 64.0))
+	_detail = Baker.new()
+	_detail.auto_metal = false
+	_detail.tile_size = _baker.tile_size
 	_body = StaticBody3D.new()
 	_body.name = "Colliders"
 	_body.collision_layer = LAYER_WORLD
@@ -285,7 +290,7 @@ func _field(f: Dictionary) -> void:
 		var z := -size.y / 2.0 + gap / 2.0
 		while z < size.y / 2.0:
 			var p: Vector2 = at.call(Vector2(x, z))
-			NatureKit.crop(_baker, Vector3(p.x, _ground(p.x, p.y) + 0.05, p.y), kind, hash(p))
+			NatureKit.crop(_detail, Vector3(p.x, _ground(p.x, p.y) + 0.05, p.y), kind, hash(p))
 			z += gap
 		x += row_gap
 	# The fence, a metre outside the soil, open at the gate.
@@ -477,7 +482,7 @@ func _undergrowth() -> void:
 		var h := _ground(p.x, p.y)
 		if h < 1.5 or h > 55.0 or _slope(p) > 0.5 or not _clear(p, h, 2.5):
 			continue
-		NatureKit.bush(_baker, Vector3(p.x, h - 0.15, p.y), rng.randf_range(cfg.bush.size[0], cfg.bush.size[1]), hash(p))
+		NatureKit.bush(_detail, Vector3(p.x, h - 0.15, p.y), rng.randf_range(cfg.bush.size[0], cfg.bush.size[1]), hash(p))
 		_counts.bushes += 1
 	rng.seed = int(cfg.rock.seed)
 	want = int(cfg.rock.count)
@@ -514,6 +519,14 @@ func _collider(shape: BoxShape3D, box_size: Vector3, xf: Transform3D) -> void:
 # --- baking it into meshes ------------------------------------------------------
 
 ## Bakes the meshes and adds them. Returns how many triangles the town has.
+## Both Bakers cut the town into tiles (see Baker.tile_size), so the graphics
+## card only draws the tiles in view. The little things cast no shadow (a bush's
+## shadow is tiny but costs as much to draw as the bush) and vanish past
+## detail_distance, where you couldn't see them anyway.
 func _finish() -> int:
 	_baker.build(self)
-	return _baker.triangles
+	var details := Node3D.new()
+	details.name = "Details"
+	add_child(details)
+	_detail.build(details, false, float(settings.get("detail_distance", 160.0)))
+	return _baker.triangles + _detail.triangles

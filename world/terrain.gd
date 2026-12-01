@@ -17,6 +17,13 @@ extends Node3D
 const WATER_SCRIPT := preload("res://world/water.gd")
 const LAYER_WORLD := 1
 const CHUNK := 64 # squares per mesh chunk, each way
+## Far-away chunks are drawn with fewer triangles: every 2nd, 4th, 8th, 16th point.
+## Godot picks the coarsest one whose mistake (how far its ground is from the real
+## heights) would look smaller than a pixel from where the camera is.
+const LOD_STEPS := [2, 4, 8, 16]
+## Each chunk hangs a short wall ("skirt") this many metres down round its edge,
+## so you can't see slits of sky where a fine chunk meets a coarse one.
+const SKIRT := 3.0
 const WALL_HEIGHT := 60.0 # the edge walls reach this high above the sea
 const OUTER_SEA := 8000.0 # metres: the sea floor (and the sea in island.json) goes out this far, to the horizon
 
@@ -172,31 +179,132 @@ func _add_mesh() -> void:
 			var verts := PackedVector3Array()
 			var norms := PackedVector3Array()
 			var cols := PackedColorArray()
-			var idx := PackedInt32Array()
 			for z in range(cz, cz + nz):
 				for x in range(cx, cx + nx):
 					var i := z * size + x
 					verts.append(Vector3(x * metres_per_pixel - half, heights[i], z * metres_per_pixel - half))
 					norms.append(normals[i])
 					cols.append(colors[i])
-			for z in nz - 1:
-				for x in nx - 1:
-					var a := z * nx + x
-					# Two triangles per square, wound so their fronts face up.
-					idx.append_array([a, a + 1, a + nx, a + 1, a + nx + 1, a + nx])
+			# The skirt: a copy of every edge point, SKIRT metres lower.
+			var edges := _chunk_edges(nx, nz)
+			var skirt := {} # grid point -> its lowered copy
+			for edge: PackedInt32Array in edges:
+				for a in edge:
+					if not skirt.has(a):
+						skirt[a] = verts.size()
+						verts.append(verts[a] - Vector3(0, SKIRT, 0))
+						norms.append(norms[a])
+						cols.append(cols[a])
 			var arrays := []
 			arrays.resize(Mesh.ARRAY_MAX)
 			arrays[Mesh.ARRAY_VERTEX] = verts
 			arrays[Mesh.ARRAY_NORMAL] = norms
 			arrays[Mesh.ARRAY_COLOR] = cols
-			arrays[Mesh.ARRAY_INDEX] = idx
+			arrays[Mesh.ARRAY_INDEX] = _chunk_indices(verts, nx, nz, 1, edges, skirt)
+			var lods := {}
+			var last_error := 0.0
+			for step: int in LOD_STEPS:
+				if step >= nx - 1 or step >= nz - 1:
+					break
+				# Never smaller than the finer level's, so the levels stay in order.
+				last_error = maxf(_lod_error(verts, nx, nz, step), last_error + 0.01)
+				lods[last_error] = _chunk_indices(verts, nx, nz, step, edges, skirt)
 			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
 			var inst := MeshInstance3D.new()
 			inst.name = "Chunk_%d_%d" % [cx / CHUNK, cz / CHUNK]
 			inst.mesh = mesh
 			inst.material_override = mat
+			# The ground catches shadows but doesn't throw them. Its gentle hills
+			# hardly shade anything, and drawing ~130k ground triangles into every
+			# shadow layer was most of the island's shadow cost on small graphics cards.
+			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(inst)
+
+
+## Which points of a chunk's grid are kept at a detail level: every `step`-th,
+## and always the last one, so neighbouring chunks share their edge points.
+static func _lod_points(n: int, step: int) -> PackedInt32Array:
+	var out := PackedInt32Array(range(0, n - 1, step))
+	out.append(n - 1)
+	return out
+
+
+## A chunk's four edges, as lists of grid points in order (for the skirt).
+static func _chunk_edges(nx: int, nz: int) -> Array[PackedInt32Array]:
+	var north := PackedInt32Array()
+	var south := PackedInt32Array()
+	for x in nx:
+		north.append(x)
+		south.append((nz - 1) * nx + x)
+	var west := PackedInt32Array()
+	var east := PackedInt32Array()
+	for z in nz:
+		west.append(z * nx)
+		east.append(z * nx + nx - 1)
+	return [north, south, west, east]
+
+
+## The triangles of one detail level: the ground with every `step`-th point,
+## plus the skirt hanging off the points that level keeps on each edge.
+static func _chunk_indices(verts: PackedVector3Array, nx: int, nz: int, step: int, edges: Array[PackedInt32Array], skirt: Dictionary) -> PackedInt32Array:
+	var xs := _lod_points(nx, step)
+	var zs := _lod_points(nz, step)
+	var idx := PackedInt32Array()
+	for j in zs.size() - 1:
+		for i in xs.size() - 1:
+			var a := zs[j] * nx + xs[i]
+			var b := zs[j] * nx + xs[i + 1]
+			var c := zs[j + 1] * nx + xs[i]
+			var d := zs[j + 1] * nx + xs[i + 1]
+			# Two triangles per square, wound so their fronts face up.
+			idx.append_array([a, b, c, b, d, c])
+	var middle := (verts[0] + verts[nz * nx - 1]) * 0.5
+	for e in edges.size():
+		var edge: PackedInt32Array = edges[e]
+		var keep := _lod_points(edge.size(), step)
+		for k in keep.size() - 1:
+			var a := edge[keep[k]]
+			var b := edge[keep[k + 1]]
+			var out := (verts[a] + verts[b]) * 0.5 - middle
+			out.y = 0.0
+			_tri_facing(idx, verts, a, b, skirt[b], out)
+			_tri_facing(idx, verts, a, skirt[b], skirt[a], out)
+	return idx
+
+
+## Adds triangle a-b-c to `idx`, wound so its front faces `out` (Godot draws the
+## side where the corners go clockwise).
+static func _tri_facing(idx: PackedInt32Array, verts: PackedVector3Array, a: int, b: int, c: int, out: Vector3) -> void:
+	if (verts[b] - verts[a]).cross(verts[c] - verts[a]).dot(out) > 0.0:
+		idx.append_array([a, c, b])
+	else:
+		idx.append_array([a, b, c])
+
+
+## How far (metres, up or down) a detail level's ground is from the real heights,
+## at worst, in this chunk. The coarse squares are taken as flat between their
+## corners (close enough to its two triangles for this).
+static func _lod_error(verts: PackedVector3Array, nx: int, nz: int, step: int) -> float:
+	var xs := _lod_points(nx, step)
+	var zs := _lod_points(nz, step)
+	var worst := 0.0
+	for j in zs.size() - 1:
+		for i in xs.size() - 1:
+			var h00 := verts[zs[j] * nx + xs[i]].y
+			var h10 := verts[zs[j] * nx + xs[i + 1]].y
+			var h01 := verts[zs[j + 1] * nx + xs[i]].y
+			var h11 := verts[zs[j + 1] * nx + xs[i + 1]].y
+			var w := float(xs[i + 1] - xs[i])
+			var d := float(zs[j + 1] - zs[j])
+			for z in range(zs[j], zs[j + 1] + 1):
+				var v := (z - zs[j]) / d
+				var row := z * nx
+				for x in range(xs[i], xs[i + 1] + 1):
+					var u := (x - xs[i]) / w
+					var flat := lerpf(lerpf(h00, h10, u), lerpf(h01, h11, u), v)
+					worst = maxf(worst, absf(verts[row + x].y - flat))
+	return worst
 
 
 func _normals() -> PackedVector3Array:

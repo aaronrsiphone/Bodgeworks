@@ -8,6 +8,9 @@
 	"dirt_width": 6.0,
 	"dirt_color": "#7d5a3a",
 	"fence_color": "#efe6d2",
+	"tile_size": 64.0,
+	"detail_distance": 160.0,
+	"_drawing": "Speed (for slower graphics cards): the town is baked into square tiles tile_size metres wide, so the computer only draws the tiles you can see. Bushes and crops cast no shadow and vanish past detail_distance metres (rocks stay: you can see them on the mountains). Smaller tiles = less drawn but more pieces; a bigger detail_distance = more drawn.",
 	"roads": [
 		{"loop": {"center": [-80, 0], "radius": 95}, "_": "the ring road round the Garage"},
 		{"points": [[-80, 95], [-80, 175]], "_": "down to the south beach"},
