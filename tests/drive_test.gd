@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady", "flip", "grab"]
+const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady", "flip", "grab", "step"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -12,8 +12,12 @@ const POWER_SWAP_FRAME := 300 # each one swims for 5 s
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy", "tipper", "tractor", "grabber_buggy"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy", "tipper", "tractor", "grabber_buggy", "farm_tractor", "dumper", "big_wheel_buggy", "mixed_wheel_buggy"]
 const BLUEPRINTS := {
+	"farm_tractor": "res://data/blueprints/tractor.json",
+	"dumper": "res://data/blueprints/dumper.json",
+	"big_wheel_buggy": "res://tests/blueprints/big_wheel_buggy.json",
+	"mixed_wheel_buggy": "res://tests/blueprints/mixed_wheel_buggy.json",
 	"grabber_buggy": "res://tests/blueprints/grabber_buggy.json",
 	"amphibian": "res://data/blueprints/amphibian.json",
 	"forklift": "res://tests/blueprints/forklift.json",
@@ -180,6 +184,22 @@ func _physics_process(_delta: float) -> bool:
 			v.charge_capacity = BATTERY_RESERVE
 			v.charge = BATTERY_RESERVE
 		charge_start = v.charge
+		if scenario == "straight" and vehicle_arg in ["farm_tractor", "dumper"]:
+			# Place before entering the tree so a dumper's swinging tray comes
+			# along too. Teleporting only the chassis would stretch its hinges.
+			v = _swap_vehicle(v, BLUEPRINTS[vehicle_arg], Vector3(90, 3, 90))
+		if scenario == "step":
+			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 3, 90))
+			# A square curb, not a ramp. Long enough that it must climb both axles.
+			var step := StaticBody3D.new()
+			step.collision_layer = 1
+			var collision := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(14, 0.65, 24)
+			collision.shape = box
+			step.add_child(collision)
+			step.position = Vector3(90, 0.325, 66)
+			main.add_child(step)
 		if scenario == "grab":
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
 			crate = preload("res://world/crate.tscn").instantiate()
@@ -209,6 +229,10 @@ func _physics_process(_delta: float) -> bool:
 		start_pos = v.global_position
 		last_heading = _heading(v)
 	match scenario:
+		"step":
+			# A short, slow approach avoids launching either vehicle over the curb.
+			_hold("accelerate", frame > 90 and v.speed_kmh() < 10.0)
+			_hold("brake", v.speed_kmh() > 12.0)
 		"grab":
 			var g: Dictionary = v.accessories.grabbers[0]
 			_hold("accelerate", frame > 90 and frame < 210)
@@ -729,6 +753,11 @@ func _check_expectations(v: Vehicle) -> void:
 	var upright_min := 0.5 if scenario == "fly" else 0.8
 	check(min_upright > upright_min, "stayed upright (min upright %.2f > %.1f)" % [min_upright, upright_min])
 	match scenario:
+		"step":
+			if vehicle_arg == "buggy":
+				check(v.global_position.z > 76.0, "small-wheel buggy stopped at the 65 cm curb (z %.2f)" % v.global_position.z)
+			else:
+				check(v.global_position.z < 72.0 and v.global_position.y > 0.9, "big tyres climbed onto the 65 cm curb (z %.2f, y %.2f)" % [v.global_position.z, v.global_position.y])
 		"grab":
 			check(marks.grabbed, "button grabbed the prop between the jaws")
 			check(marks.carried > 3.0, "drove off with the crate (%.2f m)" % marks.carried)

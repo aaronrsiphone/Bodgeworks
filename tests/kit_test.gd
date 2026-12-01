@@ -217,8 +217,9 @@ func _test_parts() -> void:
 				tris += (idx.size() if idx is PackedInt32Array and not idx.is_empty() else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 		var big: bool = def.has("footprint") or def.has("mounts") or def.get("mount_only", false)
 		check(not meshes.is_empty(), "%s: has a look" % id)
-		if not big:
-			check(tris < PART_BUDGET, "%s: %d triangles (budget %d)" % [id, tris, PART_BUDGET])
+		if not big or def.has("wheel"):
+			var budget := 6500 if def.has("wheel") and big else PART_BUDGET
+			check(tris < budget, "%s: %d triangles (budget %d)" % [id, tris, budget])
 		if def.has("thrust"):
 			check(look.find_child("Spinner", true, false) != null, "%s: has a Spinner" % id)
 		if id == "spring":

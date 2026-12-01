@@ -23,6 +23,14 @@ func _ready() -> void:
 	_build_world()
 	_build_parts()
 	_build_platforms()
+	for i in 3:
+		var id: String = ["wheel", "big_wheel", "huge_wheel"][i]
+		var def := PartCatalog.get_part(id)
+		var wheel := PartVisuals.create(id, def)
+		wheel.position = Vector3((i - 1) * 4.0, float(def.wheel.radius), 10) - PartCatalog.wheel_origin(def)
+		add_child(wheel)
+		_label(def.name, Vector3((i - 1) * 4.0, 0.1, 12))
+	stops.append(["farm wheels", Vector3(0, 1, 10), 10.0])
 	camera = GarageCamera.new()
 	camera.focus = Vector3(0, 0.5, -3)
 	camera.distance = 26.0

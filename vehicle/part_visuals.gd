@@ -13,7 +13,8 @@ const Baker := preload("res://kit/baker.gd")
 
 ## Returns a Node3D centred on the part's grid cell. Turn it with its basis
 ## (the garage and vehicle do), and any thin "shape" boxes turn with it.
-## Propellers have a child called "Spinner" that the vehicle spins.
+## Propellers have a child called "Spinner" that the vehicle spins. A wheel has
+## an axle-centred "Tyre" child; its wrapper preserves the grid anchor in the garage.
 static func create(id: String, def: Dictionary) -> Node3D:
 	var color := Color(def.get("color", "#cccccc"))
 	var root := Node3D.new()
@@ -92,6 +93,13 @@ static func create(id: String, def: Dictionary) -> Node3D:
 		var grapple := float(def.winch.get("shoot_speed", 0)) > 0.0
 		var drum := Kit.group("Drum", root, Vector3(0, -0.05, 0.2 if grapple else 0.08))
 		_bake(drum, key + " drum", func(b: Baker) -> void: _drum(b))
+	if def.has("wheel"):
+		var anchor := Node3D.new()
+		anchor.name = root.name
+		root.name = "Tyre"
+		root.position = PartCatalog.wheel_origin(def)
+		anchor.add_child(root)
+		return anchor
 	return root
 
 
@@ -111,7 +119,7 @@ static func _bake(parent: Node3D, key: String, make: Callable) -> void:
 ## parts join, bolts, and the part's own colour (from parts.json) for its main body.
 static func _static_look(b: Baker, id: String, def: Dictionary, color: Color) -> void:
 	if def.has("wheel"):
-		_wheel(b, float(def.wheel.get("radius", 0.45)), color)
+		_wheel(b, def.wheel, color)
 		return
 	if def.has("grabber"):
 		b.rbox(Vector3(0.95, 0.55, 0.3), color, Vector3(0, 0, 0.35), 0.08)
@@ -130,6 +138,26 @@ static func _static_look(b: Baker, id: String, def: Dictionary, color: Color) ->
 		b.cyl(0.12, 0.12, Kit.DARK, Vector3(0, 0, 0.3), Vector3.BACK, 0.02, 12)
 		b.rbox(Vector3(0.06, 0.42, 0.3), color.darkened(0.2), Vector3(0, -0.2, -0.05), 0.02, Basis.IDENTITY, 1)
 		b.hardpoint(Vector3(0, 0, -0.44), Vector3.FORWARD, 0.32)
+		return
+	if id == "tractor_cab":
+		b.rbox(Vector3(1.95, 0.5, 2.95), color, Vector3(0.5, -0.2, 1), 0.09)
+		b.rbox(Vector3(1.5, 0.75, 1.25), color, Vector3(0.5, 0.35, 0.1), 0.1)
+		b.rbox(Vector3(1.25, 0.5, 0.08), Kit.DARK, Vector3(0.5, 0.35, -0.54), 0.025)
+		for x in [-0.3, 1.3]:
+			for z in [1.0, 2.3]:
+				b.rbox(Vector3(0.12, 1.5, 0.12), Kit.GREY, Vector3(x, 0.65, z), 0.035)
+		b.rbox(Vector3(1.95, 0.18, 1.8), color, Vector3(0.5, 1.42, 1.65), 0.06)
+		b.rbox(Vector3(0.75, 0.15, 0.65), Kit.RED, Vector3(0.5, 0.2, 1.55), 0.06)
+		b.rbox(Vector3(0.75, 0.6, 0.15), Kit.RED, Vector3(0.5, 0.5, 1.85), 0.06)
+		b.cyl(0.08, 0.9, Kit.GREY, Vector3(1.1, 0.8, 0.1), Vector3.UP, 0.02, 10)
+		for x in [-0.2, 1.2]:
+			b.cyl(0.12, 0.08, Kit.CREAM, Vector3(x, 0.45, -0.57), Vector3.FORWARD, 0.02, 10)
+		return
+	if id == "tow_hitch":
+		b.rbox(Vector3(0.26, 0.24, 0.98), color, Vector3.ZERO, 0.05)
+		b.hardpoint(Vector3(0, 0, -0.48), Vector3.FORWARD, 0.28)
+		b.rbox(Vector3(0.45, 0.15, 0.3), Kit.YELLOW, Vector3(0, 0, 0.35), 0.04)
+		b.cyl(0.09, 0.4, Kit.STEEL, Vector3(0, 0.1, 0.35), Vector3.UP, 0.02, 10)
 		return
 	match id:
 		"block":
@@ -360,18 +388,26 @@ static func _plain(b: Baker, def: Dictionary, color: Color) -> void:
 
 
 ## A wheel: a tyre with chunky tread, a yellow hub and bolts. Its axle runs along X.
-static func _wheel(b: Baker, radius: float, tyre: Color) -> void:
-	var width := 0.4
-	var tread := 0.07
+static func _wheel(b: Baker, w: Dictionary, tyre: Color) -> void:
+	var radius := float(w.get("radius", 0.45))
+	var width := float(w.get("width", 0.4))
+	var tread := radius * 0.14
 	var ro := radius - tread
 	var ri := radius * 0.55
 	b.lathe(KitMesh.ring_profile((ri + ro) * 0.5, ro - ri, width, 0.08, 2), tyre, Vector3.ZERO, Vector3.RIGHT, 24, "paint")
-	var count := int(radius * 28)
+	var count := 14 if w.get("tread", "") == "chevron" else 18 if radius > 1.0 else 12
 	for i in count:
 		var a := TAU * i / count
 		var radial := Vector3(0, cos(a), sin(a))
-		var x := width * 0.2 * (1 if i % 2 == 0 else -1)
-		b.rbox(Vector3(width * 0.55, tread * 1.6, 0.12 * radius / 0.5), tyre, Vector3(x, 0, 0) + radial * (ro + tread * 0.3), 0.03, Basis(Vector3.RIGHT, a), 1, "paint")
+		var frame := Basis(Vector3.RIGHT, a)
+		if w.get("tread", "") == "chevron":
+			for side in [-1.0, 1.0]:
+				# Two slanted lugs meet in a V across the tyre's rolling surface.
+				b.rbox(Vector3(width * 0.55, tread * 1.5, radius * 0.13), tyre, Vector3(side * width * 0.24, 0, 0) + radial * (ro + tread * 0.3), 0.025, frame * Basis(Vector3.UP, side * 0.5), 1, "paint")
+		else:
+			for side in ([0.0] if radius < 0.5 else [-1.0, 1.0]):
+				b.rbox(Vector3(width * (0.88 if radius < 0.5 else 0.44), tread * 1.5, radius * 0.2), tyre, Vector3(side * width * 0.25, 0, 0) + radial * (ro + tread * 0.3), 0.025, frame, 1, "paint")
+
 	b.cyl(ri * 1.02, width * 0.8, Kit.YELLOW, Vector3.ZERO, Vector3.RIGHT, 0.04, 20, "paint")
 	b.cyl(ri * 0.38, width * 0.95, Kit.GREY, Vector3.ZERO, Vector3.RIGHT, 0.03, 14)
 	for s: float in [-1.0, 1.0]:

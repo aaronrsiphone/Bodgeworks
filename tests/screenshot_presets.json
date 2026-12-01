@@ -618,6 +618,40 @@
       "action": "grabber",
       "closed": true,
       "seconds": 1.5
+    },
+    {
+      "name": "garage_tractor",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://data/blueprints/tractor.json",
+      "camera": {"position": [-4, 3.5, -4.5], "look_at": [0.5, 0.6, 1]},
+      "seconds": 0.5
+    },
+    {
+      "name": "garage_dumper",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://data/blueprints/dumper.json",
+      "camera": {"position": [-7, 6, -7], "look_at": [0.5, 1.6, 1.5]},
+      "seconds": 0.5
+    },
+    {
+      "name": "farm_tractor",
+      "scene": "res://world/island.tscn",
+      "blueprint": "res://data/blueprints/tractor.json",
+      "vehicle": {"position": [-314, 10, -226], "yaw": 0},
+      "camera": {"position": [-320, 12, -232], "look_at": [-314, 9, -225], "fov": 48},
+      "seconds": 2.0
+    },
+    {
+      "name": "farm_wheels",
+      "scene": "res://showcase/showcase.tscn",
+      "camera": {"position": [7, 4.5, 16], "look_at": [0, 1, 10], "fov": 50},
+      "seconds": 0.2
+    },
+    {
+      "name": "island_dumper",
+      "scene": "res://world/island.tscn",
+      "blueprint": "res://data/blueprints/dumper.json",
+      "seconds": 1.0
     }
   ]
 }

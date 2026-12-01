@@ -63,6 +63,14 @@ DRIVE_SCENARIOS=(
 	"buggy flip"
 	"tractor detach"
 	"grabber_buggy grab"
+	"farm_tractor straight"
+	"farm_tractor turn"
+	"big_wheel_buggy step"
+	"buggy step"
+	"mixed_wheel_buggy turn"
+	"dumper straight"
+	"dumper turn"
+	"dumper tip"
 )
 
 # The island (world/island.tscn): every starter blueprint has to get about.
@@ -84,6 +92,9 @@ ISLAND_SCENARIOS=(
 	"buggy hay"
 	"buggy ball"
 	"buggy race"
+	"tractor race"
+	"tractor reach"
+	"dumper reach"
 	"buggy charge"
 )
 

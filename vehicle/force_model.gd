@@ -141,19 +141,20 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 		var mine: bool = p.body == main
 		if def.has("wheel"):
 			var w: Dictionary = def.wheel
+			var axle: Vector3 = p.pos + PartCatalog.wheel_origin(def)
 			var wheel := {
 				"id": p.id,
 				"def": def,
 				"button": p.button, # 0 = drives with W/S; 1-3 = drives only while that button is held
 				"command": 0.0, # -1..1, what it's told to do this tick
 				"drive": 0.0, # its share of the engine push this tick (N)
-				"pos": p.pos,
-					"body": p.body, # the rigid body this wheel hangs from
+				"pos": axle,
+				"body": p.body, # the rigid body this wheel hangs from
 				"driven": mine, # on the main island: W/S, the brake and steering reach it
 				"radius": float(w.radius),
 				"travel": float(w.travel),
 				"grip": float(w.get("grip", 1.0)),
-				"steers": mine and p.pos.z < com.z - 0.1, # wheels in front of the middle steer
+				"steers": mine and axle.z < com.z - 0.1, # wheels in front of the middle steer
 				"visual": p.visual,
 				"spin": 0.0,
 				"grounded": false,
@@ -211,12 +212,11 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 	for b in by_body:
 		var group: Array = by_body[b]
 		var load_per_wheel: float = b.mass * GRAVITY / group.size()
-		var travel: float = group[0].travel
-		var spring := load_per_wheel / (travel * 0.45)
-		var damper := 2.0 * 0.5 * sqrt(spring * b.mass / group.size())
 		for w in group:
-			w.spring = spring
-			w.damper = damper
+			# Mixed tyres must each sag by 45% of THEIR travel, not the first
+			# wheel's travel. Otherwise the tall rear tyres pitch a tractor forward.
+			w.spring = load_per_wheel / (w.travel * 0.45)
+			w.damper = sqrt(w.spring * b.mass / group.size())
 			w.peers = group.size()
 
 
@@ -631,7 +631,29 @@ func _wheel_ray(w: Dictionary) -> Dictionary:
 	var reach: float = 0.5 + w.radius + w.travel
 	var query := PhysicsRayQueryParameters3D.create(from, from - up * reach)
 	query.collision_mask = LAYER_WORLD # wheels ride on the ground, never on crates
-	var hit := body.get_world_3d().direct_space_state.intersect_ray(query)
+	var space := body.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(query)
+	if w.radius > 0.5:
+		# Sample the circular tyre's leading and trailing edge as well as its
+		# centre. A vertical axle ray alone cannot see a curb until too late.
+		# The circle's sag keeps flat-ground ride height the same at every sample.
+		var best: float = from.distance_to(hit.position) - 0.5 if not hit.is_empty() else INF
+		var fwd := (-body.global_basis.z).rotated(up, _steer_angle if w.steers else 0.0)
+		for share in [-0.8, -0.45, 0.45, 0.8]:
+			var offset: float = share * w.radius
+			var below: float = sqrt(w.radius * w.radius - offset * offset)
+			query.from = from + fwd * offset
+			query.to = query.from - up * (0.5 + below + w.travel)
+			var edge := space.intersect_ray(query)
+			if edge.is_empty():
+				continue
+			var distance: float = (query.from - edge.position).dot(up) - 0.5 + w.radius - below
+			if distance < best:
+				best = distance
+				hit = edge
+		if not hit.is_empty():
+			hit["suspension_distance"] = best
+
 	w.hit = hit
 	w.ray_from = from
 	return hit
@@ -653,7 +675,7 @@ func _apply_wheels(v: Node, delta: float) -> void:
 		var from: Vector3 = w.ray_from
 		var dist_from_mount: float = w.radius + w.travel
 		if w.grounded:
-			dist_from_mount = from.distance_to(hit.position) - 0.5
+			dist_from_mount = hit.get("suspension_distance", from.distance_to(hit.position) - 0.5)
 			var contact: Vector3 = hit.position
 			var normal: Vector3 = hit.normal
 			var point_vel := body.linear_velocity + body.angular_velocity.cross(contact - com_global)
@@ -685,6 +707,8 @@ func _apply_wheels(v: Node, delta: float) -> void:
 			tyre = tyre.limit_length(load * w.grip)
 			# Push at axle height, not the ground, so the car doesn't wheelie or tip so easily.
 			var axle: Vector3 = contact + normal * w.radius
+			if w.radius > 0.5:
+				axle = body.to_global(w.pos) - up * (dist_from_mount - w.radius)
 			body.apply_force(tyre, axle - body.global_position)
 
 			w.spin -= v_long / w.radius * delta

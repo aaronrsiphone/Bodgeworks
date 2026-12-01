@@ -139,6 +139,26 @@ A big part starts at the cell you click and goes right, up and back from there (
 ![The grabber's open jaws](images/grabber_open.png)
 ![The grabber holding a crate](images/grabber_closed.png)
 
+**Farm wheels and machines**
+
+The garage has three tyre sizes. They always point forward; use mirror mode to fit a matching pair on the other side.
+
+| Part | Grid space | Radius | Use |
+| --- | --- | --- | --- |
+| Wheel | 1 × 1 × 1 | 0.45 m | Light buggies and steering wheels |
+| Big Wheel | 1 × 2 × 2 | 0.95 m | Deep chevron tread for tractors and cranes |
+| Huge Wheel | 2 × 3 × 3 | 1.4 m | Wide block tread for dumpers and heavy builds |
+
+The axle sits in the middle of the wheel's grid space. Leave the whole space clear when building. Big tyres reach over curbs and bumps, and have more grip; they weigh more too. They use the same motor force and gearing as small wheels. Each wheel tunes its suspension for its own travel, so mixing front and rear sizes works.
+
+Load **Farm Tractor** for big rear tyres, small steering wheels, a yellow cab with its own motor and battery, and a tow hitch. The cab's heavy chassis keeps the weight low. Wire a **Tow Hitch** to a button and press to detach anything attached through it, just like a Detacher. The starter's hitch is on button 1.
+
+Load **Dumper** for four huge tyres and a tipping tray: hold 1 to lift the tray, release to lower it. The **Crane** now rides on Big Wheels too.
+
+![Farm Tractor in the garage](images/garage_tractor.png)
+![Farm Tractor on the island](images/farm_tractor.png)
+![Dumper on huge tyres](images/garage_dumper.png)
+
 **Ballast:** press a button to make something sink, press it again to make it float.
 - Wire a **Submarine Hull** to a button. Press it and water flows into its ballast tanks: the sub gets heavy and dives. Press it again and the water is blown out, so it floats back up. Filling and emptying take a couple of seconds.
 - The **Ballast Tank** (a blue tank with grey bands) does the same for anything else. Empty, it's a big float. Full of water, it holds nothing up. Put a few on a boat to make it sink and rise.

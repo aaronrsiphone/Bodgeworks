@@ -383,6 +383,12 @@ static func mount_fits(mount: Dictionary, part_id: String) -> bool:
 	return part_id in mount.get("accepts", [])
 
 
+## Wheels sit in the middle of every reserved cell, with their axle along X.
+## Unlike body models (built from a floor at y=0), wheel models use axle y=0.
+static func wheel_origin(def: Dictionary) -> Vector3:
+	return (Vector3(footprint(def)) - Vector3.ONE) / 2.0
+
+
 ## Where a body part's model sits, from the middle of the part's own cell: the
 ## model is centred on the footprint with its bottom at 0 (see PartVisuals).
 static func model_origin(def: Dictionary) -> Vector3:
