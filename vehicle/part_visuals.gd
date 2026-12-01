@@ -386,17 +386,15 @@ static func _tractor_cab(b: Baker, color: Color) -> void:
 	var lamp := Color(1.0, 0.95, 0.7)
 	var mid := 0.5 # the part's middle, in x
 	var dark := color.darkened(0.35) # the same yellow, in shade, for trim
-	# Hubs: short grey stubs where each tyre bolts on (the tyres hide the rest).
-	# The housing reaches out to the edge of the cab's cells, and each stub bridges
-	# the last bit to the tyre's inner face (front tyres 0.8 m, rear 0.64 m out).
+	# No frame slab: just a small dark axle block between the front tyres, and a short
+	# stub from the body to each tyre's inner face (front 1.3 m, rear 1.14 m out).
+	b.rbox(Vector3(1.5, 0.38, 0.6), Kit.DARK, Vector3(mid, -0.12, 0.0), 0.08)
 	for side in [-1.0, 1.0]:
 		# In the game the springs let each tyre hang a little below its anchor, so the
 		# stubs sit a bit lower than the anchor to line up with the hubs there.
-		b.cyl(0.17, 0.36, Kit.GREY, Vector3(mid + side * 0.98, -0.12, 0.0), Vector3.RIGHT, 0.03, 12)
-		b.cyl(0.22, 0.24, Kit.GREY, Vector3(mid + side * 1.06, 0.36, 1.5), Vector3.RIGHT, 0.03, 12)
-	# The heavy chassis stays low (see "shape"), in a darker housing the tyres tuck
-	# into. Everything above it sits half a metre up.
-	b.rbox(Vector3(2.0, 0.55, 2.9), color.darkened(0.25), Vector3(mid, -0.2, 1.0), 0.16)
+		b.cyl(0.17, 0.55, Kit.GREY, Vector3(mid + side * 1.025, -0.12, 0.0), Vector3.RIGHT, 0.03, 12)
+		b.cyl(0.22, 0.4, Kit.GREY, Vector3(mid + side * 0.945, 0.36, 1.5), Vector3.RIGHT, 0.03, 12)
+	# Everything above sits half a metre up (the heavy chassis, in "shape", stays low).
 	b.push_at(Vector3(0, 0.5, 0))
 	# Body tub: one deep, rounded block from nose to tail, so no frame shows.
 	b.rbox(Vector3(1.5, 0.55, 2.9), color, Vector3(mid, -0.2, 1.0), 0.16)
