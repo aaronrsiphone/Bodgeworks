@@ -223,6 +223,13 @@ func _action(scene: Node, action: String, p: Dictionary) -> void:
 				_fail("%s: press_button needs a vehicle" % p.name)
 				return
 			_press_later(scene, int(p.get("button", 1)), float(p.get("after", 0.0)))
+		"grabber":
+			if p.get("closed", false):
+				var g: Dictionary = scene.vehicle.accessories.grabbers[0]
+				var prop: RigidBody3D = preload("res://world/prop_kit.gd").spawn("crate")
+				scene.add_child(prop)
+				prop.global_position = g.body.to_global(g.pos + g.basis * Vector3(0, 0, -0.85))
+				_press_later(scene, int(g.button), 0.6)
 		"winch_lift":
 			# Test map: a crate under the first winch's hook; tap its button to let the
 			# hook down, then hold it from "hold_after" seconds on to lift the crate.

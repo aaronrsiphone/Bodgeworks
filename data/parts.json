@@ -152,6 +152,16 @@
     "color": "#d9432f",
     "winch": { "force": 8000, "rope": 15, "reel_speed": 4, "pay_speed": 0, "shoot_speed": 30, "grab_world": true }
   },
+  "_grabber_comment": "Grabber: tap its button to hold a loose prop touching the jaws; tap again to release. max_mass is the heaviest load it can grip (kg). Heavier loads close then shudder and slip open over slip_time seconds. reach is the depth of the space between the jaws (m). A grip locks the current pose, with both bodies still dynamic, so a heavy load can tip a light vehicle.",
+  "grabber": {
+    "name": "Grabber",
+    "description": "Wire it to a button. Press to grab a loose thing between the jaws; press again to let go. Heavy things slip out.",
+    "mass": 35,
+    "buoyancy": 20,
+    "color": "#7a828e",
+    "shape": [{"size": [1, 0.6, 0.3], "offset": [0, 0, 0.35]}],
+    "grabber": {"max_mass": 100, "reach": 0.75, "slip_time": 0.55}
+  },
   "_joint_comment": "Hinge and Detacher: parts that let pieces of a vehicle MOVE apart. The Hinge's edges are joints, not glue: everything joined through it swings round the hinge's pin (a tipper tray, a ramp). It joins on its front, top, bottom and side faces (its box fills the front half of its cell, so nothing behind it can glue on). The pin runs along the part's left-right direction (its local x); turn the part to point the pin other ways. anchor is where the pin is, in metres from the middle of its cell; lower and upper are how far it can swing, in degrees from where you built it (lower can be a little negative). Wire it to a button and hold the button: the motor swings it up at speed (rad/s) with at most torque (N·m), using drain charge per second; let go and it comes back down at lower_speed (0 = it stays put). Unwired, it swings freely within its limits. The Detacher is the opposite: glue until you press its button, then every joint through it lets go (drop a trailer, release cargo) and the detacher itself pops loose.",
   "hinge": {
     "name": "Hinge",

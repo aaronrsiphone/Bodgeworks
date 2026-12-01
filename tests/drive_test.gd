@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady", "flip"]
+const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady", "flip", "grab"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -12,8 +12,9 @@ const POWER_SWAP_FRAME := 300 # each one swims for 5 s
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy", "tipper", "tractor"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy", "tipper", "tractor", "grabber_buggy"]
 const BLUEPRINTS := {
+	"grabber_buggy": "res://tests/blueprints/grabber_buggy.json",
 	"amphibian": "res://data/blueprints/amphibian.json",
 	"forklift": "res://tests/blueprints/forklift.json",
 	"winged_buggy": "res://tests/blueprints/winged_buggy.json",
@@ -179,6 +180,12 @@ func _physics_process(_delta: float) -> bool:
 			v.charge_capacity = BATTERY_RESERVE
 			v.charge = BATTERY_RESERVE
 		charge_start = v.charge
+		if scenario == "grab":
+			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
+			crate = preload("res://world/crate.tscn").instantiate()
+			crate.mass = 40.0
+			main.add_child(crate)
+			crate.global_position = Vector3(90, 0.5, 87.9)
 		if scenario == "winch":
 			# Open flat grass, heading north, with a crate right under the winch's hook.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
@@ -202,6 +209,88 @@ func _physics_process(_delta: float) -> bool:
 		start_pos = v.global_position
 		last_heading = _heading(v)
 	match scenario:
+		"grab":
+			var g: Dictionary = v.accessories.grabbers[0]
+			_hold("accelerate", frame > 90 and frame < 210)
+			_hold("reverse", frame > 300 and frame < 390)
+			_hold("brake", (frame >= 210 and frame < 300) or frame >= 390)
+			if frame == 60:
+				marks.grab_from = crate.global_position
+				v.press_button(1)
+			if frame == 85:
+				marks.grabbed = is_instance_valid(g.grip_joint) and g.grip_target == crate
+				marks.grab_offset = v.to_local(crate.global_position)
+			if frame > 90 and frame < 210:
+				marks.grab_error = maxf(marks.get("grab_error", 0.0), v.to_local(crate.global_position).distance_to(marks.grab_offset))
+			if frame == 270:
+				marks.carried = crate.global_position.distance_to(marks.grab_from)
+				v.press_button(1)
+			if frame == 290:
+				marks.released = not is_instance_valid(g.grip_joint)
+				marks.drop_at = crate.global_position
+			if frame == 420:
+				marks.drop_drift = crate.global_position.distance_to(marks.drop_at)
+				marks.left_behind = crate.global_position.distance_to(v.global_position)
+				# Put an overweight prop between the jaws, without changing its mass later.
+				crate.mass = 200.0
+				crate.global_position = g.body.to_global(g.pos + g.basis * Vector3(0, 0, -0.65))
+				crate.linear_velocity = Vector3.ZERO
+				crate.angular_velocity = Vector3.ZERO
+			if frame == 422:
+				v.press_button(1)
+			if frame == 425:
+				marks.heavy_free = not is_instance_valid(g.grip_joint)
+				marks.slipped = g.slip_left > 0.0
+			if frame == 465:
+				marks.reopened = g.grip_close < 0.1
+				# Grab a second load before testing the upright reset.
+				crate.mass = 90.0
+				crate.global_position = g.body.to_global(g.pos + g.basis * Vector3(0, 0, -0.65))
+				crate.linear_velocity = Vector3.ZERO
+			if frame == 467: v.press_button(1)
+			if frame == 510:
+				crate.global_position = g.body.to_global(g.pos + g.basis * Vector3(0, 0, -0.65))
+				crate.linear_velocity = Vector3.ZERO
+			if frame == 512: v.press_button(1)
+			if frame == 525:
+				marks.deleted_joint = g.grip_joint
+				marks.delete_grabbed = is_instance_valid(g.grip_joint)
+				crate.free()
+				crate = null
+			if frame == 530:
+				marks.deleted_released = not is_instance_valid(marks.deleted_joint)
+				crate = preload("res://world/prop_kit.gd").spawn("crate")
+				main.add_child(crate)
+				crate.global_position = g.body.to_global(g.pos + g.basis * Vector3(0, 0, -0.65))
+			if frame == 532: v.press_button(1)
+			if frame == 550:
+				marks.exit_grabbed = is_instance_valid(g.grip_joint)
+				marks.exit_joint = g.grip_joint
+				# Removing the vehicle from the scene is shared by Tab, respawn,
+				# and returning to the garage. Release must happen before removal ends.
+				main.remove_child(v)
+				marks.exit_released = not is_instance_valid(marks.exit_joint)
+				main.add_child(v)
+			if frame == 560:
+				# A load heavier than its 65 kg carrier: both stay dynamic.
+				var light := Vehicle.new()
+				light.build({"name": "Light claw", "parts": [{"part": "seat", "pos": [0, 0, 0]}, {"part": "grabber", "pos": [0, 0, -1], "button": 1}]})
+				main.add_child(light)
+				light.global_position = Vector3(70, 2, 70)
+				var load: RigidBody3D = preload("res://world/prop_kit.gd").spawn("crate")
+				load.mass = 100.0
+				main.add_child(load)
+				load.global_position = light.to_global(light.accessories.grabbers[0].pos + Vector3(0, 0, -0.85))
+				marks.light = light
+				marks.load = load
+				marks.light_offset = light.to_local(load.global_position)
+			if frame == 562: marks.light.press_button(1)
+			if frame > 565:
+				marks.light_error = maxf(marks.get("light_error", 0.0), marks.light.to_local(marks.load.global_position).distance_to(marks.light_offset))
+			if frame == 480:
+				marks.reset_grabbed = is_instance_valid(g.grip_joint)
+				v.request_reset()
+				marks.reset_released = not is_instance_valid(g.grip_joint)
 		"straight":
 			if frame > 60: Input.action_press("accelerate")
 		"turn":
@@ -640,6 +729,19 @@ func _check_expectations(v: Vehicle) -> void:
 	var upright_min := 0.5 if scenario == "fly" else 0.8
 	check(min_upright > upright_min, "stayed upright (min upright %.2f > %.1f)" % [min_upright, upright_min])
 	match scenario:
+		"grab":
+			check(marks.grabbed, "button grabbed the prop between the jaws")
+			check(marks.carried > 3.0, "drove off with the crate (%.2f m)" % marks.carried)
+			check(marks.grab_error < 0.3, "load held its pose (error %.3f m)" % marks.grab_error)
+			check(marks.released, "second press removed the joint")
+			check(marks.drop_drift < 0.5, "released crate stayed put (%.3f m drift)" % marks.drop_drift)
+			check(marks.left_behind > 3.0, "vehicle drove away from the crate")
+			check(marks.heavy_free and marks.slipped, "overweight prop slipped without being constrained")
+			check(marks.reopened, "jaws reopened after the failed grip")
+			check(marks.reset_grabbed and marks.reset_released, "upright reset released a new load")
+			check(marks.delete_grabbed and marks.deleted_released, "deleting the held prop removed its joint")
+			check(marks.exit_grabbed and marks.exit_released, "leaving the scene released the load")
+			check(is_instance_valid(marks.light.accessories.grabbers[0].grip_joint) and marks.light_error < 0.15, "100 kg load on 65 kg carrier stayed constrained (error %.3f m)" % marks.light_error)
 		"hover":
 			print("climbed %.1f m, hover drift %.2f m, turned %.0f°" % [marks.climb, marks.hover_to - marks.hover_from, marks.turn])
 			check(marks.climb >= 3.0, "W lifted the drone at least 3 m (%.1f m)" % marks.climb)

@@ -132,6 +132,7 @@ func build(blueprint: Dictionary) -> void:
 ## together keeps its body, and a split-off becomes a new body at the old one's
 ## pose, moving the same way (see AssemblyCompiler.compile).
 func _compile(drop_loose: bool) -> void:
+	accessories.stow_all()
 	# What each part sat on before, so the compiler can tell "still one piece"
 	# from "came apart".
 	var old := {}
@@ -410,3 +411,7 @@ static func battery_seconds(capacity: float, use: float) -> float:
 
 func speed_kmh() -> float:
 	return linear_velocity.length() * 3.6
+
+
+func _exit_tree() -> void:
+	accessories.release_grabbers()
