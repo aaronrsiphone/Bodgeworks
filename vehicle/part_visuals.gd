@@ -412,26 +412,26 @@ static func _tractor_cab(b: Baker, color: Color) -> void:
 	# joins it to the cab.
 	for side in [-1.0, 1.0]:
 		var fx: float = mid + side * 1.5 # over the tyre's middle
-		var reach := 1.13 # a little more than the tyre's 0.95 radius
+		var reach := 1.04 # just over the tyre's 0.95 radius, so it hugs it
 		for i in 7:
 			var a := deg_to_rad(-63.0 + i * 21.0) # 0 = straight up, + = towards the back
 			var at := Vector3(fx, 0.5 + reach * cos(a), 1.5 + reach * sin(a))
 			b.rbox(Vector3(0.9, 0.09, 0.5), color, at, 0.035, Basis(Vector3.RIGHT, a))
-		b.rbox(Vector3(0.5, 0.1, 0.8), color, Vector3(mid + side * 0.95, 1.6, 1.5), 0.04) # fender to cab
+		b.rbox(Vector3(0.5, 0.1, 0.8), color, Vector3(mid + side * 0.95, 1.5, 1.5), 0.04) # fender to cab
 	# Cab: seat and wheel inside, glass all round, four yellow posts, cream roof.
 	b.rbox(Vector3(1.6, 0.12, 1.5), dark, Vector3(mid, 0.1, 1.75), 0.04) # floor
 	b.rbox(Vector3(0.62, 0.14, 0.55), Kit.RED, Vector3(mid, 0.3, 1.95), 0.05)
-	b.rbox(Vector3(0.62, 0.55, 0.12), Kit.RED, Vector3(mid, 0.62, 2.2), 0.05)
+	b.rbox(Vector3(0.62, 0.7, 0.12), Kit.RED, Vector3(mid, 0.7, 2.2), 0.05)
 	var tilt := Vector3(0, 0.6, -0.8).normalized()
 	b.cyl(0.2, 0.05, Kit.DARK, Vector3(mid, 0.66, 1.38), tilt, 0.015, 14) # steering wheel
 	b.cyl(0.03, 0.4, Kit.GREY, Vector3(mid, 0.48, 1.3), tilt, 0.01, 8)
-	b.box(Vector3(1.5, 1.4, 1.4), Color(0.7, 0.85, 1.0), Vector3(mid, 0.95, 1.75), Basis.IDENTITY, "glass")
+	b.box(Vector3(1.5, 1.9, 1.4), Color(0.7, 0.85, 1.0), Vector3(mid, 1.05, 1.75), Basis.IDENTITY, "glass")
 	for x in [mid - 0.75, mid + 0.75]:
 		for z in [1.05, 2.45]:
-			b.rbox(Vector3(0.13, 1.55, 0.13), color, Vector3(x, 1.0, z), 0.04)
-	b.rbox(Vector3(1.7, 0.12, 1.7), Kit.CREAM, Vector3(mid, 1.76, 1.75), 0.06)
+			b.rbox(Vector3(0.13, 2.0, 0.13), color, Vector3(x, 1.1, z), 0.04)
+	b.rbox(Vector3(1.7, 0.12, 1.7), Kit.CREAM, Vector3(mid, 2.12, 1.75), 0.06)
 	for x in [mid - 0.5, mid + 0.5]:
-		b.cyl(0.06, 0.07, lamp, Vector3(x, 1.85, 1.1), Vector3.UP, 0.015, 10, "glow") # work lamps
+		b.cyl(0.06, 0.07, lamp, Vector3(x, 2.21, 1.1), Vector3.UP, 0.015, 10, "glow") # work lamps
 	# Rear: a drawbar block where the Tow Hitch fits.
 	b.rbox(Vector3(0.5, 0.22, 0.3), Kit.GREY, Vector3(mid, -0.15, 2.45), 0.05)
 
