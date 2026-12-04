@@ -134,6 +134,8 @@ A big part starts at the cell you click and goes right, up and back from there (
 - **Tap** again to let go, and tap once more to bring the hook home.
 - A winch can only pull so hard. If something is too heavy, it just won't come up. Try a bigger vehicle, or two winches!
 
+**Claw Winch:** a winch with a **claw** on the end of a long rope (30 m: down a cliff, or to the bottom of the Harbor). It works like the Winch: tap to lower the claw, hold to lift, tap to drop, tap again to bring it home. The claw grabs whatever it lands on and holds it **by its middle**, so it hangs level and doesn't swing round to hang from a corner. It holds anything loose: crates, treasure chests, shipping containers, even another car. Load the **Claw Truck** starter to try it: it has the Claw Winch on a tall arm over its nose (button 1), and a counterweight at the back so a heavy load doesn't tip it onto its nose.
+
 **Grabber:** fit the grey claw to your vehicle and wire it to 1, 2 or 3. Drive its open jaws up to a loose prop, then tap the button to hold it. Tap again to let go. You can use it anywhere, without a mission. It holds anything that fits between its jaws, however heavy: crates, barrels, hay bales, a big battery. Something too wide for the jaws (a shipping container) makes them shudder and slip open. Heavy loads still weigh down your vehicle, so a small vehicle can tip. R, changing vehicles with Tab, returning to the garage, and rebuilding the vehicle after a Detacher fires all let go of the load.
 
 The jaws grab the nearest prop that is light enough. A prop that is too heavy is skipped, so a lighter one in the jaws still gets picked up; the jaws only shudder and slip open if everything in them is too heavy. The limit checks the grabbed prop's own mass; things resting on it are separate bodies, so their weight is not included in that check. Their contacts still affect the vehicle's balance.
@@ -246,6 +248,7 @@ After take-off it climbs about 12 m and then **holds its height**. Let go of the
 - Press **Tab** for the **Submarine**: one Submarine Hull with a Ducted Screw on its tail socket. Backing up with **S** steers like a car reversing: hold **A** and the nose swings right. It starts in the corner of the pond, because water propellers can't push on land. Press **1** to dive, and **1** again to come back up.
 - Press **Tab** for the **Crane**. Drive up so the hook hangs over a crate, tap **1** to let the hook down onto it, hold **1** to lift, then drive off with it. Tap **1** to drop it.
 - Press **Tab** for the **Grapple Buggy**. Tap **1** to shoot the hook, then hold **1** to pull yourself along. Try hooking a crate and dragging it, or hooking the wall.
+- Press **Tab** for the **Claw Truck**. Park with the claw over a crate, tap **1** to lower the claw, hold **1** to lift, drive off, and tap **1** to drop it.
 - Press **Tab** for the **Helicopter**: one big Main Rotor on its roof and a tail rotor. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it steady by tilting the rotor a little, like a real helicopter (it hangs slightly tilted, so the rotor is right above its weight). **A/D** spin it round with the tail rotor. Hold **S** to come back down.
 - Press **Tab** for the **Tipper**. Park it next to the crate pyramid, put a crate in its tray, then **hold 1**: the tray swings up and dumps the crate out the back. Let go and the tray comes back down. Try building your own with hinges — or a trailer on a **Detacher** that lets go when you press its button.
 
@@ -259,7 +262,7 @@ You start by the Garage, facing south, with the beach straight ahead. Boats and 
 |---|---|---|
 | **South beach** | straight ahead from the start | Drive into the sea, or drive a boat out of it |
 | **The Basin** | the deep sea to the south-east, with small islands | Dive the Submarine (it's 28 m deep). Land on the big flat island. |
-| **The Harbor** | south-west: a bay with a stone quay, a wooden jetty and a boat ramp | Sail in through the gap, or drive down the ramp into the bay |
+| **The Harbor** | south-west: a bay with a stone quay, a wooden jetty and a boat ramp | Sail in through the gap, or drive down the ramp into the bay. Fish the sunken treasure chests out (see the jobs below) |
 | **The river** | from the Peaks, down a waterfall, past the Garage to the Basin | Cross it on the wooden bridge north-east of the start |
 | **The Scrapyard** | east: a sunken quarry with steps round its sides, and stacks of shipping containers | Drive down one of the three dirt ramps. Push the containers over, tow one with the Grapple Buggy, lift one with the Crane, or knock one into the sea (they float) |
 | **The Peaks** | north-east mountains with snow on top | Find the brown switchback road up to the flat shelf (a future airstrip) |
@@ -267,7 +270,7 @@ You start by the Garage, facing south, with the beach straight ahead. Boats and 
 
 The edges of the world are cliffs (too steep to drive up) or invisible walls out at sea.
 
-### Jobs at the Farm
+### Jobs at the Farm and the Harbor
 
 Some places have a **job** waiting: a white bubble floats over it with a picture of what it wants. There's no timer and no score, and you don't have to start anything. Do them in any order, in as many trips as you like, with whatever you've built. When one's done, its **green flag goes up**, confetti flies and the bubble pops. (A trip to the garage doesn't undo it.)
 
@@ -276,6 +279,7 @@ Some places have a **job** waiting: a white bubble floats over it with a picture
 | a hay bale | Get **three hay bales into the pen** in front of the barn. The bales are lying near the corn and wheat fields. The dots under the bubble fill up as bales arrive | They're round, so they roll when you push them. A wide pusher or forks help |
 | a red and white ball | Push the **giant ball into the goal** at the west end of the Build Field | It's light and bouncy. Line up behind it before you push |
 | a chequered flag | Drive **through every gate round the pond**, starting at the chequered one by the road | The next gate's light glows yellow, with a yellow arrow over it. Gates you've done turn green |
+| a treasure chest | **Fishing at the Harbor:** three treasure chests fell off the quay and sank. Get them all into the **pen on the quay**, past the yellow crane | You can see them under the water, just off the quay's edge. Park the **Claw Truck** at the edge with its claw over one, tap **1** to lower the claw, hold **1** to lift it out, back up, then drive along the quay to the pen and tap **1** to drop it in. The chests are heavy and they sink, so pushing them won't work |
 
 Lots of other things lie about to play with: barrels and tyres by the track, crates, pallets, milk churns and a big battery by the barn, and planks and a steel girder by the brook (make a ramp, or bridge a gap). Wooden things and barrels float. The big battery and the girder sink. To see them all side by side, on land and in water, open `showcase/props.tscn` and press **F6**.
 

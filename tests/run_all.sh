@@ -72,6 +72,8 @@ DRIVE_SCENARIOS=(
 	"dumper straight"
 	"dumper turn"
 	"dumper tip"
+	"claw_truck claw"
+	"claw_truck straight"
 )
 
 # The island (world/island.tscn): every starter blueprint has to get about.
@@ -99,6 +101,8 @@ ISLAND_SCENARIOS=(
 	"tractor river"
 	"dumper reach"
 	"buggy charge"
+	"claw_truck reach"
+	"claw_truck fish"
 )
 
 names=()

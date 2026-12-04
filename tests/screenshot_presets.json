@@ -145,6 +145,23 @@
       "seconds": 3.2
     },
     {
+      "name": "garage_claw_truck",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://data/blueprints/claw_truck.json",
+      "camera": {"position": [-6, 6, -7.5], "look_at": [0.5, 2, -0.5]},
+      "seconds": 0.5
+    },
+    {
+      "name": "claw_lifting",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://data/blueprints/claw_truck.json",
+      "vehicle": {"position": [90, 1, 90], "yaw": 0},
+      "action": "winch_lift",
+      "hold_after": 2.2,
+      "camera": {"position": [83, 3.2, 82], "look_at": [90.5, 2.6, 85.5]},
+      "seconds": 4.2
+    },
+    {
       "name": "grapple_shot",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/grapple_buggy.json",
@@ -592,6 +609,21 @@
       "scene": "res://world/island.tscn",
       "camera": {"position": [278, 12, 8], "look_at": [254, 2, -26]},
       "seconds": 1.5
+    },
+    {
+      "name": "harbor_fish",
+      "scene": "res://world/island.tscn",
+      "camera": {"position": [-372, 12, 112], "look_at": [-380, 0, 82]},
+      "seconds": 2.0
+    },
+    {
+      "name": "harbor_claw",
+      "scene": "res://world/island.tscn",
+      "blueprint": "res://data/blueprints/claw_truck.json",
+      "vehicle": {"position": [-394, 3.5, 83.0], "yaw": 180},
+      "camera": {"position": [-384, 6, 98], "look_at": [-394, 0, 86]},
+      "action": "press_button", "button": 1, "after": 1.0,
+      "seconds": 5.0
     },
     {
       "name": "island_harbor",

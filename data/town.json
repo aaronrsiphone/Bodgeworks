@@ -106,6 +106,9 @@
 		{"type": "crate", "at": [-344, -283], "count": 2, "gap": 0.3, "stack": 2},
 		{"type": "big_battery", "at": [-328, -283], "_": "a spare battery: heavy, and it sinks"},
 		{"type": "barrel", "at": [-312, -170], "count": 3, "gap": 0.4, "_": "barrels by the pond: they float"},
+		{"type": "chest", "at": [-404, 88.6], "yaw": 10, "_": "treasure chests on the sea floor off the Harbor quay, 2-4 m out from the wall: the Harbor wants them in the pen (data/tasks.json)"},
+		{"type": "chest", "at": [-394, 89.2], "yaw": -15},
+		{"type": "chest", "at": [-376, 88.8], "yaw": 25},
 		{"type": "tyre", "at": [-282, -186], "yaw": 90, "count": 3, "gap": 0.5, "_": "old tyres by the race start"},
 		{"type": "plank", "at": [-272, -284], "yaw": 90, "count": 3, "gap": 0.3, "_": "planks and a girder by the brook: bridge a gap, make a ramp"},
 		{"type": "beam", "at": [-266, -258], "yaw": 90}

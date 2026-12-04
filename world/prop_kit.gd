@@ -112,6 +112,7 @@ static func draw(b: Baker, kind: String) -> void:
 		"hay_bale": _hay(b, d, col)
 		"milk_churn": _churn(b, d, col)
 		"big_ball": _ball(b, d, col)
+		"chest": _chest(b, s, col)
 		_: b.rbox(s, col, Vector3.ZERO, minf(0.08, s.y * 0.3))
 
 
@@ -197,6 +198,37 @@ static func _battery(b: Baker, s: Vector3, col: Color) -> void:
 		var side := Vector3(x * (s.x / 2.0 + 0.005), 0, 0)
 		b.tri(side + Vector3(0, 0.3, -0.04), side + Vector3(0, -0.02, 0.12), side + Vector3(0, 0.02, -0.06), Vector3(x, 0, 0), col)
 		b.tri(side + Vector3(0, -0.3, 0.04), side + Vector3(0, 0.02, -0.12), side + Vector3(0, -0.02, 0.06), Vector3(x, 0, 0), col)
+
+
+## A treasure chest: a wooden box with a rounded lid, gold bands over it and
+## a big gold lock on the front, so it reads as "treasure" from the quay.
+static func _chest(b: Baker, s: Vector3, col: Color) -> void:
+	var gold := Color("#f2c230")
+	var box_h := s.y * 0.62 # the box; the lid sits on top
+	var lid_h := s.y - box_h
+	b.rbox(Vector3(s.x, box_h, s.z) * 0.98, col, Vector3(0, -s.y / 2.0 + box_h / 2.0, 0), 0.05)
+	# The lid: a curved roof along x, made of slabs fanned round a line a little
+	# below the box's top, so the curve spans the whole depth and is lid_h high.
+	var half := s.z / 2.0
+	var sink := (half * half - lid_h * lid_h) / (2.0 * lid_h) # how far below the box top the curve's middle is
+	var r := lid_h + sink
+	var spread := asin(clampf(half / r, 0.0, 1.0)) # radians either side of straight up
+	var lid_mid := Vector3(0, s.y / 2.0 - lid_h - sink, 0)
+	var slabs := 6
+	var slab_w := 2.0 * r * sin(spread / slabs) + 0.03
+	for k in slabs:
+		var basis := Basis(Vector3.RIGHT, lerpf(-spread, spread, (k + 0.5) / slabs))
+		b.rbox(Vector3(s.x * 0.98, 0.1, slab_w), col.lightened(0.06), lid_mid + basis * Vector3(0, r - 0.05, 0), 0.03, basis)
+	for x: float in [-0.36, 0.0, 0.36]: # gold bands over the lid and down the sides
+		b.box(Vector3(0.1, box_h + 0.02, s.z + 0.03), gold, Vector3(x * s.x, -s.y / 2.0 + box_h / 2.0, 0), Basis.IDENTITY, "metal")
+		for k in slabs:
+			var basis := Basis(Vector3.RIGHT, lerpf(-spread, spread, (k + 0.5) / slabs))
+			b.box(Vector3(0.1, 0.03, slab_w), gold, lid_mid + basis * Vector3(0, r + 0.01, 0), basis, "metal")
+	# The lock on the front (-z), with a keyhole.
+	b.rbox(Vector3(0.24, 0.28, 0.06), gold, Vector3(0, -s.y / 2.0 + box_h - 0.06, -s.z / 2.0 - 0.02), 0.03, Basis.IDENTITY, 1)
+	b.box(Vector3(0.05, 0.1, 0.02), Kit.DARK, Vector3(0, -s.y / 2.0 + box_h - 0.09, -s.z / 2.0 - 0.055))
+	for x: float in [-1.0, 1.0]: # a handle on each end
+		b.rbox(Vector3(0.05, 0.08, 0.3), Kit.STEEL, Vector3(x * (s.x / 2.0 + 0.03), 0, 0), 0.02, Basis.IDENTITY, 1)
 
 
 ## Three runners under a deck of five boards.

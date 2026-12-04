@@ -1,0 +1,33 @@
+{
+  "_comment": "A truck with a tall arm sticking out over its nose and a Claw Winch on the end, wired to button 1. Tap 1 to lower the claw on its long rope (30 m: down a cliff, or to the bottom of the Harbor). It grabs whatever it lands on by the middle. Hold 1 to lift, tap 1 to drop it, and tap again to bring the claw home. The two blocks at the back are a counterweight, so a heavy load doesn't tip it onto its nose.",
+  "name": "Claw Truck",
+  "parts": [
+    { "part": "block", "pos": [0, 0, -1] },
+    { "part": "block", "pos": [1, 0, -1] },
+    { "part": "block", "pos": [0, 0, 0] },
+    { "part": "block", "pos": [1, 0, 0] },
+    { "part": "block", "pos": [0, 0, 1] },
+    { "part": "block", "pos": [1, 0, 1] },
+    { "part": "block", "pos": [0, 0, 2] },
+    { "part": "block", "pos": [1, 0, 2] },
+    { "part": "block", "pos": [0, 0, 3] },
+    { "part": "block", "pos": [1, 0, 3] },
+    { "part": "seat", "pos": [0, 1, 1] },
+    { "part": "engine", "pos": [1, 1, 2] },
+    { "part": "battery", "pos": [0, 1, 2] },
+    { "part": "block", "pos": [0, 1, 3] },
+    { "part": "block", "pos": [1, 1, 3] },
+    { "part": "block", "pos": [1, 1, 0] },
+    { "part": "block", "pos": [1, 2, 0] },
+    { "part": "block", "pos": [1, 3, 0] },
+    { "part": "block", "pos": [1, 4, 0] },
+    { "part": "block", "pos": [1, 4, -1] },
+    { "part": "block", "pos": [1, 4, -2] },
+    { "part": "block", "pos": [1, 4, -3] },
+    { "part": "claw_winch", "pos": [1, 4, -4], "button": 1 },
+    { "part": "big_wheel", "pos": [-1, 0, -1] },
+    { "part": "big_wheel", "pos": [2, 0, -1] },
+    { "part": "big_wheel", "pos": [-1, 0, 2] },
+    { "part": "big_wheel", "pos": [2, 0, 2] }
+  ]
+}
