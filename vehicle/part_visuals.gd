@@ -129,7 +129,7 @@ static func _static_look(b: Baker, id: String, def: Dictionary, color: Color) ->
 			b.bolt(Vector3(side * 0.32, 0.32, 0.18), Vector3.UP, 0.07)
 		return
 	if def.has("winch"):
-		_winch(b, float(def.winch.get("shoot_speed", 0)) > 0.0)
+		_winch(b, float(def.winch.get("shoot_speed", 0)) > 0.0, def.winch.get("head", "") == "claw")
 		return
 	if def.has("thrust"):
 		# A water propeller: a grey pod with a fin, bolted on at the front. The
@@ -467,8 +467,9 @@ static func _wheel(b: Baker, w: Dictionary, tyre: Color) -> void:
 
 ## The winch body (grey = mechanism, orange = rope). The rope leaves through
 ## the front face (-Z), where the hook parks. The drum is its own node (create()).
-static func _winch(b: Baker, grapple: bool) -> void:
-	b.rbox(Vector3(0.9, 0.12, 0.9), Kit.GREY, Vector3(0, -0.43, 0), 0.04, Basis.IDENTITY, 1) # base plate
+static func _winch(b: Baker, grapple: bool, claw := false) -> void:
+	# The Claw Winch's base plate is yellow, so you can tell it from a plain winch.
+	b.rbox(Vector3(0.9, 0.12, 0.9), Kit.YELLOW if claw else Kit.GREY, Vector3(0, -0.43, 0), 0.04, Basis.IDENTITY, 1) # base plate
 	b.hardpoint(Vector3(0, -0.37, 0.12), Vector3.UP, 0.22)
 	b.hardpoint(Vector3(0, 0, 0.45), Vector3.BACK, 0.36) # where it bolts on at the back
 	var drum_z := 0.2 if grapple else 0.08
@@ -503,6 +504,30 @@ static func hook_model(grapple: bool) -> Node3D:
 		Kit.rbox(n, Vector3(0.28, 0.08, 0.08), Kit.ORANGE, Vector3(0.06, -0.28, 0), 0.035) # the bottom of the J
 		Kit.rbox(n, Vector3(0.08, 0.2, 0.08), Kit.ORANGE, Vector3(0.17, -0.2, 0), 0.035) # the tip, pointing up
 		Kit.rbox(n, Vector3(0.08, 0.12, 0.08), Kit.ORANGE, Vector3(-0.04, -0.24, 0), 0.035)
+	return n
+
+
+## The claw on the end of a Claw Winch's rope: a grey hub with four orange
+## fingers. Each finger hangs from a pivot node "Finger0".."Finger3" that turns
+## round its own X: open = swung out (the vehicle sets it every frame, see
+## Accessories.update_looks), closed = curled under what it holds.
+const CLAW_OPEN := 0.75 # radians a finger swings out when the claw is open
+
+static func claw_model() -> Node3D:
+	var n := Kit.group("HookModel")
+	n.scale = Vector3.ONE * 1.4 # chunky, so you can see it from the driver's seat
+	Kit.turned(n, KitMesh.cylinder_profile(0.24, 0.22, 0.05), Kit.GREY, Vector3(0, 0.02, 0), Vector3.UP, 16) # the hub
+	Kit.turned(n, KitMesh.cylinder_profile(0.08, 0.14, 0.02), Kit.STEEL, Vector3(0, 0.18, 0), Vector3.UP, 10) # where the rope ties on
+	for i in 4:
+		var out := Vector3(cos(TAU * i / 4.0 + PI / 4.0), 0, sin(TAU * i / 4.0 + PI / 4.0))
+		Kit.bolt(n, Vector3(0, 0.08, 0) + out * 0.2, out, 0.03)
+		# The pivot: its X is along the hub's edge, so turning it swings the finger out.
+		var mount := Kit.group("Mount%d" % i, n, Vector3(0, -0.08, 0) + out * 0.2, Basis(out.cross(Vector3.UP).normalized(), Vector3.UP, -out).orthonormalized())
+		var pivot := Kit.group("Finger%d" % i, mount)
+		# Built pointing down and a little out (-Z of the pivot is "out"): an upper
+		# bar, then a tip curling back in under the load.
+		Kit.rbox(pivot, Vector3(0.09, 0.42, 0.09), Kit.ORANGE, Vector3(0, -0.19, -0.06), 0.04, Basis(Vector3.RIGHT, -0.3))
+		Kit.rbox(pivot, Vector3(0.08, 0.08, 0.2), Kit.ORANGE, Vector3(0, -0.38, 0.0), 0.035)
 	return n
 
 

@@ -266,6 +266,12 @@ func _activate_detacher(p: Dictionary) -> void:
 # pulls the vehicle and whatever is on the end towards each other, like a stiff
 # bungee. It can never pull harder than the part's "force"; past that the winch
 # slips and lets out rope, so a too-heavy load just won't come up.
+#
+# A Claw Winch ("head": "claw") has a claw instead of a hook. It works the same
+# way, but it holds what it lands on by its MIDDLE (its centre of mass), not by
+# the spot it touched: the rope pulls straight through the middle, so the load
+# hangs level and doesn't swing round to hang from a corner. It holds anything
+# loose, however big: a crate, a treasure chest, a container, another car.
 
 const HOOK_MASS := 8.0 # kg: heavy enough to hang straight, light enough not to matter
 const ROPE_HZ := 3.0 # how stiff the rope is: it springs back about this many times a second
@@ -295,6 +301,9 @@ func _add_winch(p: Dictionary) -> void:
 	p["ignore"] = null # what it just let go of
 	p["ignore_left"] = 0.0
 	p["tension"] = 0.0 # how hard the rope pulls right now (N), for tests and the HUD
+	p["claw"] = String(w.get("head", "hook")) == "claw"
+	p["claw_gap"] = 0.0 # claw: from the middle of what it holds out to where the claw sits on it (m)
+	p["claw_close"] = 0.0 # claw: 0 = fingers open, 1 = closed (for the look)
 
 	# The hook is its own little body, so it swings, dangles and bumps into things.
 	var hook := RigidBody3D.new()
@@ -307,10 +316,14 @@ func _add_winch(p: Dictionary) -> void:
 	hook.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	var shape := CollisionShape3D.new()
 	var ball := SphereShape3D.new()
-	ball.radius = 0.25
+	ball.radius = 0.35 if p.claw else 0.25 # the claw is bigger, so it lands on things easily
 	shape.shape = ball
 	hook.add_child(shape)
-	hook.add_child(PartVisuals.hook_model(p.grab_world))
+	if p.claw:
+		hook.lock_rotation = true # a claw hangs upright under its rope (the look follows the rope)
+		hook.add_child(PartVisuals.claw_model())
+	else:
+		hook.add_child(PartVisuals.hook_model(p.grab_world))
 	body.add_child(hook)
 	for b in _v.bodies: # never catch any piece of our own vehicle
 		if is_instance_valid(b):
@@ -368,7 +381,7 @@ func _run_winches(delta: float) -> void:
 				if p.homing:
 					p.length = maxf(p.length - HOME_SPEED * delta, ROPE_MIN)
 				elif reeling and can_reel:
-					p.length = maxf(p.length - p.reel_speed * delta, ROPE_MIN)
+					p.length = maxf(p.length - p.reel_speed * delta, _shortest(p))
 				else:
 					p.length = minf(p.length + p.pay_speed * delta, p.rope_max) # a winch lowers the hook
 				if (p.homing or reeling) and p.length <= ROPE_MIN and anchor.distance_to(hook.global_position) < ROPE_MIN + 0.5:
@@ -380,9 +393,9 @@ func _run_winches(delta: float) -> void:
 				if p.target != null and not is_instance_valid(p.target):
 					_let_go(p) # what it held is gone (fell off the world, got cleared away)
 				elif reeling and can_reel:
-					p.length = maxf(p.length - p.reel_speed * delta, ROPE_MIN)
+					p.length = maxf(p.length - p.reel_speed * delta, _shortest(p))
 				if p.state == "latched":
-					hook.global_position = _rope_end(p)
+					hook.global_position = _hook_spot(p, anchor)
 		_pull_rope(p, anchor)
 
 
@@ -437,13 +450,23 @@ func _try_latch(p: Dictionary, anchor: Vector3) -> void:
 		if p.ignore != null and p.ignore == (body if is_ground else b):
 			continue
 		var at := hook.global_position
+		p.claw_gap = 0.0
 		if is_ground:
 			p.target = null
 			p.world_point = at
+		elif p.claw:
+			# Hold it by its middle: the rope will pull through its centre of mass.
+			p.target = b
+			p.target_local = PhysicsServer3D.body_get_direct_state(b.get_rid()).center_of_mass_local
+			var middle: Vector3 = b.to_global(p.target_local)
+			# The claw sits on top of it, this far above its middle (however far
+			# off-centre it landed): that's how much shorter the rope can't go.
+			p.claw_gap = clampf(at.y - middle.y, 0.3, middle.distance_to(at))
+			at = middle
 		else:
 			p.target = b
 			p.target_local = b.to_local(at)
-		p.length = clampf(anchor.distance_to(at), ROPE_MIN, p.rope_max)
+		p.length = clampf(anchor.distance_to(at), ROPE_MIN, p.rope_max + p.claw_gap)
 		p.state = "latched"
 		hook.freeze = true # it now rides on what it caught
 		hook.collision_layer = 0
@@ -480,6 +503,22 @@ func _free_hook(p: Dictionary, at: Vector3, vel: Vector3) -> void:
 	hook.global_position = at
 	hook.linear_velocity = vel
 	hook.angular_velocity = Vector3.ZERO
+
+
+## The shortest the rope can reel in to: a claw's load stops with its top just
+## under the winch, not with its middle squashed into it.
+func _shortest(p: Dictionary) -> float:
+	return ROPE_MIN + p.claw_gap if p.state == "latched" else ROPE_MIN
+
+
+## Where the hook (or claw) sits while it holds something: on the spot it
+## caught; a claw sits on the rope's line, claw_gap out from the load's middle.
+func _hook_spot(p: Dictionary, anchor: Vector3) -> Vector3:
+	var end := _rope_end(p)
+	if p.claw_gap <= 0.0:
+		return end
+	var up := anchor - end
+	return end + (up.normalized() if up.length() > 0.01 else Vector3.UP) * p.claw_gap
 
 
 ## Where the far end of the rope is right now.
@@ -530,15 +569,35 @@ func update_looks() -> void:
 		if p.drum:
 			# Turn the drum as rope goes in or out (about 0.25 m of rope per radian).
 			p.drum.rotation.x = -p.length * 4.0
-		if not rope.visible:
-			continue
 		var from: Vector3 = body.get_global_transform_interpolated() * p.anchor
 		var to: Vector3 = p.hook.get_global_transform_interpolated().origin
+		if p.claw:
+			_claw_look(p, from, to)
+		if not rope.visible:
+			continue
 		var span := to - from
 		if span.length() < 0.01:
 			rope.visible = false
 			continue
 		rope.global_transform = Transform3D(Kit.align_y(span) * Basis.from_scale(Vector3(1, span.length(), 1)), (from + to) * 0.5)
+
+
+## The claw hangs straight under its rope, with its fingers open while it's
+## looking for something and closed round what it holds.
+func _claw_look(p: Dictionary, from: Vector3, to: Vector3) -> void:
+	var model: Node3D = p.hook.get_node("HookModel")
+	var closed := 1.0 if p.state == "latched" else 0.0
+	p.claw_close = move_toward(p.claw_close, closed, _v.get_process_delta_time() * 5.0)
+	for i in 4:
+		var finger: Node3D = model.get_node("Mount%d/Finger%d" % [i, i])
+		finger.rotation.x = PartVisuals.CLAW_OPEN * (1.0 - p.claw_close)
+	var size := Basis.from_scale(Vector3.ONE * 1.4)
+	if p.state == "home":
+		model.basis = size # parked on the winch: it turns with the vehicle
+		return
+	var up := from - to
+	if up.length() > 0.05:
+		model.global_basis = Kit.align_y(up.normalized()) * size
 
 
 # --- grabbers -----------------------------------------------------------------

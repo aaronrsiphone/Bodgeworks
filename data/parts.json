@@ -152,6 +152,15 @@
     "color": "#d9432f",
     "winch": { "force": 14000, "rope": 15, "reel_speed": 4, "pay_speed": 0, "shoot_speed": 30, "grab_world": true }
   },
+  "claw_winch": {
+    "name": "Claw Winch",
+    "description": "Wire it to a button. Tap to lower the claw on its long rope: it grabs anything it lands on, from the middle, so it hangs straight. Hold to lift, tap to drop it.",
+    "mass": 50,
+    "buoyancy": 25,
+    "color": "#f2b233",
+    "_claw": "head claw: the rope ends in a claw that holds what it lands on by its middle (its centre of mass), so a load hangs level and doesn't spin round where it was caught. It holds anything: crates, chests, containers, even another car. rope 30 m reaches down a cliff or to the bottom of the Harbor.",
+    "winch": { "force": 9000, "rope": 30, "reel_speed": 2.5, "pay_speed": 4, "shoot_speed": 0, "grab_world": false, "head": "claw" }
+  },
   "_grabber_comment": "Grabber: tap its button to hold a loose prop touching the jaws; tap again to release. It holds anything that fits, however heavy. open_width is how wide the jaws open (m): a prop wider than that across the jaws (a container) makes them close, shudder and slip open over slip_time seconds. reach is the depth of the space between the jaws (m). A grip locks the current pose, with both bodies still dynamic, so a heavy load can tip a light vehicle.",
   "grabber": {
     "name": "Grabber",

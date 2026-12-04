@@ -17,6 +17,10 @@ extends SceneTree
 ##            dropped into the Basin floats.
 ##     farm   the Farm (#24): its three world tasks are there and not done, every prop in
 ##            data/town.json is there and settles on the ground (not under it, not rolling away).
+##     fish   (Claw Truck) the Harbor's fishing task: park on the dock's edge over a sunken treasure
+##            chest, fish it up with the Claw Winch, reverse off the back of the dock (over its
+##            step), drive round the crane and back up onto the dock to the pen, and drop it in
+##            (1 of 3); the other two are put in -> done.
 ##     hay    the hay task: three bales put in the pen by the barn -> done, the flag goes up,
 ##            Game.world_state remembers it; the island built again (a garage trip) starts
 ##            with it done.
@@ -32,7 +36,7 @@ extends SceneTree
 ##            stops the charging; driving across the pad without stopping adds nothing.
 ## Exits 1 if a check fails. The island takes a second or two to build before anything moves.
 
-const SCENARIOS := ["reach", "move", "swim", "dive", "climb", "props", "farm", "hay", "ball", "race", "charge", "haul", "river"]
+const SCENARIOS := ["reach", "move", "swim", "dive", "climb", "props", "farm", "hay", "ball", "race", "charge", "haul", "river", "fish"]
 const CHARGERS := ["garage", "farm", "harbor", "scrapyard", "airstrip"]
 const FARM_SETTLE := 60 * 4 # frames the Farm's props get to settle
 const BALL_TIME := 60.0
@@ -54,6 +58,11 @@ const HAUL_STACK := "Container0" # the bottom of a 3-high stack (Container1 and 
 const HAUL_GAP := 7.0 # m from the container's end to the tractor's middle
 const HAUL_TIME := 25.0 # s of pulling after the hook catches
 const HAUL_DISTANCE := 60.0 # m the bottom container must come (about 100 m: 79 m without _share_traction)
+const FISH_CHEST := Vector2(-404, 88.6) # the chest it fishes up: the one nearest here (data/town.json)
+const FISH_ROUTE := [Vector2(-386, 63), Vector2(-374, 70)] # off the back of the dock, round the crane's tower, then up onto the dock again
+const FISH_BACK_TO := 64.0 # z: reverse straight back this far, off the back of the dock (over its little step)
+const FISH_TIME := 70.0
+const DOCK_TOP := 1.6 # the Harbor dock's top (world/island.tscn, Dock/Quay)
 const MOVE_TIME := 8.0
 const SWIM_TIME := 25.0 # after reaching the beach
 const DIVE_AT := Vector3(220, -0.3, 280) # the middle of the Basin, 28 m deep
@@ -143,6 +152,16 @@ func _physics_process(_delta: float) -> bool:
 			var goal: Vector3 = task._zone.origin
 			var away := (ball.global_position - goal) * Vector3(1, 0, 1)
 			_place(v, ball.global_position + away.normalized() * 22.0, goal - ball.global_position)
+		if scenario == "fish":
+			# On the dock, facing out to sea, with the claw right over a sunken chest.
+			task = tasks.task("harbor_fish")
+			var chest := _fish_chest()
+			var w: Dictionary = v.winches[0]
+			var facing := Basis(Vector3.UP, PI) # forward (-z) turned to +z: out to sea
+			var reach: Vector3 = facing * w.anchor
+			v.global_transform = Transform3D(facing, Vector3(chest.global_position.x - reach.x, DOCK_TOP + 1.0, chest.global_position.z - reach.z))
+			phase = "settle"
+			phase_at = frame
 		if scenario == "race":
 			task = tasks.task("farm_race")
 			var g0: Transform3D = task.gates()[0]
@@ -151,7 +170,7 @@ func _physics_process(_delta: float) -> bool:
 		print("vehicle: %s  %.0f kg  starts at %s (ground %.1f m)%s" % [v.blueprint_name, v.mass, start, _ground(v), "  water only: beach spawn" if v.water_only() else ""])
 		if scenario == "props":
 			_props_start()
-		if scenario not in ["dive", "props", "farm", "hay", "ball", "race", "charge", "haul", "river"]:
+		if scenario not in ["dive", "props", "farm", "hay", "ball", "race", "charge", "haul", "river", "fish"]:
 			Input.action_press("accelerate")
 		if wired_propeller and scenario == "move":
 			Input.action_press("accessory_1")
@@ -216,6 +235,9 @@ func _physics_process(_delta: float) -> bool:
 				return _finish()
 		"river":
 			if _river_step(v):
+				return _finish()
+		"fish":
+			if _fish_step(v):
 				return _finish()
 		"dive":
 			if frame == FLOOD_FRAME: Input.action_press("accessory_1")
@@ -295,7 +317,8 @@ func _place(v: Vehicle, at: Vector3, towards: Vector3) -> void:
 func _farm_step() -> bool:
 	var f := frame - 2
 	if f == 1:
-		check(tasks.get_child_count() == 3, "the Farm has 3 world tasks (%d)" % tasks.get_child_count())
+		var farm_tasks := tasks.get_children().filter(func(tk): return String(tk.name).begins_with("farm_")).size()
+		check(farm_tasks == 3, "the Farm has 3 world tasks (%d)" % farm_tasks)
 		for id in ["farm_hay", "farm_ball", "farm_race"]:
 			var tk: Node = tasks.task(id)
 			check(tk != null and not tk.done and tk.bubble.visible, "%s is there, not done yet, with its bubble showing" % id)
@@ -531,6 +554,104 @@ func _ball_autopilot(v: Vehicle, ball: Node3D, goal: Vector3) -> void:
 		var side := Vector2(-push.y, push.x)
 		var detour := behind if (at - b).dot(push) < -2.0 else b - push * 6.0 + side * signf((at - b).dot(side) + 0.01) * 6.0
 		_drive_at(v, detour, 15.0)
+
+
+## Fishing at the Harbor: the sunken chest nearest FISH_CHEST.
+func _fish_chest() -> RigidBody3D:
+	var chests := _props_of("chest")
+	chests.sort_custom(func(a, b): return Vector2(a.global_position.x, a.global_position.z).distance_to(FISH_CHEST) < Vector2(b.global_position.x, b.global_position.z).distance_to(FISH_CHEST))
+	return chests[0]
+
+
+## Fishing: lower the claw onto the chest, reel it up out of the sea, back off
+## the edge, drive round the crane's tower to the pen and drop it in.
+func _fish_step(v: Vehicle) -> bool:
+	var w: Dictionary = v.winches[0]
+	var chest := _fish_chest() if phase in ["settle", "lower"] else marks.chest as RigidBody3D
+	var since := frame - phase_at
+	var t := frame / 60.0
+	var at := Vector2(v.global_position.x, v.global_position.z)
+	var hanging := Vector2(chest.global_position.x, chest.global_position.z)
+	var pen := Vector2(task._zone.origin.x, task._zone.origin.z)
+	match phase:
+		"settle":
+			if since == 60:
+				check(_props_of("chest").size() == 3, "three treasure chests in the Harbor (got %d)" % _props_of("chest").size())
+				check(chest.global_position.y < -2.0, "the chests sank to the bottom (y %.1f)" % chest.global_position.y)
+				check(v.wheels.all(func(wh): return wh.grounded), "the Claw Truck parks on the dock's edge with every wheel down")
+				check(task.count == 0 and not task.done, "the task starts with no chests in the pen")
+				marks.chest = chest
+				phase = "lower"
+				phase_at = frame
+		"lower":
+			_hold("accessory_1", since < 4) # tap: the claw goes down
+			if w.state == "latched":
+				check(w.target == chest, "the claw went down %.1f m and grabbed the chest" % (v.to_global(w.anchor).y - chest.global_position.y))
+				phase = "lift"
+				phase_at = frame
+			elif since > 60 * 10:
+				check(false, "the claw grabbed the chest within 10 s (claw at %s, chest at %s)" % [w.hook.global_position, chest.global_position])
+				return true
+		"lift":
+			_hold("accessory_1", since > 2) # hold: reel it up
+			if w.length <= 0.6 + w.claw_gap + 0.05 or since > 60 * 12: # reeled all the way up (Accessories.ROPE_MIN)
+				_hold("accessory_1", false)
+				var bottom := chest.global_position.y - 0.45
+				check(bottom > DOCK_TOP + 0.3, "holding 1 lifted it out of the sea, above the dock (bottom at %.1f m)" % bottom)
+				phase = "back"
+				phase_at = frame
+		"back":
+			# Reverse straight back off the edge and right off the back of the dock,
+			# over its little step, so there's room to turn round the crane.
+			_hold("reverse", true)
+			if v.global_position.z < 66.0 and w.state == "latched":
+				marks.off_dock = true # the dock's back edge (and its step) is at z 68
+			if v.global_position.z < FISH_BACK_TO or since > 60 * 12:
+				_hold("reverse", false)
+				waypoint = 0
+				phase = "drive"
+				phase_at = frame
+		"drive":
+			var target: Vector2 = FISH_ROUTE[waypoint] if waypoint < FISH_ROUTE.size() else pen
+			if waypoint < FISH_ROUTE.size() and at.distance_to(target) < 5.0:
+				waypoint += 1
+			_drive_at(v, target, 7.0)
+			if hanging.distance_to(pen) < 1.5 or (waypoint >= FISH_ROUTE.size() and since > 60 * 5 and hanging.distance_to(pen) < 2.5 and (at - pen).dot(hanging - pen) < 0.0):
+				for a in ["accelerate", "steer_left", "steer_right"]:
+					_hold(a, false)
+				phase = "stop"
+				phase_at = frame
+			elif t > FISH_TIME:
+				check(false, "carried the chest to the pen within %.0f s (it's %.1f m away)" % [FISH_TIME, hanging.distance_to(pen)])
+				return true
+		"stop":
+			_hold("brake", true)
+			if since > 90: # let it stop swinging
+				phase = "drop"
+				phase_at = frame
+		"drop":
+			_hold("accessory_1", since < 4) # tap: open the claw
+			if since == 150:
+				_hold("brake", false)
+				check(marks.get("off_dock", false), "backed off the back of the dock, over its step, with the chest on the claw")
+				check(v.global_position.z > 68.5, "...and drove back up onto the dock with it, round the crane (z %.1f)" % v.global_position.z)
+				check(w.state == "out", "a tap opened the claw and let the chest go")
+				check(task.count == 1, "the chest landed in the pen: the bubble counts 1 of 3 (count %d, chest %.1f m from the middle)" % [task.count, Vector2(chest.global_position.x, chest.global_position.z).distance_to(pen)])
+				check(min_upright > 0.8, "the truck stayed upright all the way (min upright %.2f)" % min_upright)
+				print("fished, carried and dropped the chest in %.1f s" % t)
+				# The other two, straight into the pen: three chests finish the task.
+				var n := 0
+				for c: RigidBody3D in _props_of("chest"):
+					if c != chest:
+						n += 1
+						c.global_position = task._zone.origin + Vector3(n * 2.2 - 3.3, 1.0, 1.5)
+						c.linear_velocity = Vector3.ZERO
+			if since == 330:
+				check(task.done, "three chests in the pen: the Harbor task is done")
+				var game := root.get_node("Game")
+				check(game.world_state.get("tasks", {}).get("harbor_fish", false), "Game.world_state remembers it")
+				return true
+	return false
 
 
 ## Steer towards `target`, at up to `top` km/h.
