@@ -230,7 +230,8 @@ func outlined() -> Array:
 
 
 ## Tippy: the weight is outside the wheels, or high up for how far apart they are.
-## Only for vehicles with 3 or more wheels (boats and planes don't tip like cars).
+## Only for vehicles with 3 or more wheels (boats and planes don't tip like cars),
+## and not bikes (wheels all in one line).
 func _is_tippy(compiled: Array, com: Vector3) -> bool:
 	var lo := Vector3.INF
 	var hi := -Vector3.INF
@@ -244,6 +245,8 @@ func _is_tippy(compiled: Array, com: Vector3) -> bool:
 			ground = minf(ground, pos.y - float(p.def.wheel.radius))
 			n += 1
 	if n < 3:
+		return false
+	if hi.x - lo.x < 0.3: # all in one line: a bike, and the rider balances it (ForceModel._balance)
 		return false
 	var height := maxf(com.y - ground, 0.01)
 	var side := minf(com.x - lo.x, hi.x - com.x) # how far the wheels stick out to the nearer side

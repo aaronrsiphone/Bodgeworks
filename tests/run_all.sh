@@ -74,6 +74,8 @@ DRIVE_SCENARIOS=(
 	"dumper tip"
 	"claw_truck claw"
 	"claw_truck straight"
+	"motorbike bike"
+	"motorbike turn"
 )
 
 # The island (world/island.tscn): every starter blueprint has to get about.

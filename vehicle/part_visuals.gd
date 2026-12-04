@@ -442,9 +442,13 @@ static func _tractor_cab(b: Baker, color: Color) -> void:
 
 
 ## A wheel: a tyre with chunky tread, a yellow hub and bolts. Its axle runs along X.
+## tread "spokes" is a bike wheel instead: a thin tyre, a yellow rim and wire spokes.
 static func _wheel(b: Baker, w: Dictionary, tyre: Color) -> void:
 	var radius := float(w.get("radius", 0.45))
 	var width := float(w.get("width", 0.4))
+	if w.get("tread", "") == "spokes":
+		_bike_wheel(b, radius, width, tyre)
+		return
 	var tread := radius * 0.14
 	var ro := radius - tread
 	var ri := radius * 0.55
@@ -468,6 +472,26 @@ static func _wheel(b: Baker, w: Dictionary, tyre: Color) -> void:
 		for i in 5:
 			var a := TAU * i / 5
 			b.bolt(Vector3(s * width * 0.4, cos(a) * ri * 0.66, sin(a) * ri * 0.66), Vector3(s, 0, 0), 0.03)
+
+
+## A bike wheel: a round thin tyre, a yellow rim inside it, a grey hub, and spokes
+## from the hub to the rim (crossing, like a real one). Axle along X.
+static func _bike_wheel(b: Baker, radius: float, width: float, tyre: Color) -> void:
+	var tube := radius * 0.16 # how fat the tyre is
+	b.lathe(KitMesh.ring_profile(radius - tube, tube * 2.0, width, 0.06, 2), tyre, Vector3.ZERO, Vector3.RIGHT, 28, "paint")
+	var rim := radius - tube * 2.0
+	b.lathe(KitMesh.ring_profile(rim - 0.025, 0.05, width * 0.7, 0.02, 1), Kit.YELLOW, Vector3.ZERO, Vector3.RIGHT, 28, "metal")
+	b.cyl(0.07, width * 1.3, Kit.GREY, Vector3.ZERO, Vector3.RIGHT, 0.02, 12, "metal") # the hub
+	var spokes := 16
+	for i in spokes:
+		var a := TAU * i / spokes
+		var side := -1.0 if i % 2 == 0 else 1.0 # every other spoke leaves the other end of the hub
+		var from := Vector3(side * width * 0.5, cos(a + 0.35) * 0.06, sin(a + 0.35) * 0.06)
+		var to := Vector3(0, cos(a) * rim, sin(a) * rim)
+		var mid := (from + to) / 2.0
+		var along := (to - from).normalized()
+		var x := along.cross(Vector3.RIGHT).normalized()
+		b.box(Vector3(0.018, from.distance_to(to), 0.018), Kit.GREY.lightened(0.2), mid, Basis(x, along, x.cross(along)), "metal")
 
 
 ## The winch body. The base plate and the cheeks are the part's own colour

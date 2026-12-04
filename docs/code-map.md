@@ -22,7 +22,8 @@ vehicle/vehicle_graph.gd VehicleGraph: plain data, parts (stable ids) + attachme
 vehicle/assembly_compiler.gd  AssemblyCompiler: graph -> bodies: colliders, looks, mass, COM, inertia, float points;
                          one body per rigid island + hinge joint records; returns {parts, com, bodies, part_body,
                          left_behind, joints, nodes}. A recompile keeps every surviving piece where it is
-vehicle/force_model.gd   ForceModel: the per-tick physics: power budget, wheels, propellers (+ allocator), wings, water, air.
+vehicle/force_model.gd   ForceModel: the per-tick physics: power budget, wheels, propellers (+ allocator), wings, water, air;
+                         the bike rider (_balance: wheels in one line stay up and lean into turns).
                          Pushes on each part's own body; only the seat's island is driven
 vehicle/accessories.gd   Accessories: button parts: press_button -> _activate_<behaviour>, springs, ballast, winch ropes
                          and hooks, hinge motors, detachers, grabbers (fixed six-axis joints to props; release on reset, recompile or scene exit)

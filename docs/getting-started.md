@@ -143,6 +143,8 @@ The jaws grab the nearest prop that is light enough. A prop that is too heavy is
 ![The grabber's open jaws](images/grabber_open.png)
 ![The grabber holding a crate](images/grabber_closed.png)
 
+**Bike Wheel and the Motorbike:** the Bike Wheel is a thin wheel with spokes. Put two wheels **in a line, one behind the other**, with a Seat and a Motor, and you've built a bike. Nothing holds a bike up sideways, so the rider in the seat balances it: standing still it stays upright, and in a turn it **leans into the corner** like a real motorbike. Lie it right down and the rider gives up: press **R**. Load the **Motorbike** starter to try it. It's light, so it's fast, and it flies off ramps. (Any wheels in a line count, even ordinary Wheels.)
+
 **Farm wheels and machines**
 
 The garage has three tyre sizes. They always point forward; use mirror mode to fit a matching pair on the other side.
@@ -250,6 +252,7 @@ After take-off it climbs about 12 m and then **holds its height**. Let go of the
 - Press **Tab** for the **Grapple Buggy**. Tap **1** to shoot the hook, then hold **1** to pull yourself along. Try hooking a crate and dragging it, or hooking the wall.
 - Press **Tab** for the **Claw Truck**. Park with the claw over a crate, tap **1** to lower the claw, hold **1** to lift, drive off, and tap **1** to drop it.
 - Press **Tab** for the **Helicopter**: one big Main Rotor on its roof and a tail rotor. Hold **W** to go up, and let go to **hover**: the seat's flight computer keeps it steady by tilting the rotor a little, like a real helicopter (it hangs slightly tilted, so the rotor is right above its weight). **A/D** spin it round with the tail rotor. Hold **S** to come back down.
+- Press **Tab** for the **Motorbike**: two thin Bike Wheels in a line. Hold **A** while going fast and watch it lean into the turn.
 - Press **Tab** for the **Tipper**. Park it next to the crate pyramid, put a crate in its tray, then **hold 1**: the tray swings up and dumps the crate out the back. Let go and the tray comes back down. Try building your own with hinges — or a trailer on a **Detacher** that lets go when you press its button.
 
 ## The island
