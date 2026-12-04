@@ -484,7 +484,9 @@ func _step(n: int) -> void:
 			check(garage.overlay.outlined().is_empty(), "no outline in remove mode (the part turns red instead)")
 			garage.set_mode("build")
 			garage._load_blueprint(_saved_bp)
+			_open_full_gallery()
 		25:
+			_check_gallery()
 			# Start test drives (it changes scene, so that's checked in _process once it lands).
 			_joy_button(JOY_BUTTON_START)
 
@@ -583,6 +585,68 @@ func _check_save_warning() -> void:
 	check(garage._gallery == null and parts_in_file.call(path) == 1, "don't save leaves the file alone")
 	for p in [path, path2]:
 		DirAccess.remove_absolute(p)
+
+
+const GALLERY_SAVES := 12
+
+func _gallery_path(i: int) -> String:
+	return PartCatalog.save_path("zz gallery %d" % i)
+
+
+## Enough saves that the load pictures need to scroll; checked a frame later,
+## once the grid has its size.
+func _open_full_gallery() -> void:
+	var bp := PartCatalog.load_blueprint("res://data/blueprints/buggy.json")
+	for i in GALLERY_SAVES:
+		bp.name = "zz gallery %d" % i
+		PartCatalog.save_blueprint(bp)
+	garage._open_gallery()
+
+
+## The load pictures scroll, and your own saves have a bin that asks, then deletes.
+func _check_gallery() -> void:
+	var game := root.get_node("Game")
+	var scroll: ScrollContainer = garage._gallery_scroll
+	check(scroll != null, "the load pictures are in a scrolling box")
+	if scroll == null:
+		return
+	var grid: Control = scroll.get_child(0)
+	check(grid.size.y > scroll.size.y + 100.0, "with lots of saves the pictures are taller than the box (%.0f > %.0f), so it scrolls" % [grid.size.y, scroll.size.y])
+	check(scroll.get_global_rect().end.y <= garage.get_viewport().get_visible_rect().size.y, "the box fits on the screen")
+	var saves := PartCatalog.blueprint_paths().filter(func(p): return p.begins_with("user://"))
+	var bins: Array = garage._gallery.find_children("*", "Button", true, false).filter(func(b): return b.tooltip_text.begins_with("Delete "))
+	check(bins.size() == saves.size(), "every saved vehicle has a bin, starters don't (%d bins, %d saves)" % [bins.size(), saves.size()])
+	# The last picture is below the bottom: the pad cursor can't press it until it scrolls.
+	var photos: Array = (grid.get_children() as Array).filter(func(b): return b is Button)
+	var last: Button = photos[-1]
+	var below := last.get_global_rect().get_center()
+	check(not scroll.get_global_rect().has_point(below) and garage.button_at(below) == null, "a picture scrolled out of the box can't be pressed")
+	var before := scroll.scroll_vertical
+	for i in 30:
+		garage.scroll_gallery_at_edge(scroll.get_global_rect().end - Vector2(200, 5), 1.0 / 60.0)
+	check(scroll.scroll_vertical > before, "the pad cursor at the bottom edge scrolls down (%d -> %d)" % [before, scroll.scroll_vertical])
+	var press := func(tip_start: String) -> bool:
+		for b in garage._gallery.find_children("*", "Button", true, false):
+			if b.tooltip_text.begins_with(tip_start):
+				b.emit_signal("pressed")
+				return true
+		return false
+	var doomed := _gallery_path(3)
+	check(press.call("Delete \"zz gallery 3\""), "the save's bin is there")
+	check(garage._gallery_scroll == null and FileAccess.file_exists(doomed), "the bin asks first: nothing deleted yet")
+	check(press.call("Don't delete"), "the question has a don't-delete button")
+	check(garage._gallery_scroll != null and FileAccess.file_exists(doomed), "don't delete: back to the pictures, the save still there")
+	game.save_slot = doomed
+	press.call("Delete \"zz gallery 3\"")
+	check(press.call("Delete it"), "the question has a delete button")
+	check(not FileAccess.file_exists(doomed) and garage._gallery_scroll != null, "delete: the file is gone and the pictures come back")
+	check(game.save_slot == "" and garage.parts.size() > 0, "deleting the vehicle you're building forgets where it was saved, but keeps the build")
+	var bins_after: Array = garage._gallery.find_children("*", "Button", true, false).filter(func(b): return b.tooltip_text.begins_with("Delete "))
+	check(bins_after.size() == bins.size() - 1, "one picture fewer")
+	check(not PartCatalog.delete_blueprint("res://data/blueprints/buggy.json"), "starters can't be deleted")
+	garage._close_gallery()
+	for i in GALLERY_SAVES:
+		DirAccess.remove_absolute(_gallery_path(i))
 
 
 ## Mounts (#77): fixed attach points on body parts, like the Ducted Screw socket

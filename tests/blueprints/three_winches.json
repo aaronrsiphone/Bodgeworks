@@ -1,0 +1,11 @@
+{
+  "name": "Three Winches",
+  "parts": [
+    {"part": "seat", "pos": [0, 0, 1]},
+    {"part": "block", "pos": [-2, 0, 0]}, {"part": "block", "pos": [-1, 0, 0]}, {"part": "block", "pos": [0, 0, 0]},
+    {"part": "block", "pos": [1, 0, 0]}, {"part": "block", "pos": [2, 0, 0]},
+    {"part": "winch", "pos": [-2, 1, 0], "rot": 0},
+    {"part": "grappling_hook", "pos": [0, 1, 0], "rot": 0},
+    {"part": "claw_winch", "pos": [2, 1, 0], "rot": 0}
+  ]
+}

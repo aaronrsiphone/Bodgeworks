@@ -345,6 +345,9 @@ func _add_winch(p: Dictionary) -> void:
 	body.add_child(rope)
 	p["rope"] = rope
 	p["drum"] = p.root.find_child("Drum", true, false)
+	var parked: Node3D = p.root.find_child("Head", true, false)
+	if parked:
+		parked.visible = false # the garage's parked head; the real one is the Hook body
 	_stow(p)
 	winches.append(p)
 

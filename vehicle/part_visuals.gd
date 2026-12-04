@@ -93,6 +93,11 @@ static func create(id: String, def: Dictionary) -> Node3D:
 		var grapple := float(def.winch.get("shoot_speed", 0)) > 0.0
 		var drum := Kit.group("Drum", root, Vector3(0, -0.05, 0.2 if grapple else 0.08))
 		_bake(drum, key + " drum", func(b: Baker) -> void: _drum(b))
+		# Its head (hook, grappling prongs or claw) parked on the front face, so the
+		# three winches look different in the garage too. On a vehicle the real
+		# head is its own body, so Accessories hides this one.
+		var head := Kit.group("Head", root, Vector3(0, 0.15, -0.62))
+		head.add_child(claw_model() if def.winch.get("head", "") == "claw" else hook_model(grapple))
 	if def.has("wheel"):
 		var anchor := Node3D.new()
 		anchor.name = root.name
@@ -129,7 +134,7 @@ static func _static_look(b: Baker, id: String, def: Dictionary, color: Color) ->
 			b.bolt(Vector3(side * 0.32, 0.32, 0.18), Vector3.UP, 0.07)
 		return
 	if def.has("winch"):
-		_winch(b, float(def.winch.get("shoot_speed", 0)) > 0.0, def.winch.get("head", "") == "claw")
+		_winch(b, color, float(def.winch.get("shoot_speed", 0)) > 0.0)
 		return
 	if def.has("thrust"):
 		# A water propeller: a grey pod with a fin, bolted on at the front. The
@@ -465,16 +470,17 @@ static func _wheel(b: Baker, w: Dictionary, tyre: Color) -> void:
 			b.bolt(Vector3(s * width * 0.4, cos(a) * ri * 0.66, sin(a) * ri * 0.66), Vector3(s, 0, 0), 0.03)
 
 
-## The winch body (grey = mechanism, orange = rope). The rope leaves through
-## the front face (-Z), where the hook parks. The drum is its own node (create()).
-static func _winch(b: Baker, grapple: bool, claw := false) -> void:
-	# The Claw Winch's base plate is yellow, so you can tell it from a plain winch.
-	b.rbox(Vector3(0.9, 0.12, 0.9), Kit.YELLOW if claw else Kit.GREY, Vector3(0, -0.43, 0), 0.04, Basis.IDENTITY, 1) # base plate
+## The winch body. The base plate and the cheeks are the part's own colour
+## (Winch grey, Grappling Hook red, Claw Winch yellow), so you can tell them
+## apart; the head parked on the front says the rest. The rope leaves through
+## the front face (-Z), where the head parks. The drum is its own node (create()).
+static func _winch(b: Baker, color: Color, grapple: bool) -> void:
+	b.rbox(Vector3(0.9, 0.12, 0.9), color, Vector3(0, -0.43, 0), 0.04, Basis.IDENTITY, 1) # base plate
 	b.hardpoint(Vector3(0, -0.37, 0.12), Vector3.UP, 0.22)
 	b.hardpoint(Vector3(0, 0, 0.45), Vector3.BACK, 0.36) # where it bolts on at the back
 	var drum_z := 0.2 if grapple else 0.08
 	for x: float in [-0.37, 0.37]: # the two cheeks that hold the drum
-		b.rbox(Vector3(0.1, 0.62, 0.56), Kit.GREY, Vector3(x, -0.1, drum_z), 0.04, Basis.IDENTITY, 1)
+		b.rbox(Vector3(0.1, 0.62, 0.56), color, Vector3(x, -0.1, drum_z), 0.04, Basis.IDENTITY, 1)
 		b.bolt(Vector3(x * 1.15, -0.05, drum_z), Vector3(signf(x), 0, 0), 0.04)
 	if grapple:
 		# A launcher tube pointing forwards, with a red ring round its mouth.
