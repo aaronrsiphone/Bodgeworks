@@ -193,6 +193,8 @@ func _finish(celebrate: bool) -> void:
 		_flag.position = top
 		bubble.visible = false
 	completed.emit(id)
+	# Things in the world that wait for a task (the lighthouse lamp) are in this group.
+	get_tree().call_group("task_listeners", "task_done", id)
 
 
 # --- the bubble ---------------------------------------------------------------------
