@@ -127,7 +127,7 @@ A big part starts at the cell you click and goes right, up and back from there (
 
 **Tail rotors:** turn an **Air Propeller** sideways (R) and put it on the end of a Tail Boom, far from the middle. When you steer with **A** and **D**, the flight computer pushes it left or right to spin the vehicle round, at a steady speed, and W doesn't push it. You don't have to tell it that it's a tail rotor: it works out which propellers can turn you from **where they are and which way they point**. One far out on a boom turns you easily, so it does the work. One right in the middle of the vehicle can't turn it at all (it would only shove it sideways), so it's left alone. (Wire one to a button and it's yours instead: it pushes while you hold the button.) Try it on the Buggy!
 
-**Winch and Grappling Hook:** a rope with a hook on the end. Wire one to a button (like a spring), then in the test map:
+**Winch and Grappling Hook:** a rope with a hook on the end. You can tell the three winches apart by colour and by what hangs on the front: the **grey** Winch has a crane hook, the **red** Grappling Hook has a launcher tube and a three-pronged hook, and the **yellow** Claw Winch has a claw. Wire one to a button (like a spring), then in the test map:
 - **Tap** the button to let the hook out. The **Winch** lowers it straight down, like a crane. The **Grappling Hook** shoots it forwards.
 - The hook holds on to whatever it touches: crates and other loose things. The Grappling Hook also sticks to the ground and walls.
 - **Hold** the button to reel in. That lifts what's on the hook, or pulls your vehicle towards it.

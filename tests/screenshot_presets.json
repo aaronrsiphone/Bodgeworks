@@ -298,6 +298,13 @@
       "seconds": 0.5
     },
     {
+      "name": "garage_winches",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://tests/blueprints/three_winches.json",
+      "camera": {"position": [-2.2, 2.6, -4.6], "look_at": [0, 1.1, 0]},
+      "seconds": 0.5
+    },
+    {
       "name": "drone_flying",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/drone.json",
