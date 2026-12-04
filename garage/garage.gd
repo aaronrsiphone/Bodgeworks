@@ -80,7 +80,9 @@ var _right_down := false
 var _status: HBoxContainer # top left: pictures that say how the vehicle is doing
 var _mode_buttons := {} # "build", "remove", "wire" -> Button
 var _name_edit: LineEdit
-var _gallery: Control # a pop-up while it's open: the "load a vehicle" pictures, or the "replace it?" question
+var _gallery: Control # a pop-up while it's open: the "load a vehicle" pictures, or the "replace it?" / "delete it?" question
+var _gallery_scroll: ScrollContainer # the load pictures' scrolling box (null when it isn't open)
+var _gallery_scroll_at := 0 # where it was scrolled to, so it reopens there after a delete
 var _part_buttons := {}
 var _cursor_icon: Icon # a little bin or push button next to the mouse in remove and wire mode
 var _highlighted: Array = [] # part nodes shown red because remove mode is pointing at them
@@ -92,6 +94,11 @@ var _bad_material: StandardMaterial3D
 ## --- Gamepad ---
 ## How fast the stick moves the cursor, in screen heights per second at full tilt.
 @export var pad_cursor_speed := 0.7
+## How many rows of vehicle pictures the load box shows before it scrolls.
+@export var gallery_rows := 3
+## Pad cursor near the top or bottom of the load pictures scrolls them, this many
+## picture-heights a second (at the very edge).
+@export var gallery_pad_scroll := 3.0
 ## Stick tilt smaller than this is ignored (worn sticks drift a little).
 @export var pad_deadzone := 0.2
 ## True when the gamepad was used last: the cursor ring and pad badges show.
@@ -644,6 +651,9 @@ func button_at(point: Vector2) -> Button:
 	for b in root.find_children("*", "Button", true, false):
 		# Later buttons are drawn on top, so the last one that matches wins.
 		if b.is_visible_in_tree() and b.get_global_rect().has_point(point):
+			# A picture scrolled out of the load box is still "visible", just clipped.
+			if _gallery_scroll and _gallery_scroll.is_ancestor_of(b) and not _gallery_scroll.get_global_rect().has_point(point):
+				continue
 			found = b
 	return found
 
@@ -1239,6 +1249,7 @@ func _process(delta: float) -> void:
 			move_pad_cursor(stick * stick.length() * speed * delta)
 		else:
 			_update_ghost() # the camera may be turning under the cursor
+		scroll_gallery_at_edge(pad_cursor, delta)
 	if _cursor_icon and _cursor_icon.visible:
 		var at := pad_cursor if using_pad else get_viewport().get_mouse_position()
 		_cursor_icon.position = at + Vector2(16, 12)
@@ -1696,6 +1707,8 @@ func _photo_box(texture: Texture2D, tip: String) -> TextureRect:
 
 
 ## Load: a grid of photos of every vehicle (starters have a star). Click one to load it.
+## More than `gallery_rows` rows scroll (mouse wheel, the bar, or the pad cursor at
+## the top or bottom edge). Your own saves have a small bin to delete them.
 func _open_gallery() -> void:
 	if _gallery:
 		_close_gallery()
@@ -1704,7 +1717,7 @@ func _open_gallery() -> void:
 	_gallery.color = Color(0, 0, 0, 0.55)
 	_gallery.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_gallery.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			_close_gallery()) # click outside the box to close it
 	_status.get_parent().add_child(_gallery)
 	var panel := PanelContainer.new()
@@ -1720,27 +1733,133 @@ func _open_gallery() -> void:
 	var close := _tool(col, "close", "Close  (Esc)", _close_gallery)
 	close.custom_minimum_size = Vector2(48, 48)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	const PHOTO := 150
+	const GAP := 10
+	const COLUMNS := 5
+	var paths := PartCatalog.blueprint_paths()
+	var rows := ceili(paths.size() / float(COLUMNS))
+	_gallery_scroll = ScrollContainer.new()
+	_gallery_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Tall enough for gallery_rows rows; the rest scroll. A fat bar, easy to grab.
+	_gallery_scroll.get_v_scroll_bar().custom_minimum_size.x = 22
+	_gallery_scroll.custom_minimum_size = Vector2(
+		COLUMNS * PHOTO + (COLUMNS - 1) * GAP + (30 if rows > gallery_rows else 0),
+		mini(rows, gallery_rows) * (PHOTO + GAP) - GAP)
+	col.add_child(_gallery_scroll)
 	var grid := GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	col.add_child(grid)
-	for path in PartCatalog.blueprint_paths():
+	grid.columns = COLUMNS
+	grid.add_theme_constant_override("h_separation", GAP)
+	grid.add_theme_constant_override("v_separation", GAP)
+	_gallery_scroll.add_child(grid)
+	for path in paths:
 		var bp := PartCatalog.load_blueprint(path)
 		var b := _button(grid, "", _load_from.bind(path))
-		b.custom_minimum_size = Vector2(150, 150)
+		b.custom_minimum_size = Vector2(PHOTO, PHOTO)
 		b.icon = Photos.blueprint(_gallery, bp, 192)
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.tooltip_text = str(bp.get("name", path.get_file()))
-		if not path.begins_with("user://"):
+		if path.begins_with("user://"):
+			# A small bin in the corner: delete this save (it asks first).
+			var bin := _tool(b, "remove", "Delete \"%s\"" % b.tooltip_text, _ask_delete.bind(path), false, 40)
+			bin.position = Vector2(PHOTO - 44, 4) # top-right corner of the photo
+		else:
 			b.add_child(_badge("★", Color("#ffc93c"))) # a starter vehicle
+	# Back where it was (after a delete); waits a frame for the grid to have a size.
+	var scroll := _gallery_scroll
+	var at := _gallery_scroll_at
+	scroll.set_deferred("scroll_vertical", at)
 
 
-func _close_gallery() -> void:
+## Pad cursor in the top or bottom strip of the load pictures: scroll that way,
+## faster nearer the edge. (The mouse has its wheel and the bar.)
+func scroll_gallery_at_edge(point: Vector2, delta: float) -> void:
+	if _gallery_scroll == null or not is_instance_valid(_gallery_scroll):
+		return
+	var r := _gallery_scroll.get_global_rect()
+	if point.x < r.position.x or point.x > r.end.x:
+		return
+	var band := 50.0
+	var push := 0.0
+	if point.y < r.position.y + band:
+		push = -clampf((r.position.y + band - point.y) / band, 0.0, 1.0)
+	elif point.y > r.end.y - band:
+		push = clampf((point.y - (r.end.y - band)) / band, 0.0, 1.0)
+	if push != 0.0:
+		_gallery_scroll.scroll_vertical += int(push * gallery_pad_scroll * 160.0 * delta + signf(push))
+
+
+## The "delete it?" box: the save's photo crossed out, a red bin and a "no" cross.
+## Esc, B or a click outside = keep it.
+func _ask_delete(path: String) -> void:
+	_gallery_scroll_at = _gallery_scroll.scroll_vertical if _gallery_scroll else 0
+	var bp := PartCatalog.load_blueprint(path)
+	_close_gallery(false)
+	_gallery = ColorRect.new()
+	_gallery.color = Color(0, 0, 0, 0.55)
+	_gallery.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_gallery.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			_keep_save())
+	_status.get_parent().add_child(_gallery)
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var style := _tile_style(Color(0.13, 0.15, 0.19, 0.97), Color("#ff5a4f"), 3)
+	style.set_content_margin_all(18)
+	panel.add_theme_stylebox_override("panel", style)
+	_gallery.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	panel.add_child(col)
+	var title := Label.new()
+	title.text = "Delete \"%s\"?" % str(bp.get("name", path.get_file()))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color("#ffd070"))
+	col.add_child(title)
+	var pic := _photo_box(Photos.blueprint(_gallery, bp, 192), "This one would be gone for good")
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var cross := Icon.make("cross")
+	cross.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cross.modulate.a = 0.55 # see-through, so you can still tell which vehicle it is
+	pic.add_child(cross)
+	col.add_child(pic)
+	var choices := HBoxContainer.new()
+	choices.alignment = BoxContainer.ALIGNMENT_CENTER
+	choices.add_theme_constant_override("separation", 16)
+	col.add_child(choices)
+	var yes := _tool(choices, "remove", "Delete it", _delete_save.bind(path))
+	yes.add_theme_stylebox_override("normal", _tile_style(Color("#5a2a26"), Color("#ff5a4f"), 3))
+	yes.add_child(_badge("!", Color("#ff5a4f")))
+	_tool(choices, "close", "Don't delete  (Esc)", _keep_save)
+
+
+func _delete_save(path: String) -> void:
+	var vehicle_name := str(PartCatalog.load_blueprint(path).get("name", path.get_file()))
+	if PartCatalog.delete_blueprint(path):
+		# The build in the garage stays; it just isn't saved anywhere any more.
+		if Game.save_slot == path:
+			Game.save_slot = ""
+		_say("Deleted \"%s\"" % vehicle_name)
+	_keep_save()
+
+
+## Back to the load pictures, scrolled where they were.
+func _keep_save() -> void:
+	_close_gallery(false)
+	_open_gallery()
+	_gallery_scroll_at = 0
+
+
+func _close_gallery(forget_scroll := true) -> void:
 	if _gallery:
 		_gallery.queue_free() # frees the photos too
 		_gallery = null
+	_gallery_scroll = null
+	if forget_scroll:
+		_gallery_scroll_at = 0
 
 
 func _load_from(path: String) -> void:
