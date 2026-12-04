@@ -61,6 +61,7 @@ Aaron wants his son to find these himself. **Don't fix them, don't mention them 
 
 Several agents work at once and mostly touch the same files (`data/parts.json`, `vehicle/force_model.gd`, `garage/garage.gd`, `tests/drive_test.gd`, `tests/run_all.sh`, docs), so:
 
+- **Issues state a need, not a plan:** what's wrong or wanted, and why. Leave the design and implementation to whoever picks it up.
 - **Claim an issue first.** Skip it if assigned or someone commented they're on it. Otherwise assign yourself if you can and comment "Working on this in branch `<branch>`". Comment if you stop without finishing. Link the PR with `Closes #N`.
 - **One work branch per session**, from the latest `main`; each issue as its own commit; one PR at the end listing every issue and how overlaps were resolved.
 - **Stacking:** if you need an unmerged PR, branch from it and say "Stacked on #N, merge that first". Don't merge other people's branches into yours.
