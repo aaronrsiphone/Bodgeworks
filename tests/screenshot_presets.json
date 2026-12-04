@@ -305,6 +305,20 @@
       "seconds": 0.5
     },
     {
+      "name": "garage_motorbike",
+      "scene": "res://garage/garage.tscn",
+      "blueprint": "res://data/blueprints/motorbike.json",
+      "camera": {"position": [-4.6, 1.9, 0.9], "look_at": [0, 0.7, 0.5]},
+      "seconds": 0.5
+    },
+    {
+      "name": "motorbike_turn",
+      "scene": "res://world/test_map.tscn",
+      "blueprint": "res://data/blueprints/motorbike.json",
+      "hold": ["accelerate", "steer_left"],
+      "seconds": 4.0
+    },
+    {
       "name": "drone_flying",
       "scene": "res://world/test_map.tscn",
       "blueprint": "res://data/blueprints/drone.json",

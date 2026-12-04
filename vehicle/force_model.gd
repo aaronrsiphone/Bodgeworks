@@ -42,6 +42,14 @@ const YAW_GAIN := 12.0 # how hard propellers push to reach that turning speed (p
 # --- Sharing out the push between propellers (see control_allocator.gd) ---
 # How much each wish matters when the propellers can't do everything at once.
 # Bigger wins. Level matters most: better to climb slowly than to tip over.
+# The bike rider (_balance): how hard it pulls the bike to the lean it wants, how
+# much it stops it wobbling, the most it leans into a corner, and past what lean
+# (lying down) it gives up. BIKE_HEIGHT is roughly how high the weight is.
+const BIKE_GAIN := 120.0
+const BIKE_DAMPING := 22.0
+const BIKE_LEAN := 35.0 # degrees
+const BIKE_GIVE_UP := 70.0 # degrees
+const BIKE_HEIGHT := 0.8 # metres
 const W_LEVEL := 100.0 # stay level (hover only)
 const W_HEIGHT := 10.0 # hold the height, or climb as asked (hover only)
 const W_TURN := 1.0 # turn as fast as A/D ask (and stop turning when let go, in hover)
@@ -97,6 +105,9 @@ var engine_force := 0.0 # the most push all engines together give at a standstil
 var engine_power := 0.0 # how much push they can keep up as you go faster (W = N x m/s)
 var diff_lock := false # a motor with "diff_lock" (the Tractor Cab's): see _share_traction
 var has_seat := false
+## A bike: the driven wheels are all in one line, front to back, so nothing holds
+## it up sideways. The seat's rider balances it instead (see _balance).
+var balances := false
 var hovering := false # true while the propellers are flying the vehicle (see _run_propellers)
 var flying := false # true while curved wings hold it up and the flight computer flies it (see _fly_surfaces)
 var turn_wanted := 0.0 # the turning speed the turn controller is aiming for (radians per second, + = left)
@@ -137,6 +148,7 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 	engine_power = 0.0
 	diff_lock = false
 	has_seat = false
+	balances = false
 	_cyclic_arm = Vector3.ZERO
 	for p in parts:
 		var def: Dictionary = p.def
@@ -206,6 +218,16 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 			_cyclic_arm += (t.pos - com) * t.thrust
 	if _cyclic_arm.length() < 0.1:
 		_cyclic_arm = Vector3.ZERO # no tilting rotor, or one right at the middle: keep the body flat
+
+	# A bike: two or more driven wheels, all in one line front to back.
+	var driven := wheels.filter(func(w: Dictionary) -> bool: return w.driven)
+	if has_seat and driven.size() >= 2:
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for w: Dictionary in driven:
+			lo = Vector2(minf(lo.x, w.pos.x), minf(lo.y, w.pos.z))
+			hi = Vector2(maxf(hi.x, w.pos.x), maxf(hi.y, w.pos.z))
+		balances = hi.x - lo.x < 0.3 and hi.y - lo.y > 0.5
 
 	# Self-tuning suspension, one set per body: soft enough to soak up bumps, stiff
 	# enough to carry that body's weight on its own wheels.
@@ -355,6 +377,32 @@ func drive(v: Node, body: RigidBody3D, delta: float) -> void:
 		_share_traction()
 	_left_for_propellers = maxf(budget - _delivered, 0.0) if _powered else 0.0
 	_apply_wheels(v, delta)
+	if balances and not hovering and not flying:
+		_balance(body)
+
+
+## The rider on a bike (`balances`): a turn round the bike's own front-to-back line
+## that keeps it upright, or leant into a turn just enough for the corner (the
+## lean where gravity and the turn balance: tan(lean) = speed x turn rate / g),
+## the way a real rider does it. Stopped, it stands up straight, as if the rider
+## put a foot down. Numbers: BIKE_* at the top.
+func _balance(body: RigidBody3D) -> void:
+	var forward := -body.global_basis.z
+	forward.y = 0.0
+	if forward.length() < 0.3: # pointing straight up or down: nothing to balance
+		return
+	forward = forward.normalized()
+	var right := forward.cross(Vector3.UP)
+	var up := body.global_basis.y
+	var lean := atan2(up.dot(right), up.dot(Vector3.UP)) # + = leaning right
+	if absf(lean) > deg_to_rad(BIKE_GIVE_UP): # lying on its side: R stands it up
+		return
+	var speed := body.linear_velocity.dot(forward)
+	var turning := body.angular_velocity.dot(Vector3.UP) # + = turning left
+	var wanted := clampf(-atan(speed * turning / GRAVITY), -deg_to_rad(BIKE_LEAN), deg_to_rad(BIKE_LEAN))
+	var roll_rate := body.angular_velocity.dot(forward)
+	var heft := body.inertia.z + body.mass * BIKE_HEIGHT * BIKE_HEIGHT # roll inertia round the tyres
+	body.apply_torque(forward * heft * (BIKE_GAIN * (wanted - lean) - BIKE_DAMPING * roll_rate))
 
 
 ## A tractor's diff lock (a motor with "diff_lock": true, like the Tractor Cab's):

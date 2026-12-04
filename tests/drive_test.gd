@@ -4,16 +4,20 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady", "flip", "grab", "step", "drag", "claw"]
+const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady", "flip", "grab", "step", "drag", "claw", "bike"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
 const POWER_SWAP_FRAME := 300 # each one swims for 5 s
+# "bike" (motorbike): tipped 10 degrees, catches itself and stands still for 2 s; then drives and turns left,
+# leaning INTO the turn (the rider, ForceModel._balance) without falling; a second
+# bike with the rider switched off, tipped the same, keeps tipping until its block hits the ground.
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy", "tipper", "tractor", "grabber_buggy", "farm_tractor", "dumper", "big_wheel_buggy", "mixed_wheel_buggy", "claw_truck"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy", "tipper", "tractor", "grabber_buggy", "farm_tractor", "dumper", "big_wheel_buggy", "mixed_wheel_buggy", "claw_truck", "motorbike"]
 const BLUEPRINTS := {
+	"motorbike": "res://data/blueprints/motorbike.json",
 	"farm_tractor": "res://data/blueprints/tractor.json",
 	"dumper": "res://data/blueprints/dumper.json",
 	"big_wheel_buggy": "res://tests/blueprints/big_wheel_buggy.json",
@@ -374,6 +378,32 @@ func _physics_process(_delta: float) -> bool:
 				marks.reset_released = not is_instance_valid(g.grip_joint)
 		"straight":
 			if frame > 60: Input.action_press("accelerate")
+		"bike":
+			if frame == 2: # the same bike with nobody balancing it, 8 m to the side
+				var bare := Vehicle.new()
+				bare.build(PartCatalog.load_blueprint(BLUEPRINTS.get(vehicle_arg, vehicle_arg)))
+				main.add_child(bare)
+				# Tipped 10 degrees, as a real bike always is a little: balanced exactly, it would stand.
+				var tipped := Transform3D(v.global_basis * Basis(Vector3.BACK, deg_to_rad(10.0)), v.global_position + Vector3(8, 0, 0))
+				bare.global_transform = tipped
+				bare.forces.balances = false
+				# The rider's bike gets the same nudge: it has to catch it.
+				v.global_transform = Transform3D(v.global_basis * Basis(Vector3.BACK, deg_to_rad(10.0)), v.global_position)
+				marks.bare = bare
+			if frame == 30: # landed from the spawn
+				marks.stand_from = v.global_position
+			if frame == 120:
+				marks.stand_moved = v.global_position.distance_to(marks.stand_from)
+				marks.stand_upright = v.global_basis.y.y
+			if frame > 120: Input.action_press("accelerate")
+			if frame > 240: Input.action_press("steer_left")
+			if frame > 360: # leaning: + = into the (left) turn
+				var fwd := -v.global_basis.z
+				fwd.y = 0.0
+				var right := fwd.normalized().cross(Vector3.UP)
+				var lean := -rad_to_deg(asin(clampf(v.global_basis.y.dot(right), -1.0, 1.0)))
+				marks.lean_sum = marks.get("lean_sum", 0.0) + lean
+				marks.lean_n = marks.get("lean_n", 0) + 1
 		"turn":
 			if frame > 60: Input.action_press("accelerate")
 			if frame > 180: Input.action_press("steer_left")
@@ -841,7 +871,8 @@ func _check_expectations(v: Vehicle) -> void:
 	print("travelled %.1f m, turned %.0f deg" % [moved, turned])
 	# Every scenario: nothing should tip over. Planes may bank and pitch a bit more.
 	# Planes bank more; a Farm Tractor is tall and heavy-wheeled and is allowed to lean hard in a turn.
-	var upright_min := 0.5 if scenario == "fly" else (0.6 if vehicle_arg == "farm_tractor" else 0.8)
+	# A motorbike leans into turns on purpose (up to 35 degrees).
+	var upright_min := 0.5 if scenario == "fly" else (0.6 if vehicle_arg in ["farm_tractor", "motorbike"] else 0.8)
 	check(min_upright > upright_min, "stayed upright (min upright %.2f > %.1f)" % [min_upright, upright_min])
 	match scenario:
 		"step":
@@ -961,6 +992,17 @@ func _check_expectations(v: Vehicle) -> void:
 			check(v.charge == v.charge_capacity, "water propeller on land uses no battery (%.2f of %.0f left)" % [v.charge, v.charge_capacity])
 		"turn":
 			check(turned > 90.0, "turned left more than 90 deg (%.0f deg)" % turned)
+		"bike":
+			check(v.forces.balances, "wheels in a line make it a bike (the rider balances it)")
+			check(marks.stand_upright > 0.98 and marks.stand_moved < 0.3, "it caught a 10 deg tip and stood still on its own (upright %.2f, moved %.2f m)" % [marks.stand_upright, marks.stand_moved])
+			var lean: float = marks.lean_sum / maxf(marks.lean_n, 1)
+			print("leaning %.0f deg into the turn" % lean)
+			check(lean > 8.0 and lean < 36.0, "leaned into the left turn, 8-36 deg (%.0f deg)" % lean)
+			check(turned > 90.0, "turned left more than 90 deg (%.0f deg)" % turned)
+			var bare: Vehicle = marks.bare
+			# (It ends up resting on the corner of its 1 m wide engine block, about 20 degrees over.)
+			var bare_lean := rad_to_deg(acos(clampf(bare.global_basis.y.y, -1.0, 1.0)))
+			check(bare_lean > 15.0, "with nobody balancing it, the same bike tipped further over (%.0f deg, from 10)" % bare_lean)
 		"ramp":
 			check(moved >= 60.0, "drove up the boat ramp and on at least 60 m (%.1f m)" % moved)
 		"dive":
