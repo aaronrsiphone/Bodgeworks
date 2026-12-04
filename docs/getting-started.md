@@ -254,7 +254,7 @@ After take-off it climbs about 12 m and then **holds its height**. Let go of the
 
 ## The island
 
-The **blue button with an island on it** (next to the green Test Drive button in the garage) takes your build to the **island**: a big open world, about 1.3 km across, with a little seaside town: a ring road round the Garage (the big building with the red roof and the striped chimney), houses, a row of shops on the road down to the beach, beach huts, street lamps, harbour sheds, a lighthouse, a farm barn, a crane and shipping containers on the quay, and lots of trees, palms and bushes. Roads lead to the Harbor, the Farm, the bridge, the Scrapyard and up the mountain.
+The **blue button with an island on it** (next to the green Test Drive button in the garage) takes your build to the **island**: a big open world, about 1.3 km across, with a little seaside town: a ring road round the Garage (the big building with the red roof and the striped chimney), houses, a row of shops on the road down to the beach, beach huts, street lamps, harbour sheds, a lighthouse, a farm barn, a crane and shipping containers on the dock, and lots of trees, palms and bushes. Roads lead to the Harbor, the Farm, the bridge, the Scrapyard and up the mountain.
 
 You start by the Garage, facing south, with the beach straight ahead. Boats and the Submarine start in the sea just off that beach. Tab, G and R work like on the test map.
 
@@ -262,7 +262,7 @@ You start by the Garage, facing south, with the beach straight ahead. Boats and 
 |---|---|---|
 | **South beach** | straight ahead from the start | Drive into the sea, or drive a boat out of it |
 | **The Basin** | the deep sea to the south-east, with small islands | Dive the Submarine (it's 28 m deep). Land on the big flat island. |
-| **The Harbor** | south-west: a bay with a stone quay, a wooden jetty and a boat ramp | Sail in through the gap, or drive down the ramp into the bay. Fish the sunken treasure chests out (see the jobs below) |
+| **The Harbor** | south-west: a bay with a stone dock, a wooden jetty and a boat ramp | Sail in through the gap, or drive down the ramp into the bay. Fish the sunken treasure chests out (see the jobs below) |
 | **The river** | from the Peaks, down a waterfall, past the Garage to the Basin | Cross it on the wooden bridge north-east of the start |
 | **The Scrapyard** | east: a sunken quarry with steps round its sides, and stacks of shipping containers | Drive down one of the three dirt ramps. Push the containers over, tow one with the Grapple Buggy, lift one with the Crane, or knock one into the sea (they float) |
 | **The Peaks** | north-east mountains with snow on top | Find the brown switchback road up to the flat shelf (a future airstrip) |
@@ -279,7 +279,7 @@ Some places have a **job** waiting: a white bubble floats over it with a picture
 | a hay bale | Get **three hay bales into the pen** in front of the barn. The bales are lying near the corn and wheat fields. The dots under the bubble fill up as bales arrive | They're round, so they roll when you push them. A wide pusher or forks help |
 | a red and white ball | Push the **giant ball into the goal** at the west end of the Build Field | It's light and bouncy. Line up behind it before you push |
 | a chequered flag | Drive **through every gate round the pond**, starting at the chequered one by the road | The next gate's light glows yellow, with a yellow arrow over it. Gates you've done turn green |
-| a treasure chest | **Fishing at the Harbor:** three treasure chests fell off the quay and sank. Get them all into the **pen on the quay**, behind the yellow crane | You can see them under the water, just off the quay's edge. Park the **Claw Truck** at the edge with its claw over one, tap **1** to lower the claw, hold **1** to lift it out, back up, find a way round the crane to the pen, and tap **1** to drop it in. The chests are heavy and they sink, so pushing them won't work |
+| a treasure chest | **Fishing at the Harbor:** three treasure chests fell off the dock and sank. Get them all into the **pen on the dock**, behind the yellow crane | You can see them under the water, just off the dock's edge. Park the **Claw Truck** at the edge with its claw over one, tap **1** to lower the claw, hold **1** to lift it out, back up, find a way round the crane to the pen, and tap **1** to drop it in. The chests are heavy and they sink, so pushing them won't work |
 
 Lots of other things lie about to play with: barrels and tyres by the track, crates, pallets, milk churns and a big battery by the barn, and planks and a steel girder by the brook (make a ramp, or bridge a gap). Wooden things and barrels float. The big battery and the girder sink. To see them all side by side, on land and in water, open `showcase/props.tscn` and press **F6**.
 
@@ -289,7 +289,7 @@ Battery getting low? Keep an eye out for a **charging mat**: a big, flat, dark s
 
 While you're parked, the mat's edge glows, a few sparkles drift up, and a **battery picture** pops up over you and fills bar by bar. When it **blinks green** you're full. Drive off whenever you like, with whatever charge you've got. It's free and there's no timer.
 
-There are five of them on the island. Here's where, if you'd rather not hunt for them yourself: next to where you start by the **Garage**; at the **Farm**, between the barn and the dirt track; on the **Harbor** quay; at the top of the **Scrapyard**'s west ramp; and up on the **airstrip** at the top of the mountain road.
+There are five of them on the island. Here's where, if you'd rather not hunt for them yourself: next to where you start by the **Garage**; at the **Farm**, between the barn and the dirt track; on the **Harbor** dock; at the top of the **Scrapyard**'s west ramp; and up on the **airstrip** at the top of the mountain road.
 
 Every vehicle fills its small battery under the seat (120) in about 4 seconds. Battery parts make the battery bigger, so filling it takes longer. Boats with only water propellers can't reach a mat yet.
 
@@ -333,7 +333,7 @@ To see every kind of building and tree side by side, open `showcase/buildings.ts
 
 Roads are lists of points; the ring road is a `loop` with a middle and a radius. `trees` sets how many trees and palms there are (change `seed` to scatter them differently), and `no_trees` keeps some places open. What the trees, palms, bushes and rocks look like (and how many bushes and rocks) is in `data/nature.json`.
 
-The quay, the jetty and the bridge are boxes in `world/island.tscn`. Move them in the editor like on the test map.
+The dock, the jetty and the bridge are boxes in `world/island.tscn`. Move them in the editor like on the test map.
 
 `tools/make_island_eroded.py` is how the picture was made (in Python): it starts from the shapes in `tools/make_island.py` (the first, smoother island), then lets pretend rain wear valleys and ridges into it, and lays the winding river and its water pieces. You don't need it to change the island, and running it again paints over your picture and the river lines in `data/island.json`. Try `--seed 2` for different mountains.
 

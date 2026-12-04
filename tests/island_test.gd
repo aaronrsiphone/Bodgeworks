@@ -17,9 +17,9 @@ extends SceneTree
 ##            dropped into the Basin floats.
 ##     farm   the Farm (#24): its three world tasks are there and not done, every prop in
 ##            data/town.json is there and settles on the ground (not under it, not rolling away).
-##     fish   (Claw Truck) the Harbor's fishing task: park on the quay's edge over a sunken treasure
-##            chest, fish it up with the Claw Winch, reverse off the back of the quay (over its
-##            step), drive round the crane and back up onto the quay to the pen, and drop it in
+##     fish   (Claw Truck) the Harbor's fishing task: park on the dock's edge over a sunken treasure
+##            chest, fish it up with the Claw Winch, reverse off the back of the dock (over its
+##            step), drive round the crane and back up onto the dock to the pen, and drop it in
 ##            (1 of 3); the other two are put in -> done.
 ##     hay    the hay task: three bales put in the pen by the barn -> done, the flag goes up,
 ##            Game.world_state remembers it; the island built again (a garage trip) starts
@@ -59,10 +59,10 @@ const HAUL_GAP := 7.0 # m from the container's end to the tractor's middle
 const HAUL_TIME := 25.0 # s of pulling after the hook catches
 const HAUL_DISTANCE := 60.0 # m the bottom container must come (about 100 m: 79 m without _share_traction)
 const FISH_CHEST := Vector2(-404, 88.6) # the chest it fishes up: the one nearest here (data/town.json)
-const FISH_ROUTE := [Vector2(-386, 63), Vector2(-374, 70)] # off the back of the quay, round the crane's tower, then up onto the quay again
-const FISH_BACK_TO := 64.0 # z: reverse straight back this far, off the back of the quay (over its little step)
+const FISH_ROUTE := [Vector2(-386, 63), Vector2(-374, 70)] # off the back of the dock, round the crane's tower, then up onto the dock again
+const FISH_BACK_TO := 64.0 # z: reverse straight back this far, off the back of the dock (over its little step)
 const FISH_TIME := 70.0
-const QUAY_TOP := 1.6 # the Harbor quay's top (world/island.tscn, Dock/Quay)
+const DOCK_TOP := 1.6 # the Harbor dock's top (world/island.tscn, Dock/Quay)
 const MOVE_TIME := 8.0
 const SWIM_TIME := 25.0 # after reaching the beach
 const DIVE_AT := Vector3(220, -0.3, 280) # the middle of the Basin, 28 m deep
@@ -153,13 +153,13 @@ func _physics_process(_delta: float) -> bool:
 			var away := (ball.global_position - goal) * Vector3(1, 0, 1)
 			_place(v, ball.global_position + away.normalized() * 22.0, goal - ball.global_position)
 		if scenario == "fish":
-			# On the quay, facing out to sea, with the claw right over a sunken chest.
+			# On the dock, facing out to sea, with the claw right over a sunken chest.
 			task = tasks.task("harbor_fish")
 			var chest := _fish_chest()
 			var w: Dictionary = v.winches[0]
 			var facing := Basis(Vector3.UP, PI) # forward (-z) turned to +z: out to sea
 			var reach: Vector3 = facing * w.anchor
-			v.global_transform = Transform3D(facing, Vector3(chest.global_position.x - reach.x, QUAY_TOP + 1.0, chest.global_position.z - reach.z))
+			v.global_transform = Transform3D(facing, Vector3(chest.global_position.x - reach.x, DOCK_TOP + 1.0, chest.global_position.z - reach.z))
 			phase = "settle"
 			phase_at = frame
 		if scenario == "race":
@@ -578,7 +578,7 @@ func _fish_step(v: Vehicle) -> bool:
 			if since == 60:
 				check(_props_of("chest").size() == 3, "three treasure chests in the Harbor (got %d)" % _props_of("chest").size())
 				check(chest.global_position.y < -2.0, "the chests sank to the bottom (y %.1f)" % chest.global_position.y)
-				check(v.wheels.all(func(wh): return wh.grounded), "the Claw Truck parks on the quay's edge with every wheel down")
+				check(v.wheels.all(func(wh): return wh.grounded), "the Claw Truck parks on the dock's edge with every wheel down")
 				check(task.count == 0 and not task.done, "the task starts with no chests in the pen")
 				marks.chest = chest
 				phase = "lower"
@@ -597,15 +597,15 @@ func _fish_step(v: Vehicle) -> bool:
 			if w.length <= 0.6 + w.claw_gap + 0.05 or since > 60 * 12: # reeled all the way up (Accessories.ROPE_MIN)
 				_hold("accessory_1", false)
 				var bottom := chest.global_position.y - 0.45
-				check(bottom > QUAY_TOP + 0.3, "holding 1 lifted it out of the sea, above the quay (bottom at %.1f m)" % bottom)
+				check(bottom > DOCK_TOP + 0.3, "holding 1 lifted it out of the sea, above the dock (bottom at %.1f m)" % bottom)
 				phase = "back"
 				phase_at = frame
 		"back":
-			# Reverse straight back off the edge and right off the back of the quay,
+			# Reverse straight back off the edge and right off the back of the dock,
 			# over its little step, so there's room to turn round the crane.
 			_hold("reverse", true)
 			if v.global_position.z < 66.0 and w.state == "latched":
-				marks.off_quay = true # the quay's back edge (and its step) is at z 68
+				marks.off_dock = true # the dock's back edge (and its step) is at z 68
 			if v.global_position.z < FISH_BACK_TO or since > 60 * 12:
 				_hold("reverse", false)
 				waypoint = 0
@@ -633,8 +633,8 @@ func _fish_step(v: Vehicle) -> bool:
 			_hold("accessory_1", since < 4) # tap: open the claw
 			if since == 150:
 				_hold("brake", false)
-				check(marks.get("off_quay", false), "backed off the back of the quay, over its step, with the chest on the claw")
-				check(v.global_position.z > 68.5, "...and drove back up onto the quay with it, round the crane (z %.1f)" % v.global_position.z)
+				check(marks.get("off_dock", false), "backed off the back of the dock, over its step, with the chest on the claw")
+				check(v.global_position.z > 68.5, "...and drove back up onto the dock with it, round the crane (z %.1f)" % v.global_position.z)
 				check(w.state == "out", "a tap opened the claw and let the chest go")
 				check(task.count == 1, "the chest landed in the pen: the bubble counts 1 of 3 (count %d, chest %.1f m from the middle)" % [task.count, Vector2(chest.global_position.x, chest.global_position.z).distance_to(pen)])
 				check(min_upright > 0.8, "the truck stayed upright all the way (min upright %.2f)" % min_upright)

@@ -14,6 +14,6 @@
 			"_": "Round the pond: drive through every gate on the dirt track, starting and finishing at the chequered one"},
 		{"id": "harbor_fish", "kind": "deliver", "prop": "chest", "need": 3,
 			"zone": {"center": [-362, 75], "size": [8, 8], "height": 4}, "face": [-390, 75], "decor": "pen", "flag": [-354, 70],
-			"_": "Fishing at the Harbor: three treasure chests fell off the quay and sank. Fish them up (a Claw Winch reaches the bottom) and put them in the pen on the quay, behind the crane: you have to go round it"}
+			"_": "Fishing at the Harbor: three treasure chests fell off the dock and sank. Fish them up (a Claw Winch reaches the bottom) and put them in the pen on the dock, behind the crane: you have to go round it"}
 	]
 }

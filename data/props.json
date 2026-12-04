@@ -23,5 +23,5 @@
 	"big_ball": {"shape": "ball", "radius": 1.25, "mass": 50, "buoyancy": 600, "friction": 0.6, "bounce": 0.55, "roll_damp": 0.15, "color": "#d9432f",
 		"_": "a giant bouncy ball: push it into the goal"},
 	"chest": {"shape": "box", "size": [1.3, 0.9, 0.85], "mass": 180, "buoyancy": 70, "friction": 0.8, "color": "#9a5b2e",
-		"_": "a treasure chest: heavy, and it SINKS. Some fell off the Harbor quay: fish them out with a Claw Winch"}
+		"_": "a treasure chest: heavy, and it SINKS. Some fell off the Harbor dock: fish them out with a Claw Winch"}
 }
