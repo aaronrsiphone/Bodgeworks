@@ -440,6 +440,23 @@
       "seconds": 0.3
     },
     {
+      "name": "island_lighthouse_lit",
+      "scene": "res://world/island.tscn",
+      "action": "finish_task",
+      "task": "lighthouse_lamp",
+      "camera": {"position": [-440, 32, 228], "look_at": [-478, 26, 266]},
+      "seconds": 2.5
+    },
+    {
+      "name": "island_fleet",
+      "scene": "res://world/island.tscn",
+      "blueprint": "res://data/blueprints/buggy.json",
+      "action": "fleet",
+      "fleet": ["res://data/blueprints/claw_truck.json", "res://data/blueprints/helicopter.json"],
+      "camera": {"position": [-62, 14, 36], "look_at": [-80, 7, 60]},
+      "seconds": 1.0
+    },
+    {
       "name": "island_dock",
       "scene": "res://world/island.tscn",
       "camera": {"position": [-320, 45, 215], "look_at": [-410, 0, 105]},

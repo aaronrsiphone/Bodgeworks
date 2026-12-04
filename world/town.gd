@@ -26,6 +26,7 @@ const NatureKit := preload("res://world/nature_kit.gd")
 const LooseProp := preload("res://world/loose_prop.gd")
 const PropKit := preload("res://world/prop_kit.gd")
 const Charger := preload("res://world/charger.gd")
+const LighthouseLamp := preload("res://world/lighthouse_lamp.gd")
 const FENCE_POST_GAP := 3.0 # metres between fence posts
 const FENCE_HEIGHT := 1.2
 
@@ -240,6 +241,13 @@ func _building(spec: Dictionary) -> void:
 		ch.transform = frame
 		add_child(ch)
 		_counts.chargers += 1
+	if p.get("lit_by", "") != "": # a lighthouse whose lamp is out until a task is done
+		var lamp := LighthouseLamp.new()
+		lamp.task_id = p.lit_by
+		lamp.radius = float(p.radius) * (1.0 - float(p.taper)) * 0.75
+		lamp.position = frame * Vector3(0, float(p.height) + 1.65, 0)
+		lamp.name = "Lamp_%s" % p.lit_by
+		add_child(lamp)
 	_keep_clear.append([c, fp.length() / 2.0])
 	_counts.buildings += 1
 

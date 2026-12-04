@@ -6,7 +6,10 @@ What each file does, in more detail than CLAUDE.md. Each script's own header com
 project.godot            settings: Jolt, autoload Game, layer names, main scene = garage
 game.gd                  autoload Game: current blueprint, mission list (MISSIONS), save file
                          (user://save.json, best times), tier_for(), format_time(), scene switching;
-                         world_state {"tasks": {id: true}} = world tasks done this run (in memory, not saved yet)
+                         world_state {"tasks": {id: true}} = world tasks done this run (in memory, not saved yet);
+                         kept_world: free driving on a fleet_mode map, go_to_garage() takes the map out of the tree
+                         (after main.park()) instead of freeing it, and test_drive() to the same scene puts it back
+                         and calls main.arrive(bp); forget_world() frees it (a mission, or the other map)
 data/parts.json          PART CATALOG: every part's numbers; behaviours are keys (see below)
 data/blueprints/*.json   starter vehicles (Buggy, Amphibian, Plane, Hopper, Drone, Submarine, Helicopter, Crane, Grapple Buggy, Tipper); appear in garage Load and test-map Tab
 vehicle/vehicle.gd       Vehicle (RigidBody3D): thin coordinator. build() = graph -> compiler -> force model + accessories;
@@ -94,9 +97,14 @@ world/world_task.gd      WorldTask (no class_name, #63 minimal): an always-there
                          (fence on 3 sides) or goal (frame + net, solid). gates = drive through them in order (crossing
                          each gate's plane between the posts; next one's light glows, bobbing arrow; last = first is a
                          lap); next_gate(), gates(). Done: flag up (tween), confetti (CPUParticles3D), bubble pops,
-                         Game.world_state.tasks[id] = true (and a rebuilt island starts done)
+                         Game.world_state.tasks[id] = true (and a rebuilt island starts done); calls
+                         task_done(id) on group "task_listeners"
+world/lighthouse_lamp.gd the lighthouse lamp (#103; no class_name): town.gd adds one (Town/Lamp_<task>) for a building
+                         with "lit_by": <task id>; the kit draws that lamp room's glass dark. Lit (glow, OmniLight,
+                         two turning see-through beams) once the task is done (task_done, or world_state at start)
 world/charger.gd         a charging mat (#93; no class_name: preload): town.gd makes one per `charger` building
-                         (node Town/Charger_<id>, group "charger", in the mat's frame). Each physics tick: main.vehicle's
+                         (node Town/Charger_<id>, group "charger", in the mat's frame). Each physics tick: the first of main.fleet's
+                         (or main.vehicle's)
                          origin over the mat (on_pad(); BuildingKit.charger_pad() = the whole footprint) and slower than
                          `max_speed` -> parked; charge += rate·delta up to charge_capacity (charging). Looks that change:
                          a thin edge strip (faint idle, brighter while charging), a few sparkles drifting up off it, and a
@@ -137,7 +145,12 @@ tools/make_island_eroded.py  makes the CURRENT heightmap (numpy, scipy, Pillow, 
                          put back. Its RIVER list (tarn -> cascades -> falls pool -> meanders -> estuary) carves the channel
                          and writes the river's water rectangles into island.json (River* lines). Same --seed = same
                          picture (seed 1 is the committed one). Plain make_island.py would now lose the winding river
-world/main.gd            test-map (and island) controller: spawns the vehicle(s), reads input, HUD, adds the mission
+world/main.gd            test-map (and island) controller: spawns the vehicle(s), reads input, HUD, adds the mission.
+                         fleet_mode (island.tscn): `fleet` = every vehicle out, `vehicle` = the one driven; Tab =
+                         switch_vehicle(), the rest get no throttle and the brake (a hover holds height); arrive(bp)
+                         parks a new one beside the start (_free_spot, park_spacing; max_vehicles drops the oldest);
+                         park() sets Vehicle.parked_away so Grabbers keep hold while the world is out of the tree.
+                         Off (test map): Tab = spawn_vehicle(next entry), as before
 world/water.gd           Water: group "water", depth_at(point); node sits AT the surface
 world/input_setup.gd     all input actions, defined in code (keyboard + gamepad). Keys are bound by physical position, so
                          the number pad's arrows are bound explicitly (KEY_KP_8/2/4/6) next to the arrow keys; tests/input_test.gd

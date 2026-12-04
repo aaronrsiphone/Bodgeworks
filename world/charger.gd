@@ -13,7 +13,8 @@ extends Node3D
 ##     charge, and blinks green when you're full
 ##
 ## The rule: the vehicle's main body is over the pad and moving slower than
-## max_speed (so driving through doesn't count: park it). Then its charge goes up
+## max_speed (so driving through doesn't count: park it). Any of your vehicles
+## counts, not only the one you're driving, so you can leave one charging and swap. Then its charge goes up
 ## by `rate` every second until it's full. Numbers are in data/buildings.json
 ## (the charger template); a station in town.json can change them.
 ## No class_name (see CLAUDE.md): preload it.
@@ -30,7 +31,7 @@ const IDLE_GLOW := 0.15 # how bright the edge strip is with nobody on it: just e
 
 var rate := 30.0 # charge per second (the seat's reserve battery holds 120)
 var max_speed := 1.0 # m/s: faster than this and you're driving through, not parked
-var main: Node # world/main.gd, for main.vehicle
+var main: Node # world/main.gd, for main.vehicle and main.fleet
 
 var parked := false # a vehicle is stopped on the pad (this tick)
 var charging := false # ...and its battery isn't full yet, so it's filling
@@ -66,8 +67,16 @@ func _ready() -> void:
 # --- charging --------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	var v: Vehicle = main.get("vehicle") if main else null
-	parked = v != null and is_instance_valid(v) and on_pad(v.global_position) and v.linear_velocity.length() < max_speed
+	# Whichever of your vehicles is parked here: the one you drive or one you left (main.fleet).
+	var v: Vehicle = null
+	var mine: Array = main.get("fleet") if main and main.get("fleet") else []
+	if main and main.get("vehicle") and not mine.has(main.vehicle):
+		mine = mine + [main.vehicle]
+	for c in mine:
+		if is_instance_valid(c) and on_pad(c.global_position) and c.linear_velocity.length() < max_speed:
+			v = c as Vehicle
+			break
+	parked = v != null
 	charging = parked and v.charge < v.charge_capacity
 	if charging:
 		v.charge = minf(v.charge + rate * delta, v.charge_capacity)

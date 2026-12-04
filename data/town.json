@@ -73,7 +73,7 @@
 		{"type": "containers", "center": [-432, 74], "ground": 1.6, "yaw": 90, "count": 7, "seed": 2, "_": "shipping containers on the dock"},
 		{"type": "containers", "center": [262, -14], "yaw": 20, "count": 8, "seed": 5, "loose": true, "_": "the Scrapyard's container stack: loose, so you can push, tow and lift them"},
 		{"type": "containers", "center": [246, -38], "yaw": -15, "count": 5, "seed": 9, "loose": true},
-		{"type": "lighthouse", "center": [-478, 272], "radius": 3.5, "height": 22, "colors": ["#f4f1e8", "#d9432f"], "band": 4.0, "light": true, "_": "the lighthouse"},
+		{"type": "lighthouse", "center": [-478, 272], "radius": 3.5, "height": 22, "colors": ["#f4f1e8", "#d9432f"], "band": 4.0, "light": true, "lit_by": "lighthouse_lamp", "_": "the lighthouse: its lamp is out until the lighthouse_lamp task is done (data/tasks.json)"},
 
 		{"type": "barn", "center": [-300, -300], "size": [22, 14, 11], "face": [-300, -200], "wall": "#c0392b", "roof": "#4f5660", "_": "the Farm barn"},
 		{"type": "tower", "center": [-276, -306], "radius": 3.0, "height": 15, "colors": ["#c9ced6"], "band": 15.0, "_": "silo"},
@@ -105,6 +105,7 @@
 		{"type": "pallet", "at": [-322, -283], "stack": 3},
 		{"type": "crate", "at": [-344, -283], "count": 2, "gap": 0.3, "stack": 2},
 		{"type": "big_battery", "at": [-328, -283], "_": "a spare battery: heavy, and it sinks"},
+		{"type": "big_battery", "at": [-470, 212], "_": "the lighthouse's new battery: it fell off the supply boat and sank in the shallows north of the lighthouse rock. Fish it up and get it to the top (task lighthouse_lamp)"},
 		{"type": "barrel", "at": [-312, -170], "count": 3, "gap": 0.4, "_": "barrels by the pond: they float"},
 		{"type": "chest", "at": [-404, 88.6], "yaw": 10, "_": "treasure chests on the sea floor off the Harbor dock, 2-4 m out from the wall: the Harbor wants them in the pen (data/tasks.json)"},
 		{"type": "chest", "at": [-394, 89.2], "yaw": -15},

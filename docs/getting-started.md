@@ -136,7 +136,7 @@ A big part starts at the cell you click and goes right, up and back from there (
 
 **Claw Winch:** a winch with a **claw** on the end of a long rope (30 m: down a cliff, or to the bottom of the Harbor). It works like the Winch: tap to lower the claw, hold to lift, tap to drop, tap again to bring it home. The claw grabs whatever it lands on and holds it **by its middle**, so it hangs level and doesn't swing round to hang from a corner. It holds anything loose: crates, treasure chests, shipping containers, even another car. Load the **Claw Truck** starter to try it: it has the Claw Winch on a tall arm over its nose (button 1), and a counterweight at the back (two extra motors and a row of blocks) so a heavy load doesn't tip it onto its nose. Take the counterweight off and try carrying a chest over a bump: the nose sinks and scrapes. Where the weight sits matters!
 
-**Grabber:** fit the grey claw to your vehicle and wire it to 1, 2 or 3. Drive its open jaws up to a loose prop, then tap the button to hold it. Tap again to let go. You can use it anywhere, without a mission. It holds anything that fits between its jaws, however heavy: crates, barrels, hay bales, a big battery. Something too wide for the jaws (a shipping container) makes them shudder and slip open. Heavy loads still weigh down your vehicle, so a small vehicle can tip. R, changing vehicles with Tab, returning to the garage, and rebuilding the vehicle after a Detacher fires all let go of the load.
+**Grabber:** fit the grey claw to your vehicle and wire it to 1, 2 or 3. Drive its open jaws up to a loose prop, then tap the button to hold it. Tap again to let go. You can use it anywhere, without a mission. It holds anything that fits between its jaws, however heavy: crates, barrels, hay bales, a big battery. Something too wide for the jaws (a shipping container) makes them shudder and slip open. Heavy loads still weigh down your vehicle, so a small vehicle can tip. R, changing vehicles with Tab on the test map, and rebuilding the vehicle after a Detacher fires all let go of the load. On the island, swapping vehicles or going to the garage doesn't: the parked vehicle keeps holding it.
 
 The jaws grab the nearest prop that is light enough. A prop that is too heavy is skipped, so a lighter one in the jaws still gets picked up; the jaws only shudder and slip open if everything in them is too heavy. The limit checks the grabbed prop's own mass; things resting on it are separate bodies, so their weight is not included in that check. Their contacts still affect the vehicle's balance.
 
@@ -256,7 +256,9 @@ After take-off it climbs about 12 m and then **holds its height**. Let go of the
 
 The **blue button with an island on it** (next to the green Test Drive button in the garage) takes your build to the **island**: a big open world, about 1.3 km across, with a little seaside town: a ring road round the Garage (the big building with the red roof and the striped chimney), houses, a row of shops on the road down to the beach, beach huts, street lamps, harbour sheds, a lighthouse, a farm barn, a crane and shipping containers on the dock, and lots of trees, palms and bushes. Roads lead to the Harbor, the Farm, the bridge, the Scrapyard and up the mountain.
 
-You start by the Garage, facing south, with the beach straight ahead. Boats and the Submarine start in the sea just off that beach. Tab, G and R work like on the test map.
+You start by the Garage, facing south, with the beach straight ahead. Boats and the Submarine start in the sea just off that beach. R works like on the test map.
+
+**More than one vehicle.** On the island, your vehicles stay where you leave them. Press **G** to go to the garage, and build or load another vehicle. Press the island button and you're back on the **same island**: everything is where you left it, your first vehicle too, and the new one is parked next to the start. Press **Tab** to swap between your vehicles (**Shift+Tab** goes the other way). The ones you're not driving keep their brakes on, and a hovering helicopter keeps hovering, still holding whatever it carries. So you can lift a crate with the Helicopter, fetch a flatbed truck from the garage, drive it underneath, swap back to the Helicopter, put the crate down, then swap to the truck and drive it away. A charging mat fills any vehicle parked on it, even one you're not driving. You can have up to 8 out; bringing out a 9th sends the oldest back. The test map, or a mission, starts fresh every time.
 
 | Place | Where | Try |
 |---|---|---|
@@ -270,7 +272,7 @@ You start by the Garage, facing south, with the beach straight ahead. Boats and 
 
 The edges of the world are cliffs (too steep to drive up) or invisible walls out at sea.
 
-### Jobs at the Farm and the Harbor
+### Jobs round the island
 
 Some places have a **job** waiting: a white bubble floats over it with a picture of what it wants. There's no timer and no score, and you don't have to start anything. Do them in any order, in as many trips as you like, with whatever you've built. When one's done, its **green flag goes up**, confetti flies and the bubble pops. (A trip to the garage doesn't undo it.)
 
@@ -280,6 +282,7 @@ Some places have a **job** waiting: a white bubble floats over it with a picture
 | a red and white ball | Push the **giant ball into the goal** at the west end of the Build Field | It's light and bouncy. Line up behind it before you push |
 | a chequered flag | Drive **through every gate round the pond**, starting at the chequered one by the road | The next gate's light glows yellow, with a yellow arrow over it. Gates you've done turn green |
 | a treasure chest | **Fishing at the Harbor:** three treasure chests fell off the dock and sank. Get them all into the **pen on the dock**, behind the yellow crane | You can see them under the water, just off the dock's edge. Park the **Claw Truck** at the edge with its claw over one, tap **1** to lower the claw, hold **1** to lift it out, back up, find a way round the crane to the pen, and tap **1** to drop it in. The chests are heavy and they sink, so pushing them won't work |
+| a big battery | **The lighthouse is out:** its new battery fell off the supply boat and sank in the shallow water north of the lighthouse rock. Get it up to the **lighthouse door**, and the lamp lights up and shines round | The battery is heavy and sinks, and the lighthouse is on top of steep rocks. Fish it up with a Submarine or a Claw Winch, then lift it, carry it or tow it up. Several vehicles working together can help |
 
 Lots of other things lie about to play with: barrels and tyres by the track, crates, pallets, milk churns and a big battery by the barn, and planks and a steel girder by the brook (make a ramp, or bridge a gap). Wooden things and barrels float. The big battery and the girder sink. To see them all side by side, on land and in water, open `showcase/props.tscn` and press **F6**.
 
