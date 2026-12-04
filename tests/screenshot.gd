@@ -256,6 +256,22 @@ func _action(scene: Node, action: String, p: Dictionary) -> void:
 			scene.vehicle.charge = scene.vehicle.charge_capacity * float(p.get("charge", 0.1))
 			if scene.get("camera") is ChaseCamera:
 				scene.camera.snap()
+		"finish_task":
+			# Island: world task "task" is done, as if solved (its flag goes up and,
+			# for the lighthouse, the lamp lights).
+			var tk: Node = scene.get_node("Tasks").task(String(p.get("task", ""))) if scene.has_node("Tasks") else null
+			if tk == null:
+				_fail("%s: finish_task needs the island and a task id" % p.name)
+				return
+			tk._finish(true)
+		"fleet":
+			# Free driving: bring out each blueprint in "fleet" as if from the garage
+			# (they park beside the start, see world/main.gd arrive).
+			if not scene.has_method("arrive"):
+				_fail("%s: fleet needs a map" % p.name)
+				return
+			for path: String in p.get("fleet", []):
+				scene.arrive(PartCatalog.load_blueprint(path))
 		_:
 			_fail("%s: unknown action '%s'" % [p.name, action])
 

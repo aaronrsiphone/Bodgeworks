@@ -31,12 +31,20 @@ extends SceneTree
 ##            across the yard floor without stalling, tipping or veering off.
 ##     river  the Farm Tractor hooks a single Scrapyard container, hauls it up the west ramp
 ##            (13 m up), over the rim and down into the river, where it floats.
+##     lighthouse  the lighthouse task (#103): its battery starts sunk in the shallows by the
+##            rock, the lamp is out; a battery put in the zone at the top -> done, the flag
+##            goes up and the lamp lights. (How you get it there is up to the player.)
+##     fleet  (a vehicle with a Grabber on 1: tests/blueprints/grabber_buggy.json) vehicles stay in
+##            the world: grab a hay bale, G to the garage (the island waits out of the tree),
+##            Start with another build -> the same island, every prop where it was, the first
+##            vehicle where you left it, still holding the bale, the new one parked beside the
+##            start; Tab swaps between them and the parked one stays put with its brakes on.
 ##     charge the charging mats (#93): all five are there, on the ground. Parked on the
 ##            Garage pad with a nearly flat battery, it fills to 90% in time; reversing off
 ##            stops the charging; driving across the pad without stopping adds nothing.
 ## Exits 1 if a check fails. The island takes a second or two to build before anything moves.
 
-const SCENARIOS := ["reach", "move", "swim", "dive", "climb", "props", "farm", "hay", "ball", "race", "charge", "haul", "river", "fish"]
+const SCENARIOS := ["reach", "move", "swim", "dive", "climb", "props", "farm", "hay", "ball", "race", "charge", "haul", "river", "fish", "lighthouse", "fleet"]
 const CHARGERS := ["garage", "farm", "harbor", "scrapyard", "airstrip"]
 const FARM_SETTLE := 60 * 4 # frames the Farm's props get to settle
 const BALL_TIME := 60.0
@@ -64,6 +72,8 @@ const FISH_BACK_TO := 64.0 # z: reverse straight back this far, off the back of 
 const FISH_TIME := 70.0
 const DOCK_TOP := 1.6 # the Harbor dock's top (world/island.tscn, Dock/Quay)
 const MOVE_TIME := 8.0
+const LIGHTHOUSE_BATTERY := Vector2(-470, 212) # where data/town.json sinks it
+const FLEET_SECOND := "res://data/blueprints/helicopter.json" # what comes out of the garage
 const SWIM_TIME := 25.0 # after reaching the beach
 const DIVE_AT := Vector3(220, -0.3, 280) # the middle of the Basin, 28 m deep
 const FLOOD_FRAME := 60
@@ -117,6 +127,8 @@ func _physics_process(_delta: float) -> bool:
 	if main == null:
 		return true
 	frame += 1
+	if scenario == "fleet": # the island leaves the tree for a while: its own step
+		return _fleet_step()
 	var v: Vehicle = main.vehicle
 	if v == null:
 		check(false, "the island spawned a vehicle")
@@ -170,7 +182,7 @@ func _physics_process(_delta: float) -> bool:
 		print("vehicle: %s  %.0f kg  starts at %s (ground %.1f m)%s" % [v.blueprint_name, v.mass, start, _ground(v), "  water only: beach spawn" if v.water_only() else ""])
 		if scenario == "props":
 			_props_start()
-		if scenario not in ["dive", "props", "farm", "hay", "ball", "race", "charge", "haul", "river", "fish"]:
+		if scenario not in ["dive", "props", "farm", "hay", "ball", "race", "charge", "haul", "river", "fish", "lighthouse"]:
 			Input.action_press("accelerate")
 		if wired_propeller and scenario == "move":
 			Input.action_press("accessory_1")
@@ -214,6 +226,9 @@ func _physics_process(_delta: float) -> bool:
 				return _finish()
 		"hay":
 			if _hay_step():
+				return _finish()
+		"lighthouse":
+			if _lighthouse_step():
 				return _finish()
 		"ball":
 			var ball := _props_of("big_ball")[0] as Node3D
@@ -373,6 +388,107 @@ func _hay_step() -> bool:
 		check(again.done and not again.bubble.visible, "back from the garage, the hay task is still done")
 		check(not main.get_node("Tasks").task("farm_race").done, "...and the race still isn't")
 		return true
+	return false
+
+
+## Lighthouse: the battery starts on the sea floor and the lamp is out; a battery
+## in the zone at the top does the task, raises the flag and lights the lamp.
+func _lighthouse_step() -> bool:
+	var f := frame - 2
+	var lamp: Node = main.get_node("Town/Lamp_lighthouse_lamp")
+	if f == 1:
+		task = tasks.task("lighthouse_lamp")
+		check(task != null and not task.done and task.bubble.visible, "the lighthouse task is there, not done, its bubble showing")
+		check(lamp != null and not lamp.lit, "the lighthouse lamp is out")
+	if f == 60 * 4: # the battery has sunk and settled
+		var battery := _lighthouse_battery()
+		var g: float = terrain.height_at(battery.global_position.x, battery.global_position.z)
+		check(battery.global_position.y < -2.0 and battery.global_position.y > g - 0.3,
+			"the battery is on the sea floor by the rock (y %.1f, ground %.1f)" % [battery.global_position.y, g])
+		check(not task.done and not lamp.lit, "...so the lamp is still out")
+		var z: Transform3D = task._zone
+		battery.global_transform = Transform3D(z.basis, z * Vector3(0, 1.0, 0))
+		battery.linear_velocity = Vector3.ZERO
+		battery.sleeping = false
+	if f == 60 * 7:
+		check(task.done, "the battery at the top of the rock: the lighthouse task is done")
+		check(task._flag.position.y > task._flag_top - 0.2, "...its flag went up (%.1f of %.1f m)" % [task._flag.position.y, task._flag_top])
+		check(lamp.lit and lamp.get_child(0).visible, "...and the lamp is lit")
+		check(root.get_node("Game").world_state.tasks.get("lighthouse_lamp", false), "Game.world_state remembers it")
+		return true
+	return false
+
+
+func _lighthouse_battery() -> RigidBody3D:
+	var best: RigidBody3D = null
+	for b: RigidBody3D in _props_of("big_battery"):
+		var at := Vector2(b.global_position.x, b.global_position.z)
+		if best == null or at.distance_to(LIGHTHOUSE_BATTERY) < Vector2(best.global_position.x, best.global_position.z).distance_to(LIGHTHOUSE_BATTERY):
+			best = b
+	return best
+
+
+## Fleet: a real garage trip and back, then Tab between the two vehicles. True when done.
+func _fleet_step() -> bool:
+	var game := root.get_node("Game")
+	const TRIP := 60 * 3 # frames before going to the garage
+	const BACK := TRIP + 30 # ...and coming back
+	if frame == 1:
+		current_scene = main # (a real game's map is the current scene)
+	if frame == 60: # a hay bale in the Grabber's jaws, and grab it
+		var v: Vehicle = main.vehicle
+		var bale: RigidBody3D = preload("res://world/prop_kit.gd").spawn("hay_bale")
+		main.add_child(bale)
+		bale.global_position = v.to_global(v.accessories.grabbers[0].pos + Vector3(0, 0, -1.0))
+		marks.bale = bale
+	if frame == 66: # (once the jaws can see it)
+		main.vehicle.press_button(1)
+	if frame == TRIP - 1:
+		var g: Dictionary = main.vehicle.accessories.grabbers[0]
+		check(is_instance_valid(g.grip_joint) and g.grip_target == marks.bale, "the first vehicle holds a hay bale")
+		marks.bale_offset = main.vehicle.to_local(marks.bale.global_position)
+	if frame == TRIP:
+		marks.first = main.vehicle
+		marks.first_at = main.vehicle.global_position
+		marks.props = {}
+		for p: Node3D in main.get_tree().get_nodes_in_group("prop"):
+			marks.props[p] = p.global_position
+		game.go_to_garage()
+	if frame == TRIP + 20:
+		check(not main.is_inside_tree(), "in the garage, the island is out of the tree")
+		check(game.kept_world == main, "...kept, not freed")
+		check(current_scene != null and current_scene.scene_file_path == game.GARAGE_SCENE, "...and the garage is up")
+		game.test_drive(PartCatalog.load_blueprint(FLEET_SECOND), game.ISLAND_SCENE)
+	if frame == TRIP + 21:
+		check(main.is_inside_tree() and current_scene == main, "Start: back on the same island")
+		check(game.kept_world == null, "...no longer kept aside")
+		check(main.fleet.size() == 2, "two vehicles in the world (%d)" % main.fleet.size())
+		var first: Vehicle = marks.first
+		var second: Vehicle = main.vehicle
+		check(second != first and second.blueprint_name == PartCatalog.load_blueprint(FLEET_SECOND).name, "driving the new build (%s)" % second.blueprint_name)
+		check(first.global_position.distance_to(marks.first_at) < 0.5, "the first vehicle is where it was left")
+		var gap := second.global_position.distance_to(first.global_position)
+		var from_start := second.global_position.distance_to(main.spawn.global_position)
+		check(gap > 4.0 and from_start < 20.0, "the new one is parked beside the start, clear of the first (%.1f m apart, %.1f m from the start)" % [gap, from_start])
+		var moved := []
+		for p: Node3D in marks.props:
+			if p.global_position.distance_to(marks.props[p]) > 0.1:
+				moved.append(p.name)
+		check(moved.is_empty(), "every prop is where it was (%d props; moved: %s)" % [marks.props.size(), moved])
+		check(first.brake and first.throttle == 0.0, "the parked one has its brakes on")
+		var g: Dictionary = first.accessories.grabbers[0]
+		check(is_instance_valid(g.grip_joint) and g.grip_target == marks.bale, "...and still holds the hay bale")
+		main.switch_vehicle()
+		check(main.vehicle == first and main.camera.target == first, "Tab: driving the first one again")
+		main.switch_vehicle()
+		check(main.vehicle == second, "Tab again: back to the new one")
+		marks.first_at = first.global_position
+	if frame == BACK + 60 * 3:
+		var first: Vehicle = marks.first
+		check(first.global_position.distance_to(marks.first_at) < 0.5, "the parked one stayed put (%.2f m)" % first.global_position.distance_to(marks.first_at))
+		var held := first.to_local(marks.bale.global_position).distance_to(marks.bale_offset)
+		check(held < 0.3, "...with the bale still in its jaws (%.2f m off)" % held)
+		return _finish()
 	return false
 
 
