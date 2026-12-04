@@ -18,8 +18,9 @@ extends SceneTree
 ##     farm   the Farm (#24): its three world tasks are there and not done, every prop in
 ##            data/town.json is there and settles on the ground (not under it, not rolling away).
 ##     fish   (Claw Truck) the Harbor's fishing task: park on the quay's edge over a sunken treasure
-##            chest, fish it up with the Claw Winch, back off, drive along the quay to the pen and
-##            drop it in (1 of 3); the other two are put in -> done.
+##            chest, fish it up with the Claw Winch, reverse off the back of the quay (over its
+##            step), drive round the crane and back up onto the quay to the pen, and drop it in
+##            (1 of 3); the other two are put in -> done.
 ##     hay    the hay task: three bales put in the pen by the barn -> done, the flag goes up,
 ##            Game.world_state remembers it; the island built again (a garage trip) starts
 ##            with it done.
@@ -58,7 +59,8 @@ const HAUL_GAP := 7.0 # m from the container's end to the tractor's middle
 const HAUL_TIME := 25.0 # s of pulling after the hook catches
 const HAUL_DISTANCE := 60.0 # m the bottom container must come (about 100 m: 79 m without _share_traction)
 const FISH_CHEST := Vector2(-404, 88.6) # the chest it fishes up: the one nearest here (data/town.json)
-const FISH_ROUTE := [Vector2(-388, 81.5)] # along the quay between the crane's tower and the edge
+const FISH_ROUTE := [Vector2(-386, 63), Vector2(-374, 70)] # off the back of the quay, round the crane's tower, then up onto the quay again
+const FISH_BACK_TO := 64.0 # z: reverse straight back this far, off the back of the quay (over its little step)
 const FISH_TIME := 70.0
 const QUAY_TOP := 1.6 # the Harbor quay's top (world/island.tscn, Dock/Quay)
 const MOVE_TIME := 8.0
@@ -599,14 +601,13 @@ func _fish_step(v: Vehicle) -> bool:
 				phase = "back"
 				phase_at = frame
 		"back":
-			# Back up from the edge, turning the nose round to the east (reversing,
-			# D swings the nose left).
+			# Reverse straight back off the edge and right off the back of the quay,
+			# over its little step, so there's room to turn round the crane.
 			_hold("reverse", true)
-			var heading := -v.global_basis.z
-			_hold("steer_right", heading.x < 0.85)
-			if heading.x > 0.85 or since > 60 * 10:
+			if v.global_position.z < 66.0 and w.state == "latched":
+				marks.off_quay = true # the quay's back edge (and its step) is at z 68
+			if v.global_position.z < FISH_BACK_TO or since > 60 * 12:
 				_hold("reverse", false)
-				_hold("steer_right", false)
 				waypoint = 0
 				phase = "drive"
 				phase_at = frame
@@ -632,6 +633,8 @@ func _fish_step(v: Vehicle) -> bool:
 			_hold("accessory_1", since < 4) # tap: open the claw
 			if since == 150:
 				_hold("brake", false)
+				check(marks.get("off_quay", false), "backed off the back of the quay, over its step, with the chest on the claw")
+				check(v.global_position.z > 68.5, "...and drove back up onto the quay with it, round the crane (z %.1f)" % v.global_position.z)
 				check(w.state == "out", "a tap opened the claw and let the chest go")
 				check(task.count == 1, "the chest landed in the pen: the bubble counts 1 of 3 (count %d, chest %.1f m from the middle)" % [task.count, Vector2(chest.global_position.x, chest.global_position.z).distance_to(pen)])
 				check(min_upright > 0.8, "the truck stayed upright all the way (min upright %.2f)" % min_upright)
