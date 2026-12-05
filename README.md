@@ -17,6 +17,19 @@ A father–son hackathon project: a physics sandbox where you bolt parts togethe
 | ![The Helicopter in the garage, built on a Helicopter Cabin](docs/images/garage-helicopter.jpg) | ![The Helicopter flying over the test map](docs/images/helicopter-flying.jpg) |
 | **Big body parts:** seat, motor and battery built in | **Helicopters:** the flight computer keeps it level |
 
+### The island
+
+| | |
+|---|---|
+| ![The whole island from above: town, harbour, farm, river and the snowy Peaks](docs/images/island-overview.jpg) | ![The town round the Garage, from the air](docs/images/island-town.jpg) |
+| **The island:** about 1.3 km across, drive, sail or fly anywhere | **The town:** a ring road round the Garage |
+| ![The red-roofed Garage hangar with its gear sign and striped chimney](docs/images/island-garage.jpg) | ![The row of shops on the road down to the beach](docs/images/island-shops.jpg) |
+| **The Garage:** where every trip starts | **The shops:** on the road down to the beach |
+| ![The Harbor: a stone dock, a crane, containers and a wooden jetty](docs/images/island-harbor.jpg) | ![The lighthouse on its rock, lamp lit](docs/images/island-lighthouse.jpg) |
+| **The Harbor:** fish sunken treasure off the dock | **The lighthouse:** bring it a new battery to light the lamp |
+| ![The Farm: barn, fields, a pen and a dirt track round the pond](docs/images/island-farm.jpg) | ![The river winding down from the Peaks past the town](docs/images/island-river.jpg) |
+| **The Farm:** hay to the pen, a goal, and a race round the pond | **The river and the Peaks:** a road climbs to the airstrip |
+
 *Screenshots are from Godot's basic Compatibility renderer, so the colours look flatter than they do on a normal graphics card.*
 
 ## Play it
