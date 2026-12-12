@@ -4,6 +4,10 @@
 
 A father–son hackathon project: a physics sandbox where you bolt parts together into vehicles, then use them to beat challenges. Players build from modular parts on a grid, the design compiles into physics, and challenges score the result. Rewards unlock new parts, and new parts open new ways to solve every challenge.
 
+| ![Paint your own vehicle](docs/images/garage-paint.png) | ![The stunt playground with toy and accessory controls](docs/images/playground.png) |
+|---|---|
+| **Make it yours:** paint, mirror and rebuild | **Play and invent:** stunts, physics toys and machine controls |
+
 **How we work:** get a minimal playable version first, then iterate. The docs below are a starting point, not gospel. Change them when the game teaches us something.
 
 | | |
