@@ -15,7 +15,38 @@ const Baker := preload("res://kit/baker.gd")
 ## (the garage and vehicle do), and any thin "shape" boxes turn with it.
 ## Propellers have a child called "Spinner" that the vehicle spins. A wheel has
 ## an axle-centred "Tyre" child; its wrapper preserves the grid anchor in the garage.
-static func create(id: String, def: Dictionary) -> Node3D:
+static func create(id: String, def: Dictionary, paint := "") -> Node3D:
+	var painted := paint != "" and Color.html_is_valid(paint)
+	if painted:
+		# Never edit the shared catalog: two copies of a part can wear different paint.
+		def = def.duplicate()
+		def["color"] = paint
+	var root := _create(id, def)
+	if painted:
+		_paint_kit(root, Color(paint))
+	return root
+
+
+## Kit bodies use uniform materials instead of the Baker's vertex colours.
+## Recolour their painted panels, keeping rubber, glass and metal readable.
+static func _paint_kit(root: Node, color: Color) -> void:
+	if root is MeshInstance3D and root.material_override is StandardMaterial3D:
+		var material: StandardMaterial3D = root.material_override
+		if material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and material.albedo_color.s > 0.2 and material.albedo_color.v > 0.3:
+			var key := "%s/%s" % [material.get_instance_id(), color.to_html()]
+			if not _paint_materials.has(key):
+				var copy: StandardMaterial3D = material.duplicate()
+				copy.albedo_color = color
+				_paint_materials[key] = copy
+			root.material_override = _paint_materials[key]
+	for child in root.get_children():
+		_paint_kit(child, color)
+
+
+static var _paint_materials := {}
+
+
+static func _create(id: String, def: Dictionary) -> Node3D:
 	var color := Color(def.get("color", "#cccccc"))
 	var root := Node3D.new()
 	root.name = id.capitalize()

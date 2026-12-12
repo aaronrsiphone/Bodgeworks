@@ -1,0 +1,33 @@
+{
+  "_about": "The stunt playground. Positions are metres; forward is -Z. Change these numbers to invent a new course. Pictures carry the instructions in the game.",
+  "combo_seconds": 6.0,
+  "max_toys": 24,
+  "max_scoring_step": 15.0,
+  "max_boost_speed": 32.0,
+  "toy_cooldown": 0.25,
+  "toy_distance": 7.0,
+  "ramp_distance": 10.0,
+  "jump": {"min_airtime": 0.35, "max_airtime": 8, "min_distance": 3, "upright": 0.55, "points_per_metre": 12},
+  "ring_points": 100,
+  "course_points": 500,
+  "rings": [
+    {"at": [0, 4.4, -10], "radius": 4.6},
+    {"at": [0, 4.4, -29], "radius": 4.6},
+    {"at": [0, 7, -54], "radius": 5.0},
+    {"at": [0, 4.4, -72], "radius": 4.6},
+    {"at": [-24, 4.4, -95], "radius": 5, "yaw": 48},
+    {"at": [-58, 4.4, -84], "radius": 5, "yaw": 100},
+    {"at": [-65, 4.4, -52], "radius": 5, "yaw": 180}
+  ],
+  "pads": [
+    {"at": [70, 0.04, 48], "size": [12, 14], "boost": 13, "lift": 0, "color": "#45dfb0"},
+    {"at": [70, 0.04, -5], "size": [12, 10], "boost": 5, "lift": 13, "color": "#ffb740"}
+  ],
+  "ramps": [
+    {"at": [70, 0, -35], "yaw": 0},
+    {"at": [55, 0, 64], "yaw": 180}
+  ],
+  "bowling": {"at": [-78, 0, -26], "spacing": 1.8, "pin_points": 40, "strike_points": 400},
+  "goal": {"at": [-70, 0, 48], "width": 13, "points": 250, "ball": [-70, 2.1, 28]},
+  "stars": [1000, 3000, 6000]
+}

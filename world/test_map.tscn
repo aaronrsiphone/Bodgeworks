@@ -10,6 +10,7 @@
 sky_top_color = Color(0.32, 0.55, 0.85, 1)
 sky_horizon_color = Color(0.72, 0.82, 0.92, 1)
 ground_horizon_color = Color(0.72, 0.82, 0.92, 1)
+ground_bottom_color = Color(0.32, 0.5, 0.6, 1)
 
 [sub_resource type="Sky" id="sky"]
 sky_material = SubResource("sky_mat")
@@ -17,14 +18,16 @@ sky_material = SubResource("sky_mat")
 [sub_resource type="Environment" id="env"]
 background_mode = 2
 sky = SubResource("sky")
-ambient_light_source = 3
+ambient_light_source = 2
+ambient_light_color = Color(0.42, 0.5, 0.6, 1)
+ambient_light_energy = 0.4
 tonemap_mode = 2
-fog_enabled = true
+fog_enabled = false
 fog_light_color = Color(0.72, 0.82, 0.92, 1)
 fog_density = 0.002
 
 [sub_resource type="StandardMaterial3D" id="grass"]
-albedo_texture = ExtResource("grass_tex")
+albedo_color = Color(0.27, 0.60, 0.45, 1)
 uv1_scale = Vector3(0.25, 0.25, 0.25)
 uv1_triplanar = true
 roughness = 1.0
@@ -39,13 +42,14 @@ roughness = 0.8
 
 [node name="TestMap" type="Node3D"]
 script = ExtResource("main")
+playground_enabled = true
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("env")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.9, 0.6, 0)
-light_energy = 1.1
+light_energy = 0.9
 shadow_enabled = true
 directional_shadow_max_distance = 120.0
 

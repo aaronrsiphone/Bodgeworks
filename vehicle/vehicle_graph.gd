@@ -53,6 +53,8 @@ func to_blueprint() -> Dictionary:
 			entry["mount"] = p.mount
 		if p.button > 0:
 			entry["button"] = p.button
+		if p.get("paint", "") != "":
+			entry["paint"] = p.paint
 		out.append(entry)
 	return {"name": name, "parts": out}
 
@@ -71,6 +73,7 @@ func add_part(entry: Dictionary) -> int:
 		"button": int(entry.get("button", 0)), # 0 = not wired to a button
 		"def": PartCatalog.get_part(placed.part),
 		"mount": placed.get("mount", ""),
+		"paint": str(entry.get("paint", "")),
 	}
 	for other in parts:
 		var o: Dictionary = parts[other]

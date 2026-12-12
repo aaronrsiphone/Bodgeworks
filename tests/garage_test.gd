@@ -9,6 +9,9 @@ var out_dir := ""
 var failures := 0
 var step := 0 # the later checks run one step at a time, see _step()
 var step_at_ms := 0
+var step_at_frame := 0
+var processed_seconds := 0.0
+var axis_hold_until := 0.0
 const LAST_STEP := 25
 var _x0 := 0.0 # gamepad checks: where the cursor / camera was before
 var _yaw0 := 0.0
@@ -22,7 +25,8 @@ func _initialize() -> void:
 	change_scene_to_file("res://garage/garage.tscn")
 
 
-func _process(_delta: float) -> bool:
+func _process(delta: float) -> bool:
+	processed_seconds += delta
 	frame += 1
 	if frame == 5:
 		garage = current_scene
@@ -259,10 +263,14 @@ func _process(_delta: float) -> bool:
 			print("RESULT garage: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 			quit(1 if failures > 0 else 0)
 			return true
-	elif frame > 190 and Time.get_ticks_msec() >= step_at_ms:
+	elif frame > 190 and frame >= step_at_frame and processed_seconds >= axis_hold_until and Time.get_ticks_msec() >= step_at_ms:
 		# From here on, steps wait for time rather than frames, because the
 		# falling-off animation runs on the clock (and frames can be very fast).
 		step_at_ms = Time.get_ticks_msec() + 150
+		# Buffered analogue events must reach Input, then the garage/camera's
+		# _process must read them before the following assertion. A slow software
+		# renderer can spend all 150 ms on one frame; wall time alone wasn't enough.
+		step_at_frame = frame + 3
 		_step(step)
 		step += 1
 	if frame > 2000:
@@ -806,6 +814,10 @@ func _joy_axis(axis: JoyAxis, value: float) -> void:
 	e.axis = axis
 	e.axis_value = value
 	Input.parse_input_event(e)
+	if value != 0.0:
+		# Motion is measured in process delta, so hold it for simulated time as
+		# well as wall time. Renderer stalls must not consume the entire hold.
+		axis_hold_until = processed_seconds + 0.2
 
 
 func _select_key(code: Key) -> void:

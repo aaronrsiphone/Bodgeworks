@@ -108,15 +108,34 @@ func best(id: String) -> Dictionary:
 	return save.missions.get(id, {})
 
 
+## Arcade records share the save file, leaving mission times and tiers intact.
+func playground_best(metric: String) -> float:
+	return float(save.get("playground", {}).get(metric, 0))
+
+
+func record_playground(metric: String, value: float) -> bool:
+	if not is_finite(value) or value <= playground_best(metric):
+		return false
+	if not save.has("playground"):
+		save["playground"] = {}
+	save.playground[metric] = value
+	_write_save()
+	return true
+
+
+func _write_save() -> void:
+	if not persist:
+		return
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(save, "  "))
+
+
 ## Saves the result if it's a new best. Returns true if it was.
 func record_result(id: String, time: float, tier: String) -> bool:
 	var old := best(id)
 	if not old.is_empty() and float(old.time) <= time:
 		return false
 	save.missions[id] = {"time": time, "tier": tier, "vehicle": blueprint.get("name", "")}
-	if not persist:
-		return true
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(save, "  "))
+	_write_save()
 	return true

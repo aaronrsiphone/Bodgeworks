@@ -35,6 +35,7 @@ The garage is made to work for someone who can't read yet: every button is a pic
 | Remove a part | The **red bin** tool (or X): now a left click removes. The part under the mouse turns red first, so you can see what will go, along with anything that was only held on by it: that falls off too (you'll see it drop through the floor). Right-click also removes, in any mode. Ctrl+Z puts it all back. |
 | Rotate the part | Three buttons, so a part can sit any way up, like a dice: **turn** (blue ring, or R) spins it round; **tip** (orange arch, or T) tips it over away from you, so a spring or propeller points down or up; **roll** (green circle, or Y) rolls it sideways, so a Flat Wing stands on its edge as a **rudder**. Wheels always roll forwards. |
 | Wire a part to a button | The **red push button** tool (or B). Left-click a spring to give it button 1, then 2, then 3, then off. Right-click unwires it. |
+| Paint a part | The **palette and brush** (or P). Pick a colour, then click panels. Mirror paints matching panels together; Ctrl+Z undoes the stroke. The last swatch restores the original colours. Saved vehicles and their photos keep the paint. |
 | Turn the camera | Right-drag, or Q/E and the arrow keys |
 | Zoom / slide | Scroll wheel / middle-drag |
 | Mirror mode | The **two triangles** button, or M. A blue line appears down the middle of your vehicle, and every part you add or remove gets a twin on the other side (a second ghost shows where). Ctrl+Z undoes both at once. |
@@ -58,6 +59,24 @@ The garage is made to work for someone who can't read yet: every button is a pic
 | Drive it! | Start / Menu |
 
 Rules: parts must touch the vehicle (really touch: a block floating above a thin plate doesn't count), a vehicle can have at most 60 parts, and the yellow arrow on the floor points to the front.
+
+## The stunt playground
+
+The green GO button opens the playground. Try your build immediately:
+
+- **Gold hoop:** drive or fly through it. The next hoop turns gold; finished hoops turn mint green. Finish all seven for a bonus. The high hoop follows the original jump ramp, so experiment with speed, wings or a flying build.
+- **Stars and numbers:** rewards close together increase the multiplier, up to ×4. The thin mint bar shows how long you have to keep the chain going. Earn stars at 1,000, 3,000 and 6,000 points. Your best score and longest landed jump survive closing the game.
+- **Jump picture:** land a jump upright to bank the distance. Try changing the weight, wheel spacing or wings, then compare. Flipping with R doesn't count as a jump.
+- **Mint chevrons:** a boost strip. **Orange chevrons:** a launch strip. Both are on the east lane. Drive off a strip and back onto it to trigger it again.
+- **Ten pins:** the west lane is a giant bowling alley. Knock the pins down with a vehicle or a loose toy. The pin button rebuilds them.
+- **Giant ball and red goal:** push the ball into the goal, or invent a machine to carry or throw it there.
+- **Toy photos at bottom right:** add a ball, crate, barrel, plank or ramp in front of you. Use a winch or grabber to arrange the loose props; ramps face the way you're driving. The bin clears the toys you added. There can be 24 at once; the oldest goes when you add another.
+
+**F / RB** adds the selected toy. **V / D-pad up** picks the next one; the RB badge shows your selection. **T / D-pad down**, or the yellow reset picture at top right, starts a fresh run with the hoops, ball and pins restored. Your records stay. The speaker turns reward sounds on or off. **G / Start** takes you back to the garage. **Tab / Back** still changes starter vehicles.
+
+The island and Special Delivery keep their own objectives. Playground scores are separate from mission medals.
+
+Vehicles with wired parts also show **numbered push buttons** between the speed panel and the toy photos. Click to fire a spring or toggle a claw; hold to reel a winch or power a part. They use the same controls as keys 1, 2, 3 and the controller's A, X, B.
 
 **The pictures at the top left** tell you how your vehicle is doing (hover for numbers):
 - Blocks with a bar: how many of your 60 parts you've used.

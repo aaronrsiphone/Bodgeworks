@@ -356,6 +356,7 @@ static func _collect(graph: VehicleGraph, ids: Array) -> Dictionary:
 			"basis": place.basis,
 			"rot": g.rot,
 			"button": g.button, # 0 = not wired to a button
+			"paint": g.get("paint", ""),
 			"mass": float(def.get("mass", 10)),
 			"buoyancy": float(def.get("buoyancy", 0)), # changes while a ballast tank floods (see Accessories)
 			"tucked": tucked.has(id), # a thin part inside a full part's cell
@@ -426,7 +427,7 @@ static func _add_to_body(p: Dictionary, body: RigidBody3D, nodes: Array) -> void
 	var def: Dictionary = p.def
 	if def.has("wheel"):
 		# Wheels touch the ground with rays (ForceModel), not collision boxes.
-		var anchor := PartVisuals.create(p.id, def)
+		var anchor := PartVisuals.create(p.id, def, p.get("paint", ""))
 		var tyre: Node3D = anchor.get_node("Tyre")
 		anchor.remove_child(tyre)
 		anchor.free()
@@ -447,7 +448,7 @@ static func _add_to_body(p: Dictionary, body: RigidBody3D, nodes: Array) -> void
 		body.add_child(shape)
 		nodes.append(shape)
 
-	var root := PartVisuals.create(p.id, def)
+	var root := PartVisuals.create(p.id, def, p.get("paint", ""))
 	root.position = p.pos
 	root.basis = p.basis
 	if p.tucked:

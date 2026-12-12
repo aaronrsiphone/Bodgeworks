@@ -22,6 +22,8 @@ static func ensure_actions() -> void:
 	_action("next_vehicle", [_key(KEY_TAB), _button(JOY_BUTTON_BACK)])
 	_action("garage", [_key(KEY_G), _button(JOY_BUTTON_START)])
 	_action("restart_mission", [_key(KEY_T), _button(JOY_BUTTON_DPAD_DOWN)])
+	_action("playground_toy", [_key(KEY_F), _button(JOY_BUTTON_RIGHT_SHOULDER)])
+	_action("playground_next_toy", [_key(KEY_V), _button(JOY_BUTTON_DPAD_UP)])
 	# Accessory buttons: fire every part wired to that button in the garage.
 	_action("accessory_1", [_key(KEY_1), _button(JOY_BUTTON_A)])
 	_action("accessory_2", [_key(KEY_2), _button(JOY_BUTTON_X)])

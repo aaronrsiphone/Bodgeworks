@@ -11,6 +11,7 @@ extends Node3D
 ##   Ctrl+Z       undo                 G       test drive
 ##   M            mirror mode: every part you add or remove gets a twin on the other side
 ##   B            wire mode: click a part (like a spring) to give it button 1, 2, 3 or none
+##   P            paint mode: choose a colour, then click panels; mirror and undo work too
 ##
 ## Gamepad (Xbox layout; the actions are in world/input_setup.gd):
 ##   Left stick   move the cursor      D-pad   step the cursor about one cell
@@ -35,6 +36,7 @@ const Overlay := preload("res://garage/build_overlay.gd")
 const BUDGET := 60 # most parts a vehicle can have
 const LIMIT := 12 # how far from the middle you can build (in cells)
 const FLOOR_Y := -0.5 # the floor is the bottom of the y = 0 cells
+const PAINTS := ["#ff604c", "#ffc83d", "#47d6aa", "#39a9ff", "#9474f5", "#f17bb2", "#f3f5fa", "#37465f", ""]
 
 @onready var camera: GarageCamera = $Camera
 @onready var build_root: Node3D = $Build
@@ -53,6 +55,9 @@ var rot := 0
 ## What a left click does: "build" adds parts, "remove" takes them away,
 ## "wire" sets a part's accessory button.
 var mode := "build"
+var paint_color := "#39a9ff"
+var _paint_palette: HBoxContainer
+var _paint_swatches: Array[Button] = []
 ## Wire mode is on. (Tests and older code ask for this.)
 var wiring: bool:
 	get:
@@ -152,7 +157,7 @@ func _ready() -> void:
 
 ## `mount` = the name of a mount on the body part in `cell` (see PartCatalog
 ## "mounts"): the part goes there instead of on the grid. The body must be placed first.
-func place(cell: Vector3i, id: String, r := 0, button := 0, mount := "") -> Dictionary:
+func place(cell: Vector3i, id: String, r := 0, button := 0, mount := "", paint := "") -> Dictionary:
 	var def := PartCatalog.get_part(id)
 	r = 0 if mount != "" else _fix_rot(def, r)
 	# The whole body turns with the part, so its boxes and its look turn together.
@@ -172,11 +177,13 @@ func place(cell: Vector3i, id: String, r := 0, button := 0, mount := "") -> Dict
 		shape.shape = box
 		shape.position = b.offset
 		body.add_child(shape)
-	var visual := PartVisuals.create(id, def)
+	var visual := PartVisuals.create(id, def, paint)
 	visual.name = "Look"
 	body.add_child(visual)
 	build_root.add_child(body)
 	var part := {"part": id, "cell": cell, "rot": r, "button": 0, "node": body}
+	if paint != "" and Color.html_is_valid(paint):
+		part["paint"] = paint
 	if mount != "":
 		part["mount"] = mount
 	body.set_meta("part", part) # so the mouse ray can tell which part it hit
@@ -290,7 +297,7 @@ func set_wiring(on: bool) -> void:
 	set_mode("wire" if on else "build")
 
 
-## Switch what a left click does: "build", "remove" or "wire".
+## Switch what a left click does: build, remove, wire or paint.
 func set_mode(new_mode: String) -> void:
 	mode = new_mode
 	for m in _mode_buttons:
@@ -299,8 +306,52 @@ func set_mode(new_mode: String) -> void:
 		_update_badge(part) # wire mode shows "–" badges on parts that could be wired
 	if _cursor_icon:
 		_cursor_icon.visible = mode != "build"
-		_cursor_icon.kind = "remove" if mode == "remove" else "wire"
+		_cursor_icon.kind = mode
+	if _paint_palette:
+		_paint_palette.visible = mode == "paint"
 	_update_ghost()
+
+
+## One undo step paints the chosen part and, with mirror on, its matching twin.
+## Empty colour restores the catalog colour. Paint never changes physics numbers.
+func paint_part(part: Dictionary, color: String) -> bool:
+	if not parts.has(part) or (color != "" and not Color.html_is_valid(color)):
+		return false
+	var targets: Array = [part]
+	if mirror_on:
+		var twin := mirror_of(part.part, part.cell, part.rot)
+		for other in parts:
+			if other != part and other.part == part.part and other.cell == twin.cell and other.get("mount", "") == part.get("mount", ""):
+				targets.append(other)
+	if targets.all(func(p): return p.get("paint", "") == color):
+		return false
+	_snapshot()
+	for target in targets:
+		if color == "":
+			target.erase("paint")
+		else:
+			target["paint"] = color
+		var old: Node3D = target.node.get_node("Look")
+		target.node.remove_child(old)
+		old.queue_free()
+		var visual := PartVisuals.create(target.part, PartCatalog.get_part(target.part), color)
+		visual.name = "Look"
+		target.node.add_child(visual)
+	_changed()
+	return true
+
+
+func _try_paint() -> void:
+	var hit := _pick()
+	if hit.has("part"):
+		paint_part(hit.part, paint_color)
+
+
+func _choose_paint(color: String) -> void:
+	paint_color = color
+	for i in _paint_swatches.size():
+		_paint_swatches[i].set_pressed_no_signal(PAINTS[i] == color)
+	set_mode("paint")
 
 
 func remove(part: Dictionary) -> void:
@@ -514,6 +565,8 @@ func to_blueprint() -> Dictionary:
 			entry["mount"] = part.mount # on the mount of the body part in that cell
 		if part.button > 0:
 			entry["button"] = part.button # only saved when wired
+		if part.get("paint", "") != "":
+			entry["paint"] = part.paint
 		list.append(entry)
 	var vehicle_name := _name_edit.text.strip_edges()
 	return {"name": vehicle_name if vehicle_name != "" else "My Vehicle", "parts": list}
@@ -527,7 +580,7 @@ func _load_blueprint(bp: Dictionary) -> void:
 	ordered.append_array(entries.filter(func(e): return str(e.get("mount", "")) != ""))
 	for entry in ordered:
 		var p: Array = entry.get("pos", [0, 0, 0])
-		place(Vector3i(int(p[0]), int(p[1]), int(p[2])), entry.get("part", "block"), int(entry.get("rot", 0)), int(entry.get("button", 0)), str(entry.get("mount", "")))
+		place(Vector3i(int(p[0]), int(p[1]), int(p[2])), entry.get("part", "block"), int(entry.get("rot", 0)), int(entry.get("button", 0)), str(entry.get("mount", "")), str(entry.get("paint", "")))
 	_name_edit.text = bp.get("name", "My Vehicle")
 	_changed()
 
@@ -640,6 +693,7 @@ func pad_click() -> void:
 		match mode:
 			"wire": _try_wire(1)
 			"remove": _try_remove()
+			"paint": _try_paint()
 			_: _try_place()
 
 
@@ -712,6 +766,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			match mode:
 				"wire": _try_wire(1)
 				"remove": _try_remove()
+				"paint": _try_paint()
 				_: _try_place()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			if event.pressed:
@@ -739,6 +794,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_mirror(not mirror_on)
 		elif event.keycode == KEY_B:
 			set_wiring(not wiring)
+		elif event.keycode == KEY_P:
+			set_mode("build" if mode == "paint" else "paint")
 		elif event.keycode == KEY_X or event.keycode == KEY_DELETE:
 			set_mode("build" if mode == "remove" else "remove")
 		elif event.keycode == KEY_ESCAPE:
@@ -920,6 +977,13 @@ func _update_ghost() -> void:
 		for p in what_goes(hit.part).removed:
 			outlined.append(p.node)
 	overlay.outline(outlined)
+	if mode == "paint":
+		_ghost.visible = false
+		_mirror_ghost.visible = false
+		overlay.show_sockets([])
+		_set_highlight([])
+		overlay.outline([hit.part.node] if hit.has("part") else [])
+		return
 	if mode == "remove":
 		# No ghost: instead the part under the mouse turns red, with its mirror twin
 		# and anything that would fall off with it, so you can see before you click.
@@ -1291,7 +1355,36 @@ func _build_ui() -> void:
 	_mode_buttons["build"] = _tool(tools, "build", "Build: click to add parts  (Esc)", set_mode.bind("build"), true, TOOL)
 	_mode_buttons["remove"] = _tool(tools, "remove", "Remove: click a part to take it away  (X)", func(): set_mode("build" if mode == "remove" else "remove"), true, TOOL)
 	_add_pad_badge(_mode_buttons["remove"], "X", Color("#4fa3ff"))
-	_mode_buttons["wire"] = _tool(tools, "wire", "Wire buttons: click a spring to give it button 1, 2, 3 or none  (B)", func(): set_wiring(not wiring), true, TOOL)
+	var finish_tools := HBoxContainer.new()
+	finish_tools.add_theme_constant_override("separation", 5)
+	finish_tools.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tools.add_child(finish_tools)
+	_mode_buttons["wire"] = _tool(finish_tools, "wire", "Wire buttons: click a spring to give it button 1, 2, 3 or none  (B)", func(): set_wiring(not wiring), true, TOOL)
+	_mode_buttons["paint"] = _tool(finish_tools, "paint", "Paint: pick a colour, then click a part  (P)", func(): set_mode("build" if mode == "paint" else "paint"), true, TOOL)
+	_paint_palette = HBoxContainer.new()
+	_paint_palette.position = Vector2(136, 202)
+	_paint_palette.add_theme_constant_override("separation", 5)
+	_paint_palette.visible = false
+	ui.add_child(_paint_palette)
+	for color: String in PAINTS:
+		var swatch := Button.new()
+		swatch.custom_minimum_size = Vector2(40, 44)
+		swatch.toggle_mode = true
+		swatch.focus_mode = Control.FOCUS_NONE
+		swatch.tooltip_text = "Original colours" if color == "" else color
+		swatch.pressed.connect(_choose_paint.bind(color))
+		swatch.set_pressed_no_signal(color == paint_color)
+		_paint_palette.add_child(swatch)
+		_paint_swatches.append(swatch)
+		var picture := Icon.make("undo" if color == "" else "swatch", 26)
+		picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		picture.offset_left = 7
+		picture.offset_top = 7
+		picture.offset_right = -7
+		picture.offset_bottom = -7
+		if color != "":
+			picture.modulate = Color(color)
+		swatch.add_child(picture)
 	_mode_buttons["build"].set_pressed_no_signal(true)
 	tools.add_child(_gap(6))
 	# Turn, tip and roll side by side.

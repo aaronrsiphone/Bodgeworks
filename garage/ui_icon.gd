@@ -36,6 +36,37 @@ static func make(kind_name: String, size := 40.0) -> Control:
 
 func _draw() -> void:
 	match kind:
+		"swatch":
+			draw_circle(_p(0.5, 0.5), _s(0.43), Color.WHITE)
+			draw_circle(_p(0.36, 0.34), _s(0.1), Color(1, 1, 1, 0.5))
+		"paint":
+			# A palette with three paint wells and a brush.
+			draw_circle(_p(0.45, 0.5), _s(0.37), WOOD)
+			for dot in [[0.26, 0.35, RED], [0.48, 0.23, BLUE], [0.24, 0.6, GREEN]]:
+				draw_circle(_p(dot[0], dot[1]), _s(0.09), dot[2])
+			_line(Vector2(0.5, 0.8), Vector2(0.85, 0.22), WHITE, 0.1)
+			_line(Vector2(0.47, 0.85), Vector2(0.59, 0.65), BLUE, 0.16)
+		"ring":
+			draw_arc(_p(0.5, 0.5), _s(0.34), 0, TAU, 32, YELLOW, _s(0.15), true)
+		"star":
+			var points := []
+			for i in 10:
+				points.append(Vector2(0.5, 0.5) + Vector2.from_angle(-PI / 2 + i * PI / 5) * (0.46 if i % 2 == 0 else 0.21))
+			_poly(points, YELLOW)
+		"ball":
+			draw_circle(_p(0.5, 0.5), _s(0.38), RED)
+			draw_arc(_p(0.5, 0.5), _s(0.27), -PI, -PI / 2, 12, WHITE, _s(0.07), true)
+		"pin":
+			_poly([Vector2(0.42, 0.28), Vector2(0.58, 0.28), Vector2(0.63, 0.49), Vector2(0.75, 0.78), Vector2(0.68, 0.94), Vector2(0.32, 0.94), Vector2(0.25, 0.78), Vector2(0.37, 0.49)], WHITE)
+			draw_circle(_p(0.5, 0.2), _s(0.13), WHITE)
+			_rect(Vector2(0.39, 0.35), Vector2(0.22, 0.1), RED)
+		"jump":
+			_poly([Vector2(0.08, 0.87), Vector2(0.72, 0.87), Vector2(0.72, 0.48)], BLUE)
+			_arc(Vector2(0.58, 0.52), 0.32, 0.35, 190, 325, YELLOW)
+		"sound":
+			_rect(Vector2(0.12, 0.37), Vector2(0.22, 0.28), WHITE)
+			_poly([Vector2(0.31, 0.35), Vector2(0.59, 0.13), Vector2(0.59, 0.87), Vector2(0.31, 0.65)], WHITE)
+			draw_arc(_p(0.5, 0.5), _s(0.37), -0.8, 0.8, 12, GREEN, _s(0.07), true)
 		"build":
 			_block(Vector2(0.08, 0.3), 0.55, WOOD)
 			_plus(Vector2(0.72, 0.28), 0.22, GREEN)
