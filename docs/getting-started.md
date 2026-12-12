@@ -76,6 +76,8 @@ The green GO button opens the playground. Try your build immediately:
 
 The island and Special Delivery keep their own objectives. Playground scores are separate from mission medals.
 
+Vehicles with wired parts also show **numbered push buttons** between the speed panel and the toy photos. Click to fire a spring or toggle a claw; hold to reel a winch or power a part. They use the same controls as keys 1, 2, 3 and the controller's A, X, B.
+
 **The pictures at the top left** tell you how your vehicle is doing (hover for numbers):
 - Blocks with a bar: how many of your 60 parts you've used.
 - A boat on the waves: it floats. A grey block sinking: it sinks.

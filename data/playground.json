@@ -3,6 +3,11 @@
   "combo_seconds": 6.0,
   "max_toys": 24,
   "max_scoring_step": 15.0,
+  "max_boost_speed": 32.0,
+  "toy_cooldown": 0.25,
+  "toy_distance": 7.0,
+  "ramp_distance": 10.0,
+  "jump": {"min_airtime": 0.35, "max_airtime": 8, "min_distance": 3, "upright": 0.55, "points_per_metre": 12},
   "ring_points": 100,
   "course_points": 500,
   "rings": [

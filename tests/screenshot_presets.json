@@ -733,6 +733,7 @@
     {"name": "playground_overview", "scene": "res://world/test_map.tscn", "camera": {"position": [98, 72, 110], "look_at": [-8, 0, -16], "fov": 65}, "seconds": 0.5},
     {"name": "playground_drive", "scene": "res://world/test_map.tscn", "seconds": 0.5},
     {"name": "playground_jump", "scene": "res://world/test_map.tscn", "vehicle": {"position": [70, 8, -8], "yaw": 0}, "camera": {"position": [83, 12, 10], "look_at": [70, 6, -10], "fov": 64}, "action": "playground_rewards", "seconds": 0.25},
-    {"name": "garage_paint", "scene": "res://garage/garage.tscn", "camera": {"position": [-3.6, 4.4, 7.2], "look_at": [0.5, 0.6, 1]}, "action": "paint_mode", "seconds": 0.5}
+    {"name": "garage_paint", "scene": "res://garage/garage.tscn", "camera": {"position": [-3.6, 4.4, 7.2], "look_at": [0.5, 0.6, 1]}, "action": "paint_mode", "seconds": 0.5},
+    {"name": "playground_hopper", "scene": "res://world/test_map.tscn", "blueprint": "res://data/blueprints/hopper.json", "seconds": 0.5}
   ]
 }

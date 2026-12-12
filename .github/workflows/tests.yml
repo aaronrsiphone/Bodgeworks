@@ -76,7 +76,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path . \
             --rendering-method gl_compatibility --resolution 1280x720 \
             --script res://tests/screenshot.gd -- all "$TEST_OUTPUT_DIR/review" \
-            playground_overview playground_drive playground_jump garage_paint
+            playground_overview playground_drive playground_jump playground_hopper garage_paint
 
       - name: Upload logs and screenshots
         if: always()

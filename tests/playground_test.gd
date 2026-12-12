@@ -93,6 +93,17 @@ func _run() -> void:
 	check(p.best_score == high and high > 0 and p.best_jump == recorded_jump, "fresh runs retain personal records")
 	check(game.save.missions.old.time == 12, "arcade records preserve existing mission times")
 	check(not game.record_playground("score", high - 1), "a lower score cannot replace the record")
+	# The dashboard uses the same held-input path as the keyboard/controller.
+	main._entries.append(PartCatalog.load_blueprint("res://data/blueprints/hopper.json"))
+	main.spawn_vehicle(main._entries.size() - 1)
+	await frames(3)
+	check(p.dashboard._accessory_panel.visible and p.dashboard._accessory_buttons[0].visible, "wired machines show their accessory buttons")
+	p.dashboard._accessory_buttons[0].button_down.emit()
+	await frames(3)
+	check(main.vehicle.held[1], "holding an accessory picture holds its real control")
+	p.dashboard._accessory_buttons[0].button_up.emit()
+	await frames(3)
+	check(not main.vehicle.held[1], "releasing the picture releases the control")
 	# Missions share the test map, but must never get arcade toys or HUD.
 	main.queue_free()
 	await process_frame

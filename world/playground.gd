@@ -167,7 +167,7 @@ func _check_pads(at: Vector3) -> void:
 		var center := _vec(pad.at)
 		var local := (at - center).rotated(Vector3.UP, -deg_to_rad(pad.get("yaw", 0)))
 		var inside := absf(local.x) < float(pad.size[0]) / 2 and absf(local.z) < float(pad.size[1]) / 2 and local.y > -0.5 and local.y < 2.8
-		if inside and not _pad_inside.get(i, false) and _vehicle.linear_velocity.length() < 32:
+		if inside and not _pad_inside.get(i, false) and _vehicle.linear_velocity.length() < float(data.get("max_boost_speed", 32)):
 			var forward := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(pad.get("yaw", 0)))
 			_vehicle.apply_central_impulse(_vehicle.mass * (forward * float(pad.get("boost", 0)) + Vector3.UP * float(pad.get("lift", 0))))
 			sound.play("power")
@@ -191,12 +191,13 @@ func _check_jump(delta: float, at: Vector3) -> void:
 		_jump_live = true
 	if _jump_live:
 		_air_time += delta
-		if _air_time > 8:
+		var rules: Dictionary = data.get("jump", {})
+		if _air_time > float(rules.get("max_airtime", 8)):
 			_jump_live = false # long flights have their own ring course
 		elif grounded:
 			var distance := Vector2(at.x - _takeoff.x, at.z - _takeoff.z).length()
-			if _air_time > 0.35 and distance > 3 and _vehicle.global_basis.y.dot(Vector3.UP) > 0.55:
-				award(roundi(distance * 12), "jump", at)
+			if _air_time > float(rules.get("min_airtime", 0.35)) and distance > float(rules.get("min_distance", 3)) and _vehicle.global_basis.y.dot(Vector3.UP) > float(rules.get("upright", 0.55)):
+				award(roundi(distance * float(rules.get("points_per_metre", 12))), "jump", at)
 				dashboard.celebrate("jump", "%.1f m" % distance)
 				if Game.record_playground("jump", distance):
 					best_jump = distance
@@ -287,7 +288,7 @@ func spawn_toy(kind: String) -> void:
 		return
 	if kind != "ramp" and not PropKit.defs().has(kind):
 		return
-	_toy_cooldown = 0.25
+	_toy_cooldown = float(data.get("toy_cooldown", 0.25))
 	selected_toy = TOY_KINDS.find(kind)
 	toys.assign(toys.filter(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion()))
 	while toys.size() >= int(data.get("max_toys", 24)):
@@ -299,7 +300,8 @@ func spawn_toy(kind: String) -> void:
 	if forward.length() < 0.1:
 		forward = Vector3.FORWARD
 	forward = forward.normalized()
-	var at := v.global_position + forward * (10 if kind == "ramp" else 7)
+	var reach := float(data.get("ramp_distance", 10)) if kind == "ramp" else float(data.get("toy_distance", 7))
+	var at := v.global_position + forward * reach
 	var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 30, at + Vector3.DOWN * 60, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	at.y = hit.position.y if not hit.is_empty() else 0

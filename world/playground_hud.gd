@@ -11,9 +11,11 @@ var _record: Label
 var _course: Label
 var _combo: Label
 var _speed: Label
-var _charge: ProgressBar
+var _charge: Control
 var _jump_record: Label
-var _meter: ProgressBar
+var _meter: Control
+var _combo_fraction := 0.0
+var _charge_fraction := 0.0
 var _event: HBoxContainer
 var _event_icon: Control
 var _event_number: Label
@@ -21,6 +23,8 @@ var _event_left := 0.0
 var _stars: Array[Control] = []
 var _sound_button: Button
 var _toy_badges: Array[Label] = []
+var _accessory_panel: PanelContainer
+var _accessory_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -48,14 +52,11 @@ func _ready() -> void:
 	_combo.modulate = Color("#50e1b0")
 	_combo.custom_minimum_size.x = 60
 	course_panel.tooltip_text = "Drive through the gold ring. Link stunts quickly for a bigger multiplier. T starts a fresh run."
-	_meter = ProgressBar.new()
+	_meter = _make_meter(Vector2(272, 6), func(): return _combo_fraction)
 	_meter.position = Vector2(-136, 91)
 	_meter.anchor_left = 0.5
 	_meter.anchor_right = 0.5
 	_meter.size = Vector2(272, 6)
-	_meter.show_percentage = false
-	_meter.max_value = 1.0
-	_style_meter(_meter)
 	_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_meter)
 
@@ -82,16 +83,26 @@ func _ready() -> void:
 	var battery := VBoxContainer.new()
 	drive_row.add_child(battery)
 	battery.add_child(Icon.make("battery", 24))
-	_charge = ProgressBar.new()
-	_charge.custom_minimum_size = Vector2(48, 8)
-	_charge.show_percentage = false
-	_style_meter(_charge)
+	_charge = _make_meter(Vector2(48, 6), func(): return _charge_fraction)
 	battery.add_child(_charge)
 	_button(drive_row, "tippy", "Flip upright (R)", func(): playground.main.vehicle.request_reset())
 	drive_row.add_child(Icon.make("jump", 28))
 	_jump_record = _number(drive_row, 16)
 	_jump_record.tooltip_text = "Your best landed jump"
 	drive_panel.tooltip_text = "W/S or triggers: drive. A/D or left stick: steer. Space/LB: brake. Q/E or right stick: camera. Tab/Back: next vehicle."
+	_accessory_panel = _panel(Vector2(-110, -105), true)
+	_accessory_panel.anchor_top = 1
+	_accessory_panel.anchor_bottom = 1
+	var accessory_row := _row(_accessory_panel)
+	for n in range(1, 4):
+		var action := "accessory_%d" % n
+		var button := _button(accessory_row, "wire", "Accessory %d: tap to activate, hold to reel or power it" % n, func(): pass)
+		button.button_down.connect(Input.action_press.bind(action))
+		button.button_up.connect(Input.action_release.bind(action))
+		var badge := _number(button, 16)
+		badge.text = str(n)
+		badge.position = Vector2(3, 0)
+		_accessory_buttons.append(button)
 
 	var toys_panel := _panel(Vector2(-466, -105))
 	toys_panel.anchor_left = 1
@@ -149,19 +160,33 @@ func _process(delta: float) -> void:
 	_record.text = "★  %d" % p.best_score
 	_course.text = "%d / %d" % [p.ring_index, p.rings.size()]
 	_combo.text = "×%d" % maxi(p.combo, 1)
-	_meter.value = p.combo_left / float(p.data.get("combo_seconds", 6))
+	_combo_fraction = p.combo_left / float(p.data.get("combo_seconds", 6))
+	_meter.queue_redraw()
 	for i in _stars.size():
 		_stars[i].modulate.a = 1.0 if p.score >= p.data.stars[i] else 0.2
 	for i in _toy_badges.size():
 		_toy_badges[i].visible = p.selected_toy == i
 	if is_instance_valid(p.main.vehicle):
 		_speed.text = str(roundi(p.main.vehicle.speed_kmh()))
-		_charge.value = 100 * p.main.vehicle.charge / maxf(p.main.vehicle.charge_capacity, 0.01)
+		_charge_fraction = p.main.vehicle.charge / maxf(p.main.vehicle.charge_capacity, 0.01)
+		_charge.queue_redraw()
+		var has_accessories := false
+		for i in _accessory_buttons.size():
+			var n := i + 1
+			var wired: bool = p.main.vehicle.parts.any(func(part): return int(part.get("button", 0)) == n)
+			_accessory_buttons[i].visible = wired
+			has_accessories = has_accessories or wired
+		_accessory_panel.visible = has_accessories
 	_jump_record.text = "%.1f m" % p.best_jump
 	_event_left = maxf(0.0, _event_left - delta)
 	_event.visible = _event_left > 0
 	_event.modulate.a = minf(1, _event_left * 2)
 	_event.position.y = 145 - maxf(0, 0.3 - _event_left) * 25
+
+
+func _exit_tree() -> void:
+	for n in range(1, 4):
+		Input.action_release("accessory_%d" % n)
 
 
 func celebrate(kind: String, number: String) -> void:
@@ -209,14 +234,22 @@ func _number(parent: Control, pixels: int) -> Label:
 	return label
 
 
-func _style_meter(bar: ProgressBar) -> void:
+## A thin gauge without ProgressBar's font-height minimum (even with its text hidden).
+func _make_meter(minimum: Vector2, value: Callable) -> Control:
+	var bar := Control.new()
+	bar.custom_minimum_size = minimum
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var background := StyleBoxFlat.new()
 	background.bg_color = Color("#23364e")
 	background.set_corner_radius_all(3)
-	bar.add_theme_stylebox_override("background", background)
 	var fill: StyleBoxFlat = background.duplicate()
 	fill.bg_color = Color("#50e1b0")
-	bar.add_theme_stylebox_override("fill", fill)
+	bar.draw.connect(func():
+		bar.draw_style_box(background, Rect2(Vector2.ZERO, bar.size))
+		var fraction := clampf(float(value.call()), 0, 1)
+		if fraction > 0:
+			bar.draw_style_box(fill, Rect2(Vector2.ZERO, Vector2(bar.size.x * fraction, bar.size.y))))
+	return bar
 
 
 func _button(parent: Control, kind: String, tip: String, action: Callable) -> Button:
