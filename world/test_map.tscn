@@ -24,7 +24,7 @@ fog_light_color = Color(0.72, 0.82, 0.92, 1)
 fog_density = 0.002
 
 [sub_resource type="StandardMaterial3D" id="grass"]
-albedo_texture = ExtResource("grass_tex")
+albedo_color = Color(0.27, 0.60, 0.45, 1)
 uv1_scale = Vector3(0.25, 0.25, 0.25)
 uv1_triplanar = true
 roughness = 1.0
@@ -39,6 +39,7 @@ roughness = 0.8
 
 [node name="TestMap" type="Node3D"]
 script = ExtResource("main")
+playground_enabled = true
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("env")

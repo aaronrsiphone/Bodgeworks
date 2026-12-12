@@ -2,6 +2,14 @@
 
 What each file does, in more detail than CLAUDE.md. Each script's own header comment is the source of truth; if this disagrees with the code, trust the code and fix this.
 
+### Creative playground
+
+- `world/playground.gd`: optional `Main.playground_enabled` layer, enabled on the test map only for free driving. Reads `data/playground.json`; builds hoop course, physical pins, goal, boost/launch pads and ramps. Swept plane crossings collect hoops in order. Jump scoring needs takeoff, airtime and an upright wheeled landing; reset, teleport and vehicle changes cancel it. Spawned toys are capped, removable and excluded from mission runs.
+- `world/playground_hud.gd`: picture buttons, score, record, stars, ring count, chain meter, speed, battery and jump record. Toy photos use the existing thumbnail renderer. F/RB spawns; V/D-pad up selects; T/D-pad down resets. `world/playground_sound.gd` synthesizes cached reward sounds with four quiet voices.
+- `game.gd`: `playground_best(metric)` and `record_playground(metric, value)` preserve personal records under `save.playground`, beside existing mission results. Both use the same `persist` switch and save writer.
+- Painting: `Garage.paint_part()` snapshots once for a part and its mirror twin. Optional blueprint `paint` survives save/load, undo, `VehicleGraph`, `AssemblyCompiler` and thumbnails. `PartVisuals.create` copies the definition before recolouring, shares cached meshes/materials, and leaves physics definitions unchanged. `assets/workbench.gdshader` draws the garage metre grid.
+- `tests/creative_test.gd` and `tests/playground_test.gd`: paint round-trips and real physics interactions, run by `tests/run_all.sh`. The four new screenshot presets are rendered by CI and uploaded with test logs even on successful runs.
+
 ```
 project.godot            settings: Jolt, autoload Game, layer names, main scene = garage
 game.gd                  autoload Game: current blueprint, mission list (MISSIONS), save file

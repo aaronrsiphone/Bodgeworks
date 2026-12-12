@@ -23,6 +23,10 @@ How things in Bodgeworks should look, and the code that makes them look that way
 6. **Pictures, not words.** Signs on buildings are pictures (a gear on the Garage, an anchor on the Harbor warehouse, wheat on the barn), because the main player can't read yet.
 7. **Made from settings, not modelled.** Everything is built in code from a few numbers in a JSON file, so a kid can make a new house, tree or part by copying a line and changing it.
 
+Players can override their own panels with the garage's paint palette. Stock parts retain the role colours above; personal paint is stored on the blueprint entry as optional `paint: "#rrggbb"`. It changes painted panels, preserving rubber, transparent glass and metal. The garage, photo renderer and physics compiler all use `PartVisuals.create(id, def, paint)`. Neither the catalog nor physical properties change.
+
+The playground uses dark lanes, cream kerbs, mint boost strips and orange launch strips. The next hoop is gold, completed hoops mint, and future hoops muted blue. Its dashboard uses pictures and numbers; instructions remain in tooltips and this guide. The workbench uses a metre grid shader so light-coloured builds stand out without a bright checkerboard.
+
 ## The toolbox
 
 | File | What it does |

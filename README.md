@@ -37,6 +37,9 @@ A father–son hackathon project: a physics sandbox where you bolt parts togethe
 New here? **[Getting started](docs/getting-started.md)** takes you from nothing installed to driving, step by step.
 
 **What works so far:**
+- A **stunt playground**: follow gold hoops, chain rewards, land longer jumps, bowl over ten giant pins and score with a giant ball. Boost and launch strips give your creations a new job.
+- **Make your own playground:** spawn balls, crates, barrels, planks and ramps in front of your vehicle. Stack, push, carry, tow and invent your own challenges.
+- **Paint your build:** eight colours, original-colour reset, mirrored painting and undo; your paint follows the vehicle into saves, photos and driving.
 - A **garage** where you build vehicles from parts like Lego, then save them and test drive them.
 - A first mission, **Special Delivery**, with gold, silver and bronze times.
 - A test map with a jump ramp, a pond, crates and hills.

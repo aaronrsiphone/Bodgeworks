@@ -109,7 +109,7 @@ static func blueprint(owner: Node, bp: Dictionary, pixels := 128) -> Texture2D:
 	for entry in bp.get("parts", []):
 		var id: String = entry.get("part", "block")
 		var p: Array = entry.get("pos", [0, 0, 0])
-		var visual := PartVisuals.create(id, PartCatalog.get_part(id))
+		var visual := PartVisuals.create(id, PartCatalog.get_part(id), str(entry.get("paint", "")))
 		var r := int(entry.get("rot", 0))
 		if r >= PartCatalog.rot_count(PartCatalog.get_part(id)):
 			r = 0

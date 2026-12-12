@@ -34,6 +34,9 @@ extends Node3D
 @export var max_vehicles := 8
 ## Metres between vehicles parked at the start.
 @export var park_spacing := 7.0
+## Optional arcade activities; the island and missions keep their own objectives.
+@export var playground_enabled := false
+var playground: Node3D
 
 var keys_label: Label
 var vehicle: Vehicle # the one you're driving
@@ -74,6 +77,10 @@ func _ready() -> void:
 	for path in paths:
 		_entries.append(PartCatalog.load_blueprint(path))
 	spawn_vehicle(0)
+	if playground_enabled:
+		playground = preload("res://world/playground.gd").new()
+		playground.name = "Playground"
+		add_child(playground)
 
 
 ## Swap the vehicle you're driving for entry `index` (the garage build, then the

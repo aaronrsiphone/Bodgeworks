@@ -134,6 +134,17 @@ func _place_camera(camera: Camera3D, p: Dictionary) -> void:
 ## Scripted actions a preset can ask for, by name.
 func _action(scene: Node, action: String, p: Dictionary) -> void:
 	match action:
+		"paint_mode":
+			for part: Dictionary in scene.parts:
+				if part.part == "block":
+					scene.paint_part(part, "#39a9ff" if part.cell.x == 0 else "#f17bb2")
+			scene.set_mode("paint")
+		"playground_rewards":
+			# Staged feedback for review, with persistence disabled by _run().
+			var playground: Node = scene.playground
+			playground.award(500, "ring", scene.vehicle.global_position)
+			playground.award(250, "jump", scene.vehicle.global_position)
+			playground.award(250, "star", scene.vehicle.global_position)
 		"deliver_cargo":
 			# Drop the mission's cargo into the goal so the result screen shows.
 			var m = scene.get("mission")

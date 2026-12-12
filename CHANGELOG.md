@@ -2,6 +2,18 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-12-12 — Paint, invent and play
+
+### Added
+- A stunt playground with seven hoops, reward chains, three score stars, saved score and landed-jump records, boost and launch pads, giant bowling and a ball goal.
+- Toy buttons for balls, crates, barrels, planks and ramps. F/RB adds a toy; V/D-pad up chooses one. Clear toys or rebuild the pins without leaving your vehicle; T/D-pad down starts a fresh run.
+- A garage paint palette with mirrored strokes, undo and original-colour reset. Paint stays with saved builds, gallery pictures and driving.
+- A picture dashboard, original synthesized reward sounds with a mute button, a darker workbench grid and playground lane markings.
+
+### Under the hood
+- Activities and tuning live in `data/playground.json`. The island and missions retain their own objectives.
+- Headless paint and playground integration tests plus rendered review presets in CI.
+
 ## 2026-11-30 — R flips a tipper back onto its wheels
 
 ### Fixed
