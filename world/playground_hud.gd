@@ -55,6 +55,7 @@ func _ready() -> void:
 	_meter.size = Vector2(272, 6)
 	_meter.show_percentage = false
 	_meter.max_value = 1.0
+	_style_meter(_meter)
 	_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_meter)
 
@@ -84,6 +85,7 @@ func _ready() -> void:
 	_charge = ProgressBar.new()
 	_charge.custom_minimum_size = Vector2(48, 8)
 	_charge.show_percentage = false
+	_style_meter(_charge)
 	battery.add_child(_charge)
 	_button(drive_row, "tippy", "Flip upright (R)", func(): playground.main.vehicle.request_reset())
 	drive_row.add_child(Icon.make("jump", 28))
@@ -134,6 +136,11 @@ func _ready() -> void:
 	_event_number.add_theme_color_override("font_outline_color", Color("#142237"))
 	add_child(_event)
 	_event.visible = false
+	# HBoxContainer fills children vertically by default. Keep pictures square
+	# beside taller numbers, particularly the three small score stars.
+	for icon in find_children("*", "Control", true, false):
+		if icon is Icon:
+			icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 func _process(delta: float) -> void:
@@ -197,8 +204,19 @@ func _number(parent: Control, pixels: int) -> Label:
 	label.add_theme_font_size_override("font_size", pixels)
 	label.add_theme_color_override("font_color", Color("#f4f8ff"))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	parent.add_child(label)
 	return label
+
+
+func _style_meter(bar: ProgressBar) -> void:
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color("#23364e")
+	background.set_corner_radius_all(3)
+	bar.add_theme_stylebox_override("background", background)
+	var fill: StyleBoxFlat = background.duplicate()
+	fill.bg_color = Color("#50e1b0")
+	bar.add_theme_stylebox_override("fill", fill)
 
 
 func _button(parent: Control, kind: String, tip: String, action: Callable) -> Button:
