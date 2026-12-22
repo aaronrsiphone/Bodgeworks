@@ -2,6 +2,16 @@
 
 All the notable changes to Bodgeworks, newest first. We don't have version numbers yet, so each heading is a date and a short name. Each one says what you can now do in the game. The "Under the hood" bits are for people working on the code.
 
+## 2026-12-22 — Wheelies that come back down, and solid tyres
+
+### Fixed
+- A strong truck doing a **wheelie** at full throttle suddenly slammed its nose back down. Now the back tyres hold it up all the way, and the motor eases off before the nose gets too high, so the wheelie comes back down gently and the truck drives off. It never goes over onto its roof.
+- A tippy truck going fast could start leaning by itself after a small turn and roll onto its side. That was all the motor's push going to the one tyre still on the ground. Now one tyre gets at most twice its fair share.
+- Tyres sank into the ground when a vehicle fell on its side. Tyres are solid now: it lies on them.
+
+### Under the hood
+- `ForceModel._wheel_ray`: the ray gets longer as the body tips (up to `TILT_MOST`) and works out where the round tyre touches (`_ground_distance`, `_edge_distance`); unchanged when level. `WHEEL_SHARE_MOST` caps one wheel's push; `_wheelie_fade` is the wheelie limiter (`WHEELIE_MOST`, `WHEELIE_DOWN`, `WHEELIE_LOOKAHEAD`, `WHEELIE_EASE`). `AssemblyCompiler` gives every wheel a cylinder collider at full bump (no extra mass). New test vehicle `tests/blueprints/monster_truck.json` and drive scenarios `monster_truck wheelie`, `nudge` and `side`.
+
 ## 2026-11-30 — R flips a tipper back onto its wheels
 
 ### Fixed

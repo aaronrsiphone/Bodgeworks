@@ -19,6 +19,25 @@ const CELL := 1.0 # metres per grid cell
 const LAYER_WORLD := 1 # ground, ramps, walls: what wheels ride on
 const GRAVITY := 9.8
 const PARK_SPEED := 0.5 # m/s: with no throttle, wheels hold still while the vehicle creeps slower than this
+# Tipped further over than this, wheels can't stand on the ground any more (a cosine:
+# 0.34 is about 70 degrees). Up to it, the wheel's line gets longer as the vehicle tips,
+# so the rear tyres keep holding a wheelie up (see _wheel_ray).
+const TILT_MOST := 0.34
+# The most motor push one wheel may get, in "fair shares" (the push shared by every
+# driven wheel). Wheels in the air give their push to the ones on the ground, so a
+# wheelie throws the front wheels' push onto the back ones (2 shares each: the fun
+# wheelie). But with only one tyre left on the ground it got 4 shares, pushed one side
+# of the truck far harder than the other and steered it over onto its side.
+const WHEEL_SHARE_MOST := 2.0
+# The wheelie limiter, like a rider easing off the throttle (see _wheelie_fade). With
+# the wheels holding on all the way up a wheelie, a strong truck went right over onto
+# its roof, so: when the nose is about to lift more than WHEELIE_MOST degrees above
+# the ground under the tyres, the push cuts out, and it comes back once the nose has
+# dropped below WHEELIE_DOWN. Bigger WHEELIE_MOST = bigger wheelies (and more flips).
+const WHEELIE_MOST := 45.0
+const WHEELIE_DOWN := 35.0
+const WHEELIE_LOOKAHEAD := 0.4 # seconds: how far ahead it looks at the nose coming up
+const WHEELIE_EASE := 8.0 # how fast the push fades out and back in (per second: 8 = in 1/8 s)
 const AIR_DRAG := 0.4
 const WATER_DRAG_UP := 300.0 # strong: stops bobbing and bouncing out
 const WATER_DRAG_FORWARD := 40.0 # weak: so propellers can push you along
@@ -163,6 +182,8 @@ func setup(main: RigidBody3D, parts: Array[Dictionary], com: Vector3) -> void:
 				"grounded": false,
 				"hit": {},
 				"ray_from": Vector3.ZERO,
+				"ground_normal": Vector3.UP,
+				"wheelie": 1.0, "wheelie_cut": false, # the wheelie limiter (see _wheelie_fade)
 				"spring": 0.0, "damper": 0.0, "peers": 1, # its suspension, tuned per body below
 				"can_push": 0.0, # the most forwards push its tyre could grip last tick (N): see _share_traction
 			}
@@ -347,9 +368,18 @@ func drive(v: Node, body: RigidBody3D, delta: float) -> void:
 		weight_total += t.budget_weight
 	_push_per_weight = budget / weight_total if weight_total > 0.0 else 0.0
 
+	# No wheel gets more than WHEEL_SHARE_MOST fair shares, however few are on the
+	# ground. What it can't take is left for the propellers (or not used).
+	var driven := 0
+	for w in wheels:
+		if w.command != 0.0:
+			driven += 1
+	var wheel_most := budget / driven * WHEEL_SHARE_MOST if driven > 0 else 0.0
+
 	_delivered = 0.0 # push (N) that actually goes somewhere, added up below
 	for w in wheels:
 		w.drive = _push_per_weight * w.command if w.grounded else 0.0
+		w.drive = clampf(w.drive, -wheel_most, wheel_most) * _wheelie_fade(w, delta)
 		_delivered += absf(w.drive)
 	if diff_lock:
 		_share_traction()
@@ -396,6 +426,27 @@ func _share_traction() -> void:
 				d += (a.grip - d) * moved / spare
 			for w in a.wheels:
 				w.drive = d / a.wheels.size() * way
+
+
+## The wheelie limiter, like a rider easing off the throttle: when the nose is about
+## to lift past WHEELIE_MOST degrees, this wheel's push cuts out, and it comes back once
+## the nose is down below WHEELIE_DOWN again. 1 = full push, 0 = none. Pushing forwards
+## lifts the nose; reversing lifts the tail, so that's the angle then.
+func _wheelie_fade(w: Dictionary, delta: float) -> float:
+	if w.grounded and w.drive != 0.0:
+		var body: RigidBody3D = w.body
+		var nose := (-body.global_basis.z).dot(w.ground_normal) * signf(w.drive)
+		var lift := rad_to_deg(asin(clampf(nose, -1.0, 1.0)))
+		# How fast the nose is coming up (degrees per second): look a moment ahead,
+		# or a truck spinning up fast goes over before the push has died away.
+		var rate := rad_to_deg(body.angular_velocity.dot(body.global_basis.x)) * signf(w.drive)
+		if lift + maxf(rate, 0.0) * WHEELIE_LOOKAHEAD > WHEELIE_MOST:
+			w.wheelie_cut = true
+		elif lift < WHEELIE_DOWN:
+			w.wheelie_cut = false
+	# Ease the push off and back on over a moment, not all at once.
+	w.wheelie = move_toward(w.wheelie, 0.0 if w.wheelie_cut else 1.0, delta * WHEELIE_EASE)
+	return w.wheelie
 
 
 ## Second half of the tick: propellers and wings. Returns the push (N) that went
@@ -737,40 +788,93 @@ func _aim_propeller(t: Dictionary, center_of_mass: Vector3, turn: float) -> Basi
 	return Basis(Quaternion(facing, aimed)) * t.basis
 
 
-## Casts the wheel's suspension ray. Returns the hit (empty if the wheel is in the air).
+## A wheel has no solid tyre touching the ground: it shoots an invisible line out of
+## the bottom of the vehicle, from just above where it's bolted on (the "mount"), to
+## find the ground. Returns the hit (empty = in the air), with
+## "suspension_distance": how far the axle sits below the mount (radius + travel =
+## the spring all the way out, radius = squashed all the way in).
+##
+## The line points out of the VEHICLE's bottom, so it tips when the vehicle tips. In
+## a wheelie the rear tyres still sit on the ground, but the slanted line has further
+## to go to reach it: so the line gets longer as the vehicle tips (up to TILT_MOST),
+## and the distance is worked out from where the round tyre really touches. With a
+## fixed-length line the rear wheels "let go" at about 32° of wheelie, the truck
+## fell back on its springs, and they kicked its nose back down.
 func _wheel_ray(w: Dictionary) -> Dictionary:
 	var body: RigidBody3D = w.body
 	var up := body.global_basis.y
-	var from := body.to_global(w.pos) + up * 0.5 # start a bit high so we still hit after a hard landing
-	var reach: float = 0.5 + w.radius + w.travel
+	var mount := body.to_global(w.pos)
+	var from := mount + up * 0.5 # start a bit high so we still hit after a hard landing
+	w.ray_from = from
+	w.hit = {}
+	# 1 standing level, less as it tips over. Lying on its side, wheels can't touch.
+	var level := up.dot(Vector3.UP)
+	if level < TILT_MOST:
+		return w.hit
+	var reach: float = 0.5 + w.travel + w.radius / level
 	var query := PhysicsRayQueryParameters3D.create(from, from - up * reach)
 	query.collision_mask = LAYER_WORLD # wheels ride on the ground, never on crates
 	var space := body.get_world_3d().direct_space_state
+	var fwd := (-body.global_basis.z).rotated(up, _steer_angle if w.steers else 0.0)
+	var best := INF
+	w.ground_normal = Vector3.UP # the ground's slope under the tyre, for the wheelie limiter
 	var hit := space.intersect_ray(query)
-	if not w.curb_probes.is_empty():
-		# Sample the circular tyre's leading and trailing edge as well as its
-		# centre. A vertical axle ray alone cannot see a curb until too late.
-		# The circle's sag keeps flat-ground ride height the same at every sample.
-		var best: float = (from - hit.position).dot(up) - 0.5 if not hit.is_empty() else INF
-		var fwd := (-body.global_basis.z).rotated(up, _steer_angle if w.steers else 0.0)
-		for share in w.curb_probes:
-			var offset: float = clampf(float(share), -0.99, 0.99) * w.radius
-			var below: float = sqrt(w.radius * w.radius - offset * offset)
-			query.from = from + fwd * offset
-			query.to = query.from - up * (0.5 + below + w.travel)
-			var edge := space.intersect_ray(query)
-			if edge.is_empty():
-				continue
-			var distance: float = (query.from - edge.position).dot(up) - 0.5 + w.radius - below
-			if distance < best:
-				best = distance
-				hit = edge
-		if not hit.is_empty():
-			hit["suspension_distance"] = best
-
+	if not hit.is_empty():
+		best = _ground_distance(w, mount, up, fwd, hit.position, hit.normal)
+		if best == INF:
+			hit = {}
+		else:
+			w.ground_normal = hit.normal
+	# Sample the circular tyre's leading and trailing edge as well as its
+	# centre. A vertical axle ray alone cannot see a curb until too late.
+	for share in w.curb_probes:
+		var offset: float = clampf(float(share), -0.99, 0.99) * w.radius
+		var below: float = sqrt(w.radius * w.radius - offset * offset)
+		query.from = from + fwd * offset
+		query.to = query.from - up * (0.5 + (below + w.travel) / level)
+		var edge := space.intersect_ray(query)
+		if edge.is_empty():
+			continue
+		var distance := _edge_distance(w, mount, up, fwd, edge.position)
+		if distance < best:
+			best = distance
+			hit = edge
+	# The ground is there, but further than the spring stretches: the tyre hangs
+	# above it. (The longer line can see ground a lifted tyre doesn't touch.)
+	if best > w.radius + w.travel:
+		hit = {}
+	if not hit.is_empty():
+		hit["suspension_distance"] = best
 	w.hit = hit
-	w.ray_from = from
 	return hit
+
+
+## How far below the mount the axle sits when the round tyre rests on flat ground
+## through `point` (the middle line's hit). Standing level on level ground it's just
+## how far the line went; tipped, the tyre's edge touches before the line's spot does.
+## INF = it can't stand on this (a wall, or the vehicle on its side).
+func _ground_distance(w: Dictionary, mount: Vector3, up: Vector3, fwd: Vector3, point: Vector3, normal: Vector3) -> float:
+	var facing := up.dot(normal) # 1 = the spring points straight away from the ground
+	if facing < TILT_MOST:
+		return INF
+	# The tyre is a circle in the plane of `up` and `fwd`. Leaned over sideways, its
+	# lowest point is less than a radius below the axle.
+	var axle_dir := up.cross(fwd).normalized()
+	var reach: float = w.radius * sqrt(maxf(1.0 - pow(normal.dot(axle_dir), 2), 0.0))
+	# Slide the axle down from the mount until the circle touches the ground.
+	var slide: float = ((mount - point).dot(normal) - reach) / facing
+	return slide + w.radius
+
+
+## The same for a curb probe's hit, which may be a curb's edge, not flat ground:
+## the axle sits where that point is exactly on the tyre's circle.
+func _edge_distance(w: Dictionary, mount: Vector3, up: Vector3, fwd: Vector3, point: Vector3) -> float:
+	var d := point - mount
+	var along := d.dot(fwd) # how far ahead of the axle the point is
+	if absf(along) >= w.radius:
+		return INF
+	var slide: float = -d.dot(up) - sqrt(w.radius * w.radius - along * along)
+	return slide + w.radius
 
 
 ## Each wheel's w.drive is its share of the engine push (N), set in drive(). Every

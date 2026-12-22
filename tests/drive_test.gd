@@ -4,7 +4,7 @@ extends SceneTree
 ## Run:  godot --headless --path . --script res://tests/drive_test.gd
 ##   or: godot --headless --path . --script res://tests/drive_test.gd -- amphibian pond
 
-const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady", "flip", "grab", "step", "drag"]
+const SCENARIOS := ["arrows", "reverse", "move", "straight", "turn", "pond", "ramp", "push", "pyramid", "swim", "power", "airprop", "battery", "jump", "fly", "hop", "kick", "hover", "drone", "hold", "tail", "lift", "tailbutton", "middle", "winch", "grapple", "launch", "dive", "tip", "detach", "bank", "climb", "steady", "flip", "grab", "step", "drag", "wheelie", "nudge", "side"]
 # "power": swims the 2-propeller Amphibian, then a 6-propeller copy with the same ONE
 # engine, down the pond. The power budget means 6 propellers mustn't be much faster.
 const POWER_BLUEPRINTS := ["res://data/blueprints/amphibian.json", "res://tests/blueprints/six_propellers.json"]
@@ -12,9 +12,10 @@ const POWER_SWAP_FRAME := 300 # each one swims for 5 s
 # "airprop": on dry land, a wheel-less sled with an air propeller must slide along,
 # and the same sled with a water propeller must not move (it only pushes in water).
 const AIRPROP_BLUEPRINTS := ["res://tests/blueprints/air_sled.json", "res://tests/blueprints/water_sled.json"]
-const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy", "tipper", "tractor", "grabber_buggy", "farm_tractor", "dumper", "big_wheel_buggy", "mixed_wheel_buggy"]
+const VEHICLES := ["buggy", "amphibian", "forklift", "buggy_battery", "winged_buggy", "plane", "hopper", "drone", "drone_wd", "button_sled", "plate_deck", "submarine", "helicopter", "tail_rotor_buggy", "tail_rotor_wired", "middle_prop_buggy", "crane", "grapple_buggy", "tipper", "tractor", "grabber_buggy", "farm_tractor", "dumper", "big_wheel_buggy", "mixed_wheel_buggy", "monster_truck"]
 const BLUEPRINTS := {
 	"farm_tractor": "res://data/blueprints/tractor.json",
+	"monster_truck": "res://tests/blueprints/monster_truck.json", # the Dumper without its bed, with 7 motors: very strong and tippy
 	"dumper": "res://data/blueprints/dumper.json",
 	"big_wheel_buggy": "res://tests/blueprints/big_wheel_buggy.json",
 	"mixed_wheel_buggy": "res://tests/blueprints/mixed_wheel_buggy.json",
@@ -41,7 +42,11 @@ const BLUEPRINTS := {
 }
 const FRAMES := 600
 # Scenarios that need longer than FRAMES (a plane has to take off first).
-const LONG_FRAMES := {"bank": 1200, "climb": 1200, "steady": 900}
+const LONG_FRAMES := {"bank": 1200, "climb": 1200, "steady": 900, "nudge": 720}
+# "nudge": full throttle, then steer a little to the left (NUDGE_STEER) for a second
+# from NUDGE_FROM, then straight on. It mustn't keep leaning and roll over.
+const NUDGE_FROM := 420
+const NUDGE_STEER := 0.3
 # "bank" (plane): A held from BANK_PHASES[0] to [1], measured from [2]; let go and
 # check the wings are level by the end.
 const BANK_PHASES := [600, 840, 660]
@@ -227,6 +232,12 @@ func _physics_process(_delta: float) -> bool:
 			crate.start_asleep = false
 			crate.position = Vector3(90, 1.3, 100.0)
 			main.add_child(crate)
+		if scenario in ["wheelie", "nudge"]:
+			# The long flat lane east of the pond, heading north.
+			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1.5, 112))
+		if scenario == "side":
+			# Lying on its left side on flat grass.
+			v.global_transform = Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(90, 3.5, 90))
 		if scenario in ["hover", "drone", "hold"]:
 			# Open flat grass, heading north.
 			v.global_transform = Transform3D(Basis.IDENTITY, Vector3(90, 1, 90))
@@ -618,6 +629,39 @@ func _physics_process(_delta: float) -> bool:
 			if frame == FRAMES - 1:
 				marks.hauled = crate.global_position.distance_to(marks.crate_from)
 				marks.driven = v.global_position.distance_to(marks.tractor_from)
+		"wheelie", "nudge":
+			# Full throttle from a standstill: a strong truck lifts its nose. It should
+			# come back down (not go over onto its roof, not slam down), then drive off.
+			_hold("accelerate", frame > 30)
+			var nose_up := rad_to_deg(asin(clampf(-v.global_basis.z.y, -1.0, 1.0)))
+			marks.peak = maxf(marks.get("peak", 0.0), nose_up)
+			# How fast the nose swings down (rad/s): the old slam was 3 rad/s.
+			marks.slam = maxf(marks.get("slam", 0.0), -v.angular_velocity.dot(v.global_basis.x))
+			if scenario == "nudge":
+				if frame == NUDGE_FROM:
+					marks.nudge_speed = v.speed_kmh()
+				if frame > NUDGE_FROM and frame < NUDGE_FROM + 60:
+					Input.action_press("steer_left", NUDGE_STEER)
+				else:
+					Input.action_release("steer_left")
+				if frame >= NUDGE_FROM:
+					var lean := rad_to_deg(asin(clampf(absf(v.global_basis.x.y), 0.0, 1.0)))
+					marks.lean = maxf(marks.get("lean", 0.0), lean)
+				if frame == NUDGE_FROM + 60:
+					marks.heading_let_go = turned
+		"side":
+			if frame == 200:
+				# Where the tyres' looks are: the lowest point of each tyre's two rims.
+				marks.tyre_low = INF
+				for w in v.wheels:
+					var vis: Node3D = w.visual
+					var axle: Vector3 = vis.global_basis.x.normalized()
+					var down := (Vector3.DOWN - axle * Vector3.DOWN.dot(axle))
+					down = down.normalized() * w.radius if down.length() > 0.01 else Vector3.ZERO
+					for side in [-1.0, 1.0]:
+						var rim: Vector3 = vis.global_position + axle * float(w.def.wheel.get("width", 0.4)) * 0.5 * side
+						marks.tyre_low = minf(marks.tyre_low, (rim + down).y)
+				marks.side_up = v.global_basis.y
 		"kick":
 			# Settle, then tap button 2 (the forward spring) to kick the crate.
 			if frame == 90:
@@ -686,7 +730,7 @@ func _physics_process(_delta: float) -> bool:
 		speed_samples.append(Vector2(frame / 60.0, -(v.global_position.z - start_pos.z)))
 	if frame > 2:
 		max_height = maxf(max_height, v.global_position.y)
-	if scenario != "flip" or frame > 180: # flip: upside down on purpose until R
+	if (scenario != "flip" or frame > 180) and scenario != "side": # flip: upside down on purpose until R; side: on its side
 		min_upright = minf(min_upright, v.global_basis.y.y)
 	if frame > 2:
 		var h := _heading(v)
@@ -809,6 +853,8 @@ func _check_expectations(v: Vehicle) -> void:
 	# Every scenario: nothing should tip over. Planes may bank and pitch a bit more.
 	# Planes bank more; a Farm Tractor is tall and heavy-wheeled and is allowed to lean hard in a turn.
 	var upright_min := 0.5 if scenario == "fly" else (0.6 if vehicle_arg == "farm_tractor" else 0.8)
+	if scenario in ["wheelie", "nudge"]:
+		upright_min = 0.3 # a wheelie tips it back a long way on purpose; 0.3 = 73°
 	check(min_upright > upright_min, "stayed upright (min upright %.2f > %.1f)" % [min_upright, upright_min])
 	match scenario:
 		"step":
@@ -816,6 +862,24 @@ func _check_expectations(v: Vehicle) -> void:
 				check(v.global_position.z > 76.0, "small-wheel buggy stopped at the 65 cm curb (z %.2f)" % v.global_position.z)
 			else:
 				check(v.global_position.z < 72.0 and v.global_position.y > 0.9, "big tyres climbed onto the 65 cm curb (z %.2f, y %.2f)" % [v.global_position.z, v.global_position.y])
+		"wheelie":
+			print("peak wheelie %.0f°, fastest nose-down %.1f rad/s" % [marks.peak, marks.slam])
+			check(marks.peak > 30.0, "full throttle still pulls a big wheelie (%.0f° > 30°)" % marks.peak)
+			check(marks.peak < 70.0, "...that doesn't go over onto its roof (%.0f° < 70°)" % marks.peak)
+			check(marks.slam < 2.5, "...and comes down without slamming its nose (%.1f rad/s < 2.5)" % marks.slam)
+			check(moved > 100.0, "then it drives off (%.0f m in 10 s > 100)" % moved)
+			check(v.global_basis.y.y > 0.9, "wheels down at the end (up %.2f)" % v.global_basis.y.y)
+		"nudge":
+			var after: float = turned - marks.heading_let_go
+			print("nudged at %.0f km/h; worst lean %.0f°, turned %.0f° more after letting go" % [marks.nudge_speed, marks.lean, after])
+			check(marks.nudge_speed > 50.0, "it was going fast when nudged (%.0f km/h > 50)" % marks.nudge_speed)
+			check(marks.lean < 25.0, "a small nudge didn't roll it (worst lean %.0f° < 25°)" % marks.lean)
+			check(absf(after) < 45.0, "...or keep turning it after letting go (%.0f° < 45°)" % after)
+			check(v.global_basis.y.y > 0.9, "wheels down at the end (up %.2f)" % v.global_basis.y.y)
+		"side":
+			print("lying on its side (up %s): lowest tyre point %.2f m" % [marks.side_up, marks.tyre_low])
+			check(absf(marks.side_up.y) < 0.3, "it lay on its side")
+			check(marks.tyre_low > -0.15, "the tyres rest on the ground, not sunk into it (lowest %.2f m)" % marks.tyre_low)
 		"grab":
 			check(marks.grabbed, "button grabbed the prop between the jaws")
 			check(marks.carried > 3.0, "drove off with the crate (%.2f m)" % marks.carried)

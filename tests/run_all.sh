@@ -72,6 +72,9 @@ DRIVE_SCENARIOS=(
 	"dumper straight"
 	"dumper turn"
 	"dumper tip"
+	"monster_truck wheelie"
+	"monster_truck nudge"
+	"monster_truck side"
 )
 
 # The island (world/island.tscn): every starter blueprint has to get about.

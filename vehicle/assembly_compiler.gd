@@ -434,6 +434,20 @@ static func _add_to_body(p: Dictionary, body: RigidBody3D, nodes: Array) -> void
 		tyre.position = p.pos + PartCatalog.wheel_origin(def)
 		p["visual"] = tyre # animates in body coordinates, around its axle
 		nodes.append(tyre)
+		# ...but the tyre is solid too: a drum the tyre's size where the tyre sits with
+		# its spring squashed all the way in. Driving along it never touches the ground
+		# (the spring holds it up), but on a hard landing it's the bump stop, and with
+		# the vehicle on its side the tyres rest on the ground instead of sinking in.
+		# It adds no weight: the body's mass and inertia are set from the parts' boxes.
+		var drum := CollisionShape3D.new()
+		var cylinder := CylinderShape3D.new()
+		cylinder.radius = float(def.wheel.radius)
+		cylinder.height = float(def.wheel.get("width", PartVisuals.WHEEL_WIDTH))
+		drum.shape = cylinder
+		drum.position = tyre.position
+		drum.basis = Basis(Vector3.BACK, PI / 2) # a cylinder stands on Y; the axle runs along X
+		body.add_child(drum)
+		nodes.append(drum)
 		return
 
 	# One collision box per box in the part's shape (a whole cell if it has no shape).
