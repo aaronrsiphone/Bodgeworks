@@ -9,6 +9,7 @@ class_name PartVisuals
 ## kind of part, and shared, so a big vehicle stays cheap to draw.
 
 const Baker := preload("res://kit/baker.gd")
+const WHEEL_WIDTH := 0.4 # metres: how wide a tyre is when its part doesn't say ("width")
 
 
 ## Returns a Node3D centred on the part's grid cell. Turn it with its basis
@@ -445,7 +446,7 @@ static func _tractor_cab(b: Baker, color: Color) -> void:
 ## tread "spokes" is a bike wheel instead: a thin tyre, a yellow rim and wire spokes.
 static func _wheel(b: Baker, w: Dictionary, tyre: Color) -> void:
 	var radius := float(w.get("radius", 0.45))
-	var width := float(w.get("width", 0.4))
+	var width := float(w.get("width", WHEEL_WIDTH))
 	if w.get("tread", "") == "spokes":
 		_bike_wheel(b, radius, width, tyre)
 		return
