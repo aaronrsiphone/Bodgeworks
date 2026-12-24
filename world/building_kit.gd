@@ -750,7 +750,10 @@ static func tower(b: Baker, p: Dictionary, below: float) -> Array:
 				var a := TAU * k / 16.0
 				b.box(Vector3(0.08, 1.0, 0.08), STEEL, Vector3(cos(a) * (deck - 0.1), h + 0.85, sin(a) * (deck - 0.1)), Basis.IDENTITY, "metal")
 			b.lathe(KitMesh.ring_profile(deck - 0.1, 0.1, 0.1, 0.03, 1), STEEL, Vector3(0, h + 1.35, 0), Vector3.UP, 24, "metal")
-			b.cyl(top_r * 0.75, 2.6, Color("#fff2b0"), Vector3(0, h + 1.65, 0), Vector3.UP, 0.0, 16, "glow")
+			if p.get("lit_by", "") == "": # always on
+				b.cyl(top_r * 0.75, 2.6, Color("#fff2b0"), Vector3(0, h + 1.65, 0), Vector3.UP, 0.0, 16, "glow")
+			else: # dark glass: the lamp (world/lighthouse_lamp.gd) lights when its task is done
+				b.cyl(top_r * 0.75, 2.6, Color("#3a4250"), Vector3(0, h + 1.65, 0), Vector3.UP, 0.0, 16, "glass")
 			for k in 8:
 				var a := TAU * k / 8.0
 				b.box(Vector3(0.12, 2.6, 0.12), DARK, Vector3(cos(a), 0, sin(a)) * top_r * 0.77 + Vector3(0, h + 1.65, 0))

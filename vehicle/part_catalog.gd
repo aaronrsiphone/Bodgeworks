@@ -460,6 +460,14 @@ static func save_blueprint(bp: Dictionary) -> String:
 	return path
 
 
+## Delete a saved vehicle. Only the player's own saves: starters can't be deleted.
+## True if the file is gone.
+static func delete_blueprint(path: String) -> bool:
+	if not path.begins_with(SAVE_DIR + "/") or not FileAccess.file_exists(path):
+		return false
+	return DirAccess.remove_absolute(path) == OK
+
+
 static func _json_files(dir: String) -> Array[String]:
 	var out: Array[String] = []
 	if not DirAccess.dir_exists_absolute(dir):

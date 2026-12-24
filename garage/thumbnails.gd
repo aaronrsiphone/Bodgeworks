@@ -19,7 +19,7 @@ const SUPERSAMPLE := 2
 
 
 ## Photographs `thing` and returns the picture. `thing` is moved into the photo's world.
-static func photo(owner: Node, thing: Node3D, pixels := 128) -> Texture2D:
+static func photo(owner: Node, thing: Node3D, pixels := 128, view := BACK_LEFT) -> Texture2D:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(pixels, pixels) * SUPERSAMPLE
 	vp.own_world_3d = true # its own world, so the garage's vehicle isn't in the photo
@@ -43,13 +43,14 @@ static func photo(owner: Node, thing: Node3D, pixels := 128) -> Texture2D:
 	vp.add_child(sun)
 	vp.add_child(thing)
 
-	# Look at it from the front-left and a bit above, far enough back to fit it all in.
+	# Look at it from `view` (from the middle, towards the camera) and a bit above,
+	# far enough back to fit it all in.
 	var box := _bounds(thing)
 	var cam := Camera3D.new()
 	cam.fov = 30.0
 	vp.add_child(cam)
 	var radius := maxf(box.size.length() * 0.5, 0.3)
-	var dir := Vector3(-0.9, 0.75, 1.0).normalized()
+	var dir := view.normalized()
 	var centre := box.get_center()
 	cam.position = centre + dir * radius / sin(deg_to_rad(cam.fov * 0.5)) * 1.05
 	cam.look_at(centre)
@@ -89,9 +90,14 @@ static func _bounds(node: Node3D) -> AABB:
 	return box
 
 
-## A photo of one part from parts.json.
+## Where the camera looks from. Forward is -Z, so FRONT_LEFT has -Z.
+const FRONT_LEFT := Vector3(-0.9, 0.75, -1.0) # parts: you see their working end (a winch's head, a propeller)
+const BACK_LEFT := Vector3(-0.9, 0.75, 1.0) # whole vehicles, as they've always looked
+
+
+## A photo of one part from parts.json, from the front-left.
 static func part(owner: Node, id: String, pixels := 128) -> Texture2D:
-	return photo(owner, PartVisuals.create(id, PartCatalog.get_part(id)), pixels)
+	return photo(owner, PartVisuals.create(id, PartCatalog.get_part(id)), pixels, FRONT_LEFT)
 
 
 ## A photo of a whole saved vehicle.

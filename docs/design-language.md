@@ -133,3 +133,15 @@ A world task's bubble is a picture too: the hay bale it wants, over the pen it w
 
 - `tests/kit_test.gd` builds every template, plant and part. It checks each one has colliders, stays on its own patch of ground and keeps within a **triangle budget** (12,000 per building, 1,500 per plant, 3,500 per part).
 - The screenshot presets `buildings_*` (the catalogue) and `island_garage`, `island_farm`, `island_harbor` show the results; see `CLAUDE.md`, *Visual review*.
+
+## Kit parts (kit/)
+
+The look from `docs/concept-art/`, built in GDScript (no Blender: the cloud sandbox wouldn't allow downloading it). Rules for new kit parts:
+- Rounded edges everywhere (`Kit.rbox`, or `KitMesh.lathe`/`loft` with bevelled outlines). Nothing sharp-cornered.
+- A grey `Kit.hardpoint` (socket plus four bolts) wherever parts join.
+- Colour says the job: `YELLOW` structure, `BLUE` air/water surfaces and propellers, `RED` propulsion, `GREY` mechanisms. `CREAM` stripes, `ORANGE` accents.
+- Centred on its grid cell, forward −Z, up +Y. A spinning bit is a child called `Spinner` that turns round its Z (or its `spin_axis` meta).
+- `KitMesh._tri` fixes triangle winding from an "outward" direction, so builders never worry about clockwise order.
+- Check new parts with `tests/screenshot.gd -- res://showcase/showcase.tscn <dir>`.
+
+The in-game parts (`PartVisuals`), buildings and plants are drawn with `kit/baker.gd` in the same language (see above). Use the Baker (not one MeshInstance per shape) for anything that appears many times: it bakes to one mesh per finish.

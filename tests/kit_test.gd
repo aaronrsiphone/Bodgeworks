@@ -204,11 +204,30 @@ func _test_props() -> void:
 
 ## Every part in parts.json gets a look; the moving bits keep their node names;
 ## looks are baked once and shared.
+const HEAD_BUDGET := 6000 # a winch's hook or claw (the same model the vehicle draws), parked on the part in the garage
+
+func _triangles(meshes: Array) -> int:
+	var n := 0
+	for mi: MeshInstance3D in meshes:
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			var idx = arr[Mesh.ARRAY_INDEX]
+			n += (idx.size() if idx is PackedInt32Array and not idx.is_empty() else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+	return n
+
+
 func _test_parts() -> void:
 	for id: String in PartCatalog.parts():
 		var def := PartCatalog.get_part(id)
 		var look := PartVisuals.create(id, def)
-		var meshes := look.find_children("*", "MeshInstance3D", true, false)
+		# A winch's parked head (garage only: on a vehicle it's hidden and the real
+		# hook is drawn instead) has its own budget, so it isn't counted here.
+		var head: Node = look.find_child("Head", true, false)
+		if head:
+			var head_tris := _triangles(head.find_children("*", "MeshInstance3D", true, false))
+			check(head_tris > 0 and head_tris < HEAD_BUDGET, "%s: parked head %d triangles (budget %d)" % [id, head_tris, HEAD_BUDGET])
+		var meshes := look.find_children("*", "MeshInstance3D", true, false).filter(
+			func(mi): return head == null or not head.is_ancestor_of(mi))
 		var tris := 0
 		for mi: MeshInstance3D in meshes:
 			for s in mi.mesh.get_surface_count():

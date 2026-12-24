@@ -1,7 +1,8 @@
 extends Node
 ## Global game state (autoload, reachable from anywhere as `Game`).
 ## Carries your build between the garage and the test map, knows the missions,
-## and keeps the save file (best times).
+## keeps the save file (best times), and keeps the island waiting while you're in
+## the garage (kept_world).
 
 const GARAGE_SCENE := "res://garage/garage.tscn"
 const TEST_MAP_SCENE := "res://world/test_map.tscn"
@@ -30,6 +31,12 @@ var save := {"missions": {}}
 var world_state := {"tasks": {}}
 ## False keeps results in memory only (tools that stage results set this).
 var persist := true
+## The world you left to visit the garage (free driving only): taken out of the
+## tree but not freed, so everything in it (props, task flags, every vehicle you
+## parked, what their Grabbers hold) waits exactly where it was. Start in the
+## garage brings it back with the new build parked at the start (world/main.gd,
+## arrive). Null when there's nothing to go back to.
+var kept_world: Node = null
 
 
 func _ready() -> void:
@@ -40,13 +47,27 @@ func _ready() -> void:
 
 
 ## Free driving with this build: on the test map, or pass ISLAND_SCENE for the island.
+## If you came from that map, you go back to it as you left it, with this build
+## added next to the start (Tab swaps between your vehicles there).
 func test_drive(bp: Dictionary, scene := TEST_MAP_SCENE) -> void:
 	blueprint = bp
 	mission_scene = ""
+	if kept_world and kept_world.scene_file_path == scene:
+		var world := kept_world
+		kept_world = null
+		var garage := get_tree().current_scene
+		get_tree().root.add_child(world)
+		get_tree().current_scene = world
+		if garage and garage != world:
+			garage.queue_free()
+		world.arrive(bp)
+		return
+	forget_world()
 	get_tree().change_scene_to_file(scene)
 
 
 func start_mission(bp: Dictionary, id: String) -> void:
+	forget_world() # a mission starts fresh
 	blueprint = bp
 	for m in MISSIONS:
 		if m.id == id:
@@ -54,8 +75,21 @@ func start_mission(bp: Dictionary, id: String) -> void:
 	get_tree().change_scene_to_file(TEST_MAP_SCENE)
 
 
+## Free driving keeps the world for the trip back (see kept_world); a mission doesn't.
 func go_to_garage() -> void:
+	var world := get_tree().current_scene
+	if world and world.has_method("park") and world.park():
+		forget_world()
+		get_tree().root.remove_child(world) # (the tree forgets it was the current scene)
+		kept_world = world
 	get_tree().change_scene_to_file(GARAGE_SCENE)
+
+
+## Throw away the kept world: the next drive starts the map fresh.
+func forget_world() -> void:
+	if kept_world and is_instance_valid(kept_world):
+		kept_world.free()
+	kept_world = null
 
 
 ## "gold", "silver", "bronze" or "" for a time. Faster is better.

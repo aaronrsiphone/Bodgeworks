@@ -94,6 +94,11 @@ static func create(id: String, def: Dictionary) -> Node3D:
 		var grapple := float(def.winch.get("shoot_speed", 0)) > 0.0
 		var drum := Kit.group("Drum", root, Vector3(0, -0.05, 0.2 if grapple else 0.08))
 		_bake(drum, key + " drum", func(b: Baker) -> void: _drum(b))
+		# Its head (hook, grappling prongs or claw) parked on the front face, so the
+		# three winches look different in the garage too. On a vehicle the real
+		# head is its own body, so Accessories hides this one.
+		var head := Kit.group("Head", root, Vector3(0, 0.15, -0.62))
+		head.add_child(claw_model() if def.winch.get("head", "") == "claw" else hook_model(grapple))
 	if def.has("wheel"):
 		var anchor := Node3D.new()
 		anchor.name = root.name
@@ -130,7 +135,7 @@ static func _static_look(b: Baker, id: String, def: Dictionary, color: Color) ->
 			b.bolt(Vector3(side * 0.32, 0.32, 0.18), Vector3.UP, 0.07)
 		return
 	if def.has("winch"):
-		_winch(b, float(def.winch.get("shoot_speed", 0)) > 0.0)
+		_winch(b, color, float(def.winch.get("shoot_speed", 0)) > 0.0)
 		return
 	if def.has("thrust"):
 		# A water propeller: a grey pod with a fin, bolted on at the front. The
@@ -438,9 +443,13 @@ static func _tractor_cab(b: Baker, color: Color) -> void:
 
 
 ## A wheel: a tyre with chunky tread, a yellow hub and bolts. Its axle runs along X.
+## tread "spokes" is a bike wheel instead: a thin tyre, a yellow rim and wire spokes.
 static func _wheel(b: Baker, w: Dictionary, tyre: Color) -> void:
 	var radius := float(w.get("radius", 0.45))
 	var width := float(w.get("width", WHEEL_WIDTH))
+	if w.get("tread", "") == "spokes":
+		_bike_wheel(b, radius, width, tyre)
+		return
 	var tread := radius * 0.14
 	var ro := radius - tread
 	var ri := radius * 0.55
@@ -466,15 +475,37 @@ static func _wheel(b: Baker, w: Dictionary, tyre: Color) -> void:
 			b.bolt(Vector3(s * width * 0.4, cos(a) * ri * 0.66, sin(a) * ri * 0.66), Vector3(s, 0, 0), 0.03)
 
 
-## The winch body (grey = mechanism, orange = rope). The rope leaves through
-## the front face (-Z), where the hook parks. The drum is its own node (create()).
-static func _winch(b: Baker, grapple: bool) -> void:
-	b.rbox(Vector3(0.9, 0.12, 0.9), Kit.GREY, Vector3(0, -0.43, 0), 0.04, Basis.IDENTITY, 1) # base plate
+## A bike wheel: a round thin tyre, a yellow rim inside it, a grey hub, and spokes
+## from the hub to the rim (crossing, like a real one). Axle along X.
+static func _bike_wheel(b: Baker, radius: float, width: float, tyre: Color) -> void:
+	var tube := radius * 0.16 # how fat the tyre is
+	b.lathe(KitMesh.ring_profile(radius - tube, tube * 2.0, width, 0.06, 2), tyre, Vector3.ZERO, Vector3.RIGHT, 28, "paint")
+	var rim := radius - tube * 2.0
+	b.lathe(KitMesh.ring_profile(rim - 0.025, 0.05, width * 0.7, 0.02, 1), Kit.YELLOW, Vector3.ZERO, Vector3.RIGHT, 28, "metal")
+	b.cyl(0.07, width * 1.3, Kit.GREY, Vector3.ZERO, Vector3.RIGHT, 0.02, 12, "metal") # the hub
+	var spokes := 16
+	for i in spokes:
+		var a := TAU * i / spokes
+		var side := -1.0 if i % 2 == 0 else 1.0 # every other spoke leaves the other end of the hub
+		var from := Vector3(side * width * 0.5, cos(a + 0.35) * 0.06, sin(a + 0.35) * 0.06)
+		var to := Vector3(0, cos(a) * rim, sin(a) * rim)
+		var mid := (from + to) / 2.0
+		var along := (to - from).normalized()
+		var x := along.cross(Vector3.RIGHT).normalized()
+		b.box(Vector3(0.018, from.distance_to(to), 0.018), Kit.GREY.lightened(0.2), mid, Basis(x, along, x.cross(along)), "metal")
+
+
+## The winch body. The base plate and the cheeks are the part's own colour
+## (Winch grey, Grappling Hook red, Claw Winch yellow), so you can tell them
+## apart; the head parked on the front says the rest. The rope leaves through
+## the front face (-Z), where the head parks. The drum is its own node (create()).
+static func _winch(b: Baker, color: Color, grapple: bool) -> void:
+	b.rbox(Vector3(0.9, 0.12, 0.9), color, Vector3(0, -0.43, 0), 0.04, Basis.IDENTITY, 1) # base plate
 	b.hardpoint(Vector3(0, -0.37, 0.12), Vector3.UP, 0.22)
 	b.hardpoint(Vector3(0, 0, 0.45), Vector3.BACK, 0.36) # where it bolts on at the back
 	var drum_z := 0.2 if grapple else 0.08
 	for x: float in [-0.37, 0.37]: # the two cheeks that hold the drum
-		b.rbox(Vector3(0.1, 0.62, 0.56), Kit.GREY, Vector3(x, -0.1, drum_z), 0.04, Basis.IDENTITY, 1)
+		b.rbox(Vector3(0.1, 0.62, 0.56), color, Vector3(x, -0.1, drum_z), 0.04, Basis.IDENTITY, 1)
 		b.bolt(Vector3(x * 1.15, -0.05, drum_z), Vector3(signf(x), 0, 0), 0.04)
 	if grapple:
 		# A launcher tube pointing forwards, with a red ring round its mouth.
@@ -504,6 +535,30 @@ static func hook_model(grapple: bool) -> Node3D:
 		Kit.rbox(n, Vector3(0.28, 0.08, 0.08), Kit.ORANGE, Vector3(0.06, -0.28, 0), 0.035) # the bottom of the J
 		Kit.rbox(n, Vector3(0.08, 0.2, 0.08), Kit.ORANGE, Vector3(0.17, -0.2, 0), 0.035) # the tip, pointing up
 		Kit.rbox(n, Vector3(0.08, 0.12, 0.08), Kit.ORANGE, Vector3(-0.04, -0.24, 0), 0.035)
+	return n
+
+
+## The claw on the end of a Claw Winch's rope: a grey hub with four orange
+## fingers. Each finger hangs from a pivot node "Finger0".."Finger3" that turns
+## round its own X: open = swung out (the vehicle sets it every frame, see
+## Accessories.update_looks), closed = curled under what it holds.
+const CLAW_OPEN := 0.75 # radians a finger swings out when the claw is open
+
+static func claw_model() -> Node3D:
+	var n := Kit.group("HookModel")
+	n.scale = Vector3.ONE * 1.4 # chunky, so you can see it from the driver's seat
+	Kit.turned(n, KitMesh.cylinder_profile(0.24, 0.22, 0.05), Kit.GREY, Vector3(0, 0.02, 0), Vector3.UP, 16) # the hub
+	Kit.turned(n, KitMesh.cylinder_profile(0.08, 0.14, 0.02), Kit.STEEL, Vector3(0, 0.18, 0), Vector3.UP, 10) # where the rope ties on
+	for i in 4:
+		var out := Vector3(cos(TAU * i / 4.0 + PI / 4.0), 0, sin(TAU * i / 4.0 + PI / 4.0))
+		Kit.bolt(n, Vector3(0, 0.08, 0) + out * 0.2, out, 0.03)
+		# The pivot: its X is along the hub's edge, so turning it swings the finger out.
+		var mount := Kit.group("Mount%d" % i, n, Vector3(0, -0.08, 0) + out * 0.2, Basis(out.cross(Vector3.UP).normalized(), Vector3.UP, -out).orthonormalized())
+		var pivot := Kit.group("Finger%d" % i, mount)
+		# Built pointing down and a little out (-Z of the pivot is "out"): an upper
+		# bar, then a tip curling back in under the load.
+		Kit.rbox(pivot, Vector3(0.09, 0.42, 0.09), Kit.ORANGE, Vector3(0, -0.19, -0.06), 0.04, Basis(Vector3.RIGHT, -0.3))
+		Kit.rbox(pivot, Vector3(0.08, 0.08, 0.2), Kit.ORANGE, Vector3(0, -0.38, 0.0), 0.035)
 	return n
 
 

@@ -49,6 +49,8 @@ var fly := Vector2.ZERO
 var held := [false, false, false, false]
 
 var blueprint_name := ""
+## True while the world waits out of the tree for you to come back from the garage.
+var parked_away := false
 var graph: VehicleGraph # the parts and how they're joined
 var parts: Array[Dictionary] = [] # the compiled parts on all the bodies (see AssemblyCompiler.compile)
 var forces := ForceModel.new()
@@ -414,4 +416,7 @@ func speed_kmh() -> float:
 
 
 func _exit_tree() -> void:
-	accessories.release_grabbers()
+	# Leaving for good lets go of whatever the Grabbers hold. Parked while you're in
+	# the garage (the whole world waits out of the tree, see Game.go_to_garage) keeps hold.
+	if not parked_away:
+		accessories.release_grabbers()

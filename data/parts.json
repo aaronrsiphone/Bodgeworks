@@ -152,6 +152,15 @@
     "color": "#d9432f",
     "winch": { "force": 14000, "rope": 15, "reel_speed": 4, "pay_speed": 0, "shoot_speed": 30, "grab_world": true }
   },
+  "claw_winch": {
+    "name": "Claw Winch",
+    "description": "Wire it to a button. Tap to lower the claw on its long rope: it grabs anything it lands on, from the middle, so it hangs straight. Hold to lift, tap to drop it.",
+    "mass": 50,
+    "buoyancy": 25,
+    "color": "#f2b233",
+    "_claw": "head claw: the rope ends in a claw that holds what it lands on by its middle (its centre of mass), so a load hangs level and doesn't spin round where it was caught. It holds anything: crates, chests, containers, even another car. rope 30 m reaches down a cliff or to the bottom of the Harbor.",
+    "winch": { "force": 9000, "rope": 30, "reel_speed": 2.5, "pay_speed": 4, "shoot_speed": 0, "grab_world": false, "head": "claw" }
+  },
   "_grabber_comment": "Grabber: tap its button to hold a loose prop touching the jaws; tap again to release. It holds anything that fits, however heavy. open_width is how wide the jaws open (m): a prop wider than that across the jaws (a container) makes them close, shudder and slip open over slip_time seconds. reach is the depth of the space between the jaws (m). A grip locks the current pose, with both bodies still dynamic, so a heavy load can tip a light vehicle.",
   "grabber": {
     "name": "Grabber",
@@ -268,6 +277,15 @@
     "description": "Wide block-tread tyres for heavy machinery. Takes two cells across and three up and along.",
     "footprint": [2, 3, 3], "mass": 180, "buoyancy": 150, "color": "#222222",
     "wheel": {"radius": 1.4, "travel": 0.7, "grip": 1.7, "width": 1.3, "tread": "blocks", "curb_probes": [-0.8, -0.45, 0.45, 0.8]}
+  },
+  "_bike_wheel_comment": "Bike Wheel: thin, with spokes. Two (or more) wheels all in one line front to back make a bike: the seat's rider balances it and leans into turns (vehicle/force_model.gd, _balance; numbers in bike below the seat's).",
+  "bike_wheel": {
+    "name": "Bike Wheel",
+    "description": "A thin wheel with spokes. Put wheels in a line, one behind the other, and the rider balances it like a motorbike.",
+    "mass": 12,
+    "buoyancy": 15,
+    "color": "#222222",
+    "wheel": { "radius": 0.45, "travel": 0.3, "grip": 1.3, "width": 0.16, "tread": "spokes" }
   },
   "_tractor_comment": "The cab's heavy chassis (density 10) holds the motor and battery low down; the light upper body (bonnet and cab) is raised half a metre above it so the big rear tyres tuck in; the roof and roll cage weigh much less. Low weight helps it stay upright in turns.",
   "tractor_cab": {

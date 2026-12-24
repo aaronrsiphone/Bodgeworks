@@ -75,6 +75,10 @@ DRIVE_SCENARIOS=(
 	"monster_truck wheelie"
 	"monster_truck nudge"
 	"monster_truck side"
+	"claw_truck claw"
+	"claw_truck straight"
+	"motorbike bike"
+	"motorbike turn"
 )
 
 # The island (world/island.tscn): every starter blueprint has to get about.
@@ -94,6 +98,7 @@ ISLAND_SCENARIOS=(
 	"buggy props"
 	"buggy farm"
 	"buggy hay"
+	"buggy lighthouse"
 	"buggy ball"
 	"buggy race"
 	"tractor race"
@@ -102,6 +107,8 @@ ISLAND_SCENARIOS=(
 	"tractor river"
 	"dumper reach"
 	"buggy charge"
+	"claw_truck reach"
+	"claw_truck fish"
 )
 
 names=()
@@ -134,6 +141,7 @@ for s in "${ISLAND_SCENARIOS[@]}"; do
 done
 # A buggy with a Battery part: the charger fills its bigger battery too.
 run island_buggy_battery_charge "$GODOT" --headless --path . --script res://tests/island_test.gd -- res://tests/blueprints/buggy_battery.json charge
+run island_grabber_buggy_fleet "$GODOT" --headless --path . --script res://tests/island_test.gd -- res://tests/blueprints/grabber_buggy.json fleet
 run grid "$GODOT" --headless --path . --script res://tests/grid_test.gd
 run graph "$GODOT" --headless --path . --script res://tests/graph_test.gd
 run input "$GODOT" --headless --path . --script res://tests/input_test.gd
